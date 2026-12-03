@@ -12,4 +12,5 @@
 | [roadmap.md](roadmap.md) | 개선 로드맵 v2: 결함 수정 → 결정된 축소(systemd·테마) → 운영 하드닝 → 구조 정리 순서의 PR 단위 계획 |
 | [reviews/2026-12-03-full-review.md](reviews/2026-12-03-full-review.md) | 2026-12 전체 리뷰 보고서: 보안·서버·프론트·툴링·배포 영역별 발견 사항과 우선순위 (로드맵 v2의 근거) |
 | [upgrade/README.md](upgrade/README.md) | 릴리스별 업그레이드 노트 목록과 작성 틀. 무엇이 바뀌었는지는 [CHANGELOG.md](../CHANGELOG.md) |
+| [upgrade/v1.6.0.md](upgrade/v1.6.0.md) | 업데이트 가이드: systemd 배포 제거. systemd로 운영하던 서버를 Docker Compose로 옮기는 순서(DB 덤프·복원, 유닛·호스트 Nginx 정리), 확인, 롤백 |
 | [upgrade/v1.5.0.md](upgrade/v1.5.0.md) | 업데이트 가이드: 순번 정리·중복 찾기·파일별 전송 진행률 릴리스를 운영 서버에 올리는 순서, 자동 처리 내용, 확인, 실패·롤백 |

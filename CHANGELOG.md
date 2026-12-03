@@ -59,6 +59,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Removed
 
+- The systemd deployment (`deploy/systemd`, `deploy/scripts/systemd`, the host Nginx templates, `docs/deploy-systemd.md`) and `BUNDLE_KEEP`: Docker Compose is the main deployment and k3s stays; `docs/upgrade/v1.6.0.md` moves a systemd server to Compose (`npm run env:check` warns if `BUNDLE_KEEP` is still set)
 - The server color theme picker: every page uses Slate Sky, and `DEFAULT_THEME` is no longer read (`npm run env:check` warns if it is still set)
 
 ### Fixed
