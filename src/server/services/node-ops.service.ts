@@ -18,7 +18,7 @@ import { ancestorChains, lockSubtrees, type AncestorRow } from "../repositories/
 import { addTrashedBytesEach, recordTrashed } from "../repositories/trash.repo";
 import type { StorageLocation } from "../storage/driver";
 import { withStorageTransaction } from "../storage/storage-transaction";
-import { locationOf } from "./node-location";
+import { lockedLocationsForChange } from "./node-location";
 import { requireNode, type NodeOwner } from "./node-access";
 import { toNodeItem } from "./node-dto";
 import { driverForAccount, lockAccountForWrite } from "./volume.service";
@@ -42,11 +42,14 @@ export async function renameNode(owner: NodeOwner, nodeId: string, requested: st
   // The root's folder on disk is named after the account id, so only its display name changes.
   if (!row.parentId) return toNodeItem(await updateNode(db(), row.id, { name }));
   const driver = await driverForAccount(owner, "write");
-  const from = await locationOf(owner.id, row.id);
-  const to = { ...from, segments: [...from.segments.slice(0, -1), name] };
   try {
     const updated = await withStorageTransaction(db(), async (tx, undo) => {
       await lockAccountForWrite(tx, owner.id, driver.volumeId);
+      // Where it is now, read under its folders' locks: a rename or move above it since it was
+      // read must not send the disk rename to the old path.
+      const from = (await lockedLocationsForChange(tx, owner.id, [row.id])).get(row.id);
+      if (!from) throw new ApiError("NOT_FOUND");
+      const to = { ...from, segments: [...from.segments.slice(0, -1), name] };
       const result = await updateNode(tx, row.id, { name });
       // Never over something that is on the disk only (DB and disk out of step): 409, nothing lost.
       await driver.renameNoReplace(from, to);
@@ -106,10 +109,14 @@ export async function deleteItems(
   const driver = await driverForAccount(owner, "write");
   const { files, trashIds, deleted: count } = await withStorageTransaction(db(), async (tx, undo) => {
     await lockAccountForWrite(tx, owner.id, driver.volumeId);
+    // Their paths, read under their folders' locks: a rename or move above them since they were
+    // chosen must not send them to the trash from the old path.
+    const paths = await lockedLocationsForChange(tx, owner.id, chosen.map(({ row }) => row.id));
     // Counted from the rows this transaction deletes: nothing can be added below them meanwhile.
     let rows = await lockSubtrees(tx, chosen.map(({ row }) => row.id), STORAGE.subtreeLockAttempts);
     if (!rows) throw new ApiError("CONFLICT", "These items are changing. Try again.");
-    let items = chosen;
+    let items = chosen.filter(({ row }) => paths.has(row.id));
+    if (items.length === 0) return { files: [], trashIds: [], deleted: 0 };
     if (onlyIf) {
       const current = new Map((await nodeRowsByIds(tx, items.map(({ row }) => row.id))).map((row) => [row.id, row]));
       items = items.filter(({ row }) => {
@@ -120,7 +127,7 @@ export async function deleteItems(
       // The subtrees of the items kept (already locked above).
       if (items.length < chosen.length) rows = (await lockSubtrees(tx, items.map(({ row }) => row.id), STORAGE.subtreeLockAttempts))!;
     }
-    const locations = items.map((item) => topLocation(owner.id, item));
+    const locations = items.map(({ row }) => paths.get(row.id)!);
     const itemIds = items.map(({ row }) => row.id);
     // Every column of the locked rows, read before they go, so a restore can put them back.
     const full = recoverable ? await nodeRowsByIds(tx, rows.map((row) => row.id)) : [];

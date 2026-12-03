@@ -14,9 +14,10 @@ import { logger } from "../logger";
 import { insertNodes, listSiblingNames, moveIntoFolder } from "../repositories/node.repo";
 import { ancestorChain, subtreeHeight, subtreeRowsOf } from "../repositories/node-tree.repo";
 import { findVolume } from "../repositories/volume.repo";
-import { StorageEntryMissingError, type CopyEntry } from "../storage/driver";
+import { StorageEntryMissingError, type CopyEntry, type StorageLocation } from "../storage/driver";
 import { withStorageTransaction } from "../storage/storage-transaction";
 import { assertItemRoom } from "./item-limit.service";
+import { lockedLocationOf, lockedLocationsForChange } from "./node-location";
 import { topLevel, topLocation } from "./node-ops.service";
 import { requireFolder, type NodeOwner } from "./node-access";
 import { releaseSpace, reserveSpace } from "./space.service";
@@ -25,6 +26,11 @@ import { driverForAccount, lockAccountForWrite } from "./volume.service";
 const NAME_TAKEN_MESSAGE = "Something with the same name was just added there. Try again.";
 const CHANGED_MESSAGE = "Some items changed while they were being copied. Try again.";
 const MOVE_CHANGED_MESSAGE = "Some items changed while they were being moved. Try again.";
+
+/** True when a location read under locks is still the one an earlier step used. */
+function sameLocation(current: StorageLocation | undefined, earlier: StorageLocation): boolean {
+  return current !== undefined && current.segments.length === earlier.segments.length && current.segments.every((segment, index) => segment === earlier.segments[index]);
+}
 
 /** True when `nodeId` is the folder or inside it. */
 function isInside(chainIds: string[], nodeId: string): boolean {
@@ -62,21 +68,28 @@ export async function moveNodes(owner: NodeOwner, ids: string[], targetRef: stri
   );
 
   const driver = await driverForAccount(owner, "write");
-  const targetSegments = segmentsBelowRoot(targetChain);
   const taken = await listSiblingNames(db(), target.id);
   const plan = items.map((item) => {
     const name = uniqName(taken, names?.get(item.row.id) ?? item.row.name, item.row.type === "FILE");
     taken.push(name);
-    return { id: item.row.id, name, from: topLocation(owner.id, item), to: { accountId: owner.id, segments: [...targetSegments, name] } };
+    return { id: item.row.id, name };
   });
   const renamed = plan.filter((move, index) => move.name !== (names?.get(items[index]!.row.id) ?? items[index]!.row.name)).length;
   try {
     await withStorageTransaction(db(), async (tx, undo) => {
       await lockAccountForWrite(tx, owner.id, driver.volumeId);
+      // Where the target and the items are now, read under their folders' locks: a rename or move
+      // above them since they were read must not send the disk renames to old paths.
+      const into = await lockedLocationOf(tx, owner.id, target.id);
+      if (!into) throw new ApiError("NOT_FOUND");
+      const sources = await lockedLocationsForChange(tx, owner.id, plan.map((move) => move.id));
+      if (sources.size !== plan.length) throw new ApiError("CONFLICT", MOVE_CHANGED_MESSAGE);
       // Every row in one statement; an item deleted meanwhile leaves the count short.
       const moved = await moveIntoFolder(tx, owner.id, target.id, plan);
       if (moved !== plan.length) throw new ApiError("CONFLICT", MOVE_CHANGED_MESSAGE);
-      for (const { from, to } of plan) {
+      for (const { id, name } of plan) {
+        const from = sources.get(id)!;
+        const to = { accountId: owner.id, segments: [...into.segments, name] };
         // Never over something that is on the disk only (DB and disk out of step): 409, nothing lost.
         await driver.renameNoReplace(from, to);
         undo.push("undo move", () => driver.renameNoReplace(to, from));
@@ -143,7 +156,6 @@ export async function copyNodes(owner: NodeOwner, ids: string[], targetRef: stri
     // Exactly the rows read above, not whatever the folder holds on disk now.
     for (const [index, { row, from }] of copies.entries()) staged.push(await driver.stageCopy(from, copyEntries(trees[index]!, row.id)));
 
-    const targetSegments = segmentsBelowRoot(targetChain);
     const taken = await listSiblingNames(db(), target.id);
     let renamed = 0;
     const now = new Date();
@@ -154,6 +166,13 @@ export async function copyNodes(owner: NodeOwner, ids: string[], targetRef: stri
     await withStorageTransaction(db(), async (tx, undo) => {
       // Staging can take long: the account may have started moving to another volume meanwhile.
       await lockAccountForWrite(tx, owner.id, driver.volumeId);
+      // The target's path, read under its folders' locks, and the sources still where they were
+      // staged from: a rename above them during staging (and a new folder of the old name) would
+      // otherwise have staged other files than the rows below describe.
+      const into = await lockedLocationOf(tx, owner.id, target.id);
+      if (!into) throw new ApiError("NOT_FOUND");
+      const sources = await lockedLocationsForChange(tx, owner.id, copies.map(({ row }) => row.id));
+      if (copies.some(({ row, from }) => !sameLocation(sources.get(row.id), from))) throw new ApiError("CONFLICT", CHANGED_MESSAGE);
       const placed = copies.map(({ row }, index) => {
         const wanted = names?.get(row.id) ?? row.name;
         const name = uniqName(taken, wanted, row.type === "FILE");
@@ -178,7 +197,7 @@ export async function copyNodes(owner: NodeOwner, ids: string[], targetRef: stri
             updatedAt: now,
           } satisfies Prisma.NodeCreateManyInput;
         });
-        return { rows, to: { accountId: owner.id, segments: [...targetSegments, name] } };
+        return { rows, to: { accountId: owner.id, segments: [...into.segments, name] } };
       });
       // The rows of every copy in one statement, then each copy into place on disk.
       await insertNodes(
