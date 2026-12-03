@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE } from "@/shared/hooks/useNotice";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { CollectionDto } from "@/contracts/collections";
@@ -29,7 +30,7 @@ export function CollectionsCard({ collections, now }: { collections: CollectionD
       notify("Collection link deleted");
       router.refresh();
     } catch (caught) {
-      notify(errorMessage(caught));
+      notify(errorMessage(caught), ERROR_NOTICE);
     } finally {
       setBusy(false);
       setDeleting(null);

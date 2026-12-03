@@ -2,16 +2,16 @@
 
 import { Avatar } from "@/shared/ui/Avatar";
 import { Icon } from "@/shared/ui/icon/Icon";
-import { NoticePill } from "@/shared/ui/NoticePill";
+import { NoticeRegion } from "@/shared/ui/NoticePill";
 import { useShell, useShellNotice } from "./ShellProvider";
 
-/** Short confirmation pill and the "Switched to …" account toast. */
+/** Short notice pill and the "Switched to …" account toast. */
 export function Toasts() {
   const notice = useShellNotice();
   const { accountToast, dismissAccountToast } = useShell();
   return (
     <>
-      {notice && <NoticePill notice={notice} />}
+      <NoticeRegion notice={notice} />
       {accountToast && (
         <div
           role="status"

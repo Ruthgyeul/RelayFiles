@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE, type Notify } from "@/shared/hooks/useNotice";
 import { useState } from "react";
 import { formatShortDate } from "@/domain/format";
 import { errorMessage } from "@/shared/lib/api-client";
@@ -8,7 +9,7 @@ import { profileApi } from "./api";
 import { SectionTitle } from "./Section";
 
 /** "Export account": the whole account as one .tar the browser downloads. */
-export function ExportCard({ deletesAt, notify }: { deletesAt: string | null; notify: (message: string) => void }) {
+export function ExportCard({ deletesAt, notify }: { deletesAt: string | null; notify: Notify }) {
   const [busy, setBusy] = useState(false);
   const start = async () => {
     setBusy(true);
@@ -18,7 +19,7 @@ export function ExportCard({ deletesAt, notify }: { deletesAt: string | null; no
       window.location.assign(profileApi.exportUrl);
       notify("Your export is downloading");
     } catch (caught) {
-      notify(errorMessage(caught));
+      notify(errorMessage(caught), ERROR_NOTICE);
     } finally {
       setBusy(false);
     }

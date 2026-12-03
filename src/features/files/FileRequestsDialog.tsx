@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE, type Notify } from "@/shared/hooks/useNotice";
 import { useState } from "react";
 import type { CreateFileRequestInput, FileRequestDto } from "@/contracts/file-requests";
 import { formatLongDate, formatSize } from "@/domain/format";
@@ -60,7 +61,7 @@ function RequestRow({ request, onCopy, onDelete }: { request: FileRequestDto; on
 }
 
 /** "Upload links" of a folder: links that let others add files to it without seeing it. */
-export function FileRequestsDialog({ request, notify, onClose }: { request: FileRequestsRequest; notify: (message: string) => void; onClose: () => void }) {
+export function FileRequestsDialog({ request, notify, onClose }: { request: FileRequestsRequest; notify: Notify; onClose: () => void }) {
   const list = useApiQuery<FileRequestDto[]>(request.folderId, (folderId) => fileRequestsApi.list(folderId));
   const items = list.data;
   const [creating, setCreating] = useState(false);
@@ -69,7 +70,8 @@ export function FileRequestsDialog({ request, notify, onClose }: { request: File
   const act = async (action: () => Promise<string>) => {
     const done = await sending.run(action);
     if (!done) return;
-    notify(done.ok ? done.value : done.error);
+    if (done.ok) notify(done.value);
+      else notify(done.error, ERROR_NOTICE);
     if (done.ok) list.reload();
   };
 
@@ -82,7 +84,7 @@ export function FileRequestsDialog({ request, notify, onClose }: { request: File
     });
 
   const copy = (url: string) => {
-    void copyText(url).then((copied) => notify(copied ? "Upload link copied" : COPY_FAILED));
+    void copyText(url).then((copied) => (copied ? notify("Upload link copied") : notify(COPY_FAILED, ERROR_NOTICE)));
   };
 
   return (

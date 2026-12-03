@@ -1,5 +1,6 @@
 "use client";
 
+import type { Notify } from "@/shared/hooks/useNotice";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { SEARCH } from "@/config/policy";
@@ -23,7 +24,7 @@ function searchHitHref(item: TaggedItem): string {
 }
 
 /** Global search: every file and folder of the active account. */
-export function GlobalSearchDialog({ open, onClose, notify }: { open: boolean; onClose: () => void; notify: (message: string) => void }) {
+export function GlobalSearchDialog({ open, onClose, notify }: { open: boolean; onClose: () => void; notify: Notify }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [highlight, setHighlight] = useState(0);

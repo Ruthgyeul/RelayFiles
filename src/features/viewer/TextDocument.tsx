@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE, type Notify } from "@/shared/hooks/useNotice";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import { lineCount, prettyJson } from "@/domain/document";
 import type { FileFormat } from "@/domain/file-format";
@@ -28,7 +29,7 @@ interface TextDocumentProps {
   format: FileFormat;
   /** Shown instead of the text when the file turns out to be binary. */
   binary: ReactNode;
-  notify: (message: string) => void;
+  notify: Notify;
 }
 
 /**
@@ -77,7 +78,7 @@ export function TextDocument({ src, format, binary, notify }: TextDocumentProps)
           type="button"
           className={toolButton}
           onClick={() => {
-            void copyText(file.text).then((copied) => notify(copied ? "Copied" : COPY_FAILED));
+            void copyText(file.text).then((copied) => (copied ? notify("Copied") : notify(COPY_FAILED, ERROR_NOTICE)));
           }}
         >
           Copy

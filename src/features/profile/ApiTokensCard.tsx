@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE, type Notify } from "@/shared/hooks/useNotice";
 import { CLOCK_TICK_MS } from "@/config/policy";
 import { useState } from "react";
 import type { ApiTokenDto, CreateApiTokenInput, CreatedApiToken } from "@/contracts/api-tokens";
@@ -20,7 +21,7 @@ import { SectionTitle } from "./Section";
 interface ApiTokensCardProps {
   tokens: ApiTokenDto[];
   isAdmin: boolean;
-  notify: (message: string) => void;
+  notify: Notify;
   /** Re-renders the page with fresh server data. */
   refresh: () => void;
 }
@@ -86,7 +87,7 @@ export function ApiTokensCard({ tokens, isAdmin, notify, refresh }: ApiTokensCar
       setCreated(await profileApi.createApiToken(input));
       refresh();
     } catch (caught) {
-      notify(errorMessage(caught));
+      notify(errorMessage(caught), ERROR_NOTICE);
     } finally {
       setBusy(false);
     }
@@ -99,7 +100,7 @@ export function ApiTokensCard({ tokens, isAdmin, notify, refresh }: ApiTokensCar
       notify(`Revoked ${token.name}`);
       refresh();
     } catch (caught) {
-      notify(errorMessage(caught));
+      notify(errorMessage(caught), ERROR_NOTICE);
     } finally {
       setBusy(false);
       setRevoking(null);
@@ -112,7 +113,8 @@ export function ApiTokensCard({ tokens, isAdmin, notify, refresh }: ApiTokensCar
   };
 
   const copy = async (token: string) => {
-    notify((await copyText(token)) ? "API token copied" : COPY_FAILED);
+    if (await copyText(token)) notify("API token copied");
+    else notify(COPY_FAILED, ERROR_NOTICE);
   };
 
   return (

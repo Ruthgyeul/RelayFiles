@@ -1,5 +1,6 @@
 "use client";
 
+import type { Notify } from "@/shared/hooks/useNotice";
 import { lazy, Suspense } from "react";
 import type { FileFormat } from "@/domain/file-format";
 import { FORMAT_ICON } from "@/shared/ui/node-kind";
@@ -17,7 +18,7 @@ interface DocumentStageProps {
   src: string;
   format: FileFormat;
   onDownload?: () => void;
-  notify: (message: string) => void;
+  notify: Notify;
 }
 
 /** The "no preview" card, with the file's own icon and a download button when allowed. */

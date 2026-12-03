@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE } from "@/shared/hooks/useNotice";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { CollectionDto } from "@/contracts/collections";
@@ -59,7 +60,7 @@ export function SharedPage({ data, collections }: { data: SharedView; collection
       setSelected(new Set());
       router.refresh();
     } catch (caught) {
-      notify(errorMessage(caught));
+      notify(errorMessage(caught), ERROR_NOTICE);
     } finally {
       setBusy(false);
       setConfirming(null);
