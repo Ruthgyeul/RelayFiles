@@ -56,10 +56,17 @@ export async function assertAccountWritable(accountId: string): Promise<void> {
  * may have started or even finished meanwhile. `volumeId` is the volume the operation writes to
  * (`driver.volumeId`); an account that moved off it gets STORAGE_BUSY, so nothing lands on the old
  * volume after the switch. The locks are held until the transaction ends, which is what a move
- * or a migration waits for before it starts.
+ * or a migration waits for before it starts. While one waits, a new write gets STORAGE_BUSY after
+ * STORAGE.writeHoldWaitSec instead of queuing behind it.
  */
 export async function lockAccountForWrite(tx: DbClient, accountId: string, volumeId: string): Promise<void> {
-  await lockWritesShared(tx, accountId, volumeId);
+  try {
+    await lockWritesShared(tx, accountId, volumeId, STORAGE.writeHoldWaitSec);
+  } catch (error) {
+    // A move or a maintenance run is waiting for the running writes: this one would only queue.
+    if (isLockTimeout(error)) throw new ApiError("STORAGE_BUSY");
+    throw error;
+  }
   const state = await writeStateOf(tx, accountId);
   if (!state) throw new ApiError("NOT_FOUND");
   if (state.volumeStatus === "OFFLINE") throw new ApiError("STORAGE_OFFLINE");

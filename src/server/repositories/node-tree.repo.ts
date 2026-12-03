@@ -168,7 +168,7 @@ export async function inheritVisibilityBelow(db: DbClient, folderId: string): Pr
       UNION ALL
       SELECT n.id FROM "Node" n JOIN sub s ON n."parentId" = s.id
     )
-    UPDATE "Node" SET visibility = 'INHERIT', "updatedAt" = now()
+    UPDATE "Node" SET visibility = 'INHERIT', "updatedAt" = now() AT TIME ZONE 'UTC'
     WHERE id IN (SELECT id FROM sub) AND visibility <> 'INHERIT'`;
 }
 

@@ -26,7 +26,9 @@ const { MAINTENANCE_QUEUE, PROBES_QUEUE, startMaintenanceWorkers } = await impor
 const { startNotifyWorker } = await import("../src/server/jobs/notify-worker");
 const { closeNotifyQueue, NOTIFY_QUEUE, notifyEnabled } = await import("../src/server/jobs/notify-queue");
 const { logger } = await import("../src/server/logger");
-const { db } = await import("../src/server/db/client");
+const { db, setDatabaseRole } = await import("../src/server/db/client");
+// Cleanup and backfills run long statements: no app statement timeout (DB_CONNECTION).
+setDatabaseRole("script");
 
 const roles = new Set(getEnv("jobs").WORKER_ROLES);
 // Reads (and validates) the NOTIFY_* settings first, so a bad webhook URL stops the worker at start.
