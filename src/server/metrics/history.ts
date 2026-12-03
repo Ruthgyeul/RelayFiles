@@ -14,9 +14,9 @@ const CLEANUP_KEY = "jobs:cleanup:last";
 const sampleSchema = z.object({ at: z.string(), outPerSec: z.number() });
 const diskRateSchema = z.object({ name: z.string(), readPerSec: z.number(), writePerSec: z.number() });
 const diskSampleSchema = z.object({ at: z.string(), disks: z.array(diskRateSchema) });
-const cleanupSchema = z.object({ at: z.string(), accounts: z.number(), items: z.number() });
+const cleanupSchema = z.object({ at: z.string(), accounts: z.number(), items: z.number(), failed: z.array(z.string()).default([]) });
 export type DiskRate = z.infer<typeof diskRateSchema>;
-export type CleanupRun = z.infer<typeof cleanupSchema>;
+export type CleanupRun = z.output<typeof cleanupSchema>;
 
 /** Samples kept per list: METRICS.historyHours at one sample per METRICS_SAMPLE_INTERVAL_SEC. */
 function historyLength(): number {

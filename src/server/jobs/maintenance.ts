@@ -18,6 +18,8 @@ import { purgeExpiredVersions } from "../services/file-version.service";
 import { purgeOldAccountEvents } from "../services/security-log.service";
 import { driverFor } from "../storage/registry";
 import { queueConnection } from "./queue";
+import { StepLog } from "./step-log";
+import { requeueLostWork } from "./sweep";
 import { watchVolumes } from "./volume-watch";
 import { trashRetentionHours } from "../storage/trash-retention";
 
@@ -44,26 +46,26 @@ export interface RunningQueue {
 }
 
 /**
- * The daily job: expired accounts and items, then trash entries older than the retention
- * and unfinished uploads older than UPLOAD_TMP_TTL_HOURS on every ACTIVE or DRAINING volume,
- * admin audit entries older than AUTH.auditRetentionDays and security log entries older than
- * SECURITY_LOG.retentionDays, and earlier file versions older than FILE_VERSIONS_DAYS. Folder
- * auto-clean rules run before the trash is emptied, so the files they move wait the full retention.
+ * The daily job: expired accounts and items, lost scans and media jobs queued again
+ * (jobs/sweep.ts), then trash entries older than the retention and unfinished uploads older than
+ * UPLOAD_TMP_TTL_HOURS on every ACTIVE or DRAINING volume, admin audit entries older than
+ * AUTH.auditRetentionDays and security log entries older than SECURITY_LOG.retentionDays, and
+ * earlier file versions older than FILE_VERSIONS_DAYS. Folder auto-clean rules run before the
+ * trash is emptied, so the files they move wait the full retention. Every step runs on its own;
+ * the ones that failed are stored with the result (Server page, Services card).
  */
 export async function runMaintenance(now: Date) {
-  const cleanup = await runCleanup(now);
-  await recordCleanup({ at: now.toISOString(), ...cleanup }).catch((error: unknown) => logger.warn("cleanup result not stored", { error }));
-  const autoClean = await runAutoClean(now).catch((error: unknown) => {
-    logger.warn("auto clean not run", { error });
-    return { rules: 0, files: 0 };
-  });
+  const steps = new StepLog();
+  const cleanup = await runCleanup(now, steps);
+  const autoClean = (await steps.run("auto clean", () => runAutoClean(now))) ?? { rules: 0, files: 0 };
+  const swept = (await steps.run("lost jobs", () => requeueLostWork(now))) ?? { scans: 0, media: 0 };
   const trashBefore = new Date(now.getTime() - trashRetentionHours() * MS.hour);
   const uploadsBefore = new Date(now.getTime() - getEnv("uploads").UPLOAD_TMP_TTL_HOURS * MS.hour);
   const transcodedBefore = new Date(now.getTime() - TRANSCODE.cacheKeepDays * MS.day);
   let trash = 0;
   let uploads = 0;
   const emptied: string[] = [];
-  for (const volume of await listPurgeableVolumes(db())) {
+  for (const volume of (await steps.run("volumes", () => listPurgeableVolumes(db()))) ?? []) {
     try {
       const purged = await driverFor(volume).purgeSystem(trashBefore, uploadsBefore, transcodedBefore);
       trash += purged.trash;
@@ -72,18 +74,19 @@ export async function runMaintenance(now: Date) {
     } catch (error) {
       // A failing disk keeps its trash records (it is not in `emptied`); the other volumes and the
       // database clean-ups below still run today.
-      logger.warn("volume not purged", { volumeId: volume.id, error });
+      steps.fail("volume purge", error, { volumeId: volume.id });
     }
   }
   // The same cut-off as the trash itself: those bytes no longer count toward anyone's storage.
   // Only on the volumes emptied above; a READONLY or OFFLINE volume still holds its trash.
-  await forgetTrashedBefore(db(), trashBefore, emptied).catch((error: unknown) => logger.warn("trash records not purged", { error }));
+  await steps.run("trash records", () => forgetTrashedBefore(db(), trashBefore, emptied));
   // Their files went with the trash: they leave "Recently deleted" by the same rule.
-  await forgetDeletedBefore(db(), trashBefore, emptied).catch((error: unknown) => logger.warn("deleted items not purged", { error }));
-  await purgeOldAuditEvents(now).catch((error: unknown) => logger.warn("audit log not purged", { error }));
-  await purgeOldAccountEvents(now).catch((error: unknown) => logger.warn("security log not purged", { error }));
-  await purgeExpiredVersions(now).catch((error: unknown) => logger.warn("expired file versions not purged", { error }));
-  return { ...cleanup, autoCleaned: autoClean.files, trash, uploads };
+  await steps.run("deleted items", () => forgetDeletedBefore(db(), trashBefore, emptied));
+  await steps.run("audit log", () => purgeOldAuditEvents(now));
+  await steps.run("security log", () => purgeOldAccountEvents(now));
+  await steps.run("file versions", () => purgeExpiredVersions(now));
+  await recordCleanup({ at: now.toISOString(), accounts: cleanup.accounts, items: cleanup.items, failed: steps.failed }).catch((error: unknown) => logger.warn("cleanup result not stored", { error }));
+  return { ...cleanup, failed: steps.failed, autoCleaned: autoClean.files, rescanned: swept.scans, requeuedMedia: swept.media, trash, uploads };
 }
 
 /** A job on the probes queue: its scheduler id, job name, interval and what it does. */

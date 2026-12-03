@@ -66,6 +66,9 @@ export async function serviceRows(now: Date): Promise<ServiceRow[]> {
   const cleanupDetail = [cronLabel(jobs.CLEANUP_CRON)];
   if (cleanup) cleanupDetail.push(`last run ${formatAgo(Date.parse(cleanup.at), now.getTime())}`, `removed ${cleanup.accounts} accounts, ${cleanup.items} files`);
   else cleanupDetail.push("not run yet");
+  // Named steps only: the errors themselves are in the worker log.
+  const cleanupFailed = cleanup?.failed ?? [];
+  if (cleanupFailed.length > 0) cleanupDetail.push(`failed: ${cleanupFailed.join(", ")} (see the worker log)`);
   if (!alive) cleanupDetail.push("worker not running (npm run worker)");
 
   return [
@@ -75,7 +78,7 @@ export async function serviceRows(now: Date): Promise<ServiceRow[]> {
       detail: offline === 0 ? `HTTP range requests · ${jobs.VIDEO_TRANSCODE_MAX > 0 ? "live conversion for unplayable formats" : "no transcoding"}` : `${offline} storage volume${offline === 1 ? "" : "s"} offline`,
       status: volumes.length > 0 && offline === 0 ? "running" : "offline",
     },
-    { name: "Cleanup job", detail: cleanupDetail.join(" · "), status: alive ? "scheduled" : "stopped" },
+    { name: "Cleanup job", detail: cleanupDetail.join(" · "), status: !alive ? "stopped" : cleanupFailed.length > 0 ? "failing" : "scheduled" },
     // The app's ffmpeg; the worker runs the same binary (FFMPEG_PATH) on the same host or image.
     { name: "Media tools", detail: media.detail, status: !ffmpeg ? "failing" : media.heic ? "healthy" : "unknown" },
     disk,

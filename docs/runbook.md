@@ -393,7 +393,7 @@ litmus https://<도메인>/dav/ relayfiles rfp_...
 ## 썸네일·미리보기 다시 만들기
 
 ```bash
-$C run --rm tools npm run media:backfill               # 썸네일이 없는 이미지·영상 (워커·Redis 장애 뒤)
+$C run --rm tools npm run media:backfill               # 썸네일이 없는 이미지·영상 (오래된 파일까지; 최근 2일 것은 매일 정리가 다시 넣는다)
 $C run --rm tools npm run media:backfill -- --previews # 뷰어 미리보기 도입 전에 올린 큰 이미지 (한 번)
 $C run --rm tools npm run media:backfill -- --derived  # 공유 제거본이 SHARE_METADATA_STRIP와 다른 사진·영상 (업그레이드 뒤, 모드를 바꾼 뒤)
 ```
