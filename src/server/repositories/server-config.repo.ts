@@ -11,11 +11,11 @@ async function ensureRow(db: DbClient): Promise<void> {
   await db.serverConfig.createMany({ data: [{ id: CONFIG_ID }], skipDuplicates: true });
 }
 
-const CONFIG_SELECT = { signupMode: true, theme: true } as const;
+const CONFIG_SELECT = { signupMode: true } as const;
 
 /**
- * The singleton settings row; created with defaults on first use. Read on every page, so the
- * insert only runs when the row is missing (once per database), not on each read.
+ * The singleton settings row; created with defaults on first use. The insert only runs when the
+ * row is missing (once per database), not on each read.
  */
 export async function getServerConfig(db: DbClient) {
   const row = await db.serverConfig.findUnique({ where: { id: CONFIG_ID }, select: CONFIG_SELECT });
@@ -35,7 +35,7 @@ export async function consumeInvite(db: DbClient, code: string, accountName: str
   return count === 1;
 }
 
-export async function updateServerConfig(db: DbClient, data: { signupMode?: "OPEN" | "INVITE" | "CLOSED"; theme?: string | null }): Promise<void> {
+export async function updateServerConfig(db: DbClient, data: { signupMode?: "OPEN" | "INVITE" | "CLOSED" }): Promise<void> {
   await ensureRow(db);
   await db.serverConfig.update({ where: { id: CONFIG_ID }, data });
 }

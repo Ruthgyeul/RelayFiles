@@ -9,6 +9,16 @@ export const K3S = {
   maxMediaReplicas: 8,
   /** Media jobs one of those workers runs at once (K3S_MEDIA_CONCURRENCY): a Pi converts one video at a time well. */
   mediaConcurrency: 1,
+  /**
+   * What the scheduler reserves for each pod on the storage node (K3S_*_REQUEST): with requests
+   * the app, the worker and a rolling update's second app pod fit on a 4-core N95 together, and
+   * PostgreSQL is not the first pod evicted when memory runs short. Limits stay APP_CPUS etc.
+   */
+  appCpuRequest: 0.5,
+  appMemoryRequest: "512M",
+  workerCpuRequest: 0.25,
+  workerMemoryRequest: "512M",
+  postgresMemoryRequest: "1G",
 } as const;
 
 /** What the release and backup scripts keep (defaults of BACKUP_KEEP, IMAGE_KEEP, BUNDLE_KEEP). */

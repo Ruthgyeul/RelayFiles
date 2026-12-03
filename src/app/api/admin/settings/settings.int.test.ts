@@ -4,7 +4,6 @@ import { DELETE as revoke } from "@/app/api/admin/invites/[code]/route";
 import { POST as newInvite } from "@/app/api/admin/invites/route";
 import { GET as settings } from "@/app/api/admin/settings/route";
 import { PUT as signup } from "@/app/api/admin/settings/signup/route";
-import { PUT as theme } from "@/app/api/admin/settings/theme/route";
 import { POST as anonymous } from "@/app/api/auth/anonymous/route";
 import { POST as tokenSignIn } from "@/app/api/auth/token/route";
 import type { CreatedAccount, SessionState } from "@/contracts/auth";
@@ -13,7 +12,7 @@ import { db } from "@/server/db/client";
 import { deleteFinishedInvites, getServerConfig, updateServerConfig } from "@/server/repositories/server-config.repo";
 import { INVITE, MS } from "@/config/policy";
 import { createAdminAccount } from "@/server/services/auth.service";
-import { currentAnnouncement, currentTheme, setTheme } from "@/server/services/server-settings.service";
+import { currentAnnouncement } from "@/server/services/server-settings.service";
 import { callRoute } from "../../../../../test/route-call";
 import { fileFixtures, randomTestIp } from "../../../../../test/file-fixtures";
 
@@ -25,7 +24,6 @@ const created: string[] = [];
 
 afterAll(async () => {
   await db().serverConfig.update({ where: { id: 1 }, data: { signupMode: "OPEN" } });
-  await setTheme(null);
   await db().account.deleteMany({ where: { id: { in: created } } });
   await cleanup();
 });
@@ -107,19 +105,12 @@ describe("server settings", () => {
     }
   });
 
-  it("sets the theme every page is rendered with", async () => {
-    const cookie = await admin();
-    expect((await callRoute(theme, { method: "PUT", cookie, body: { theme: "plum" } })).status).toBe(200);
-    expect(await currentTheme()).toBe("plum");
-    expect((await callRoute(theme, { method: "PUT", cookie, body: { theme: "neon" } })).status).toBe(400);
-  });
-
   it("creates the settings row once when the first requests arrive together", async () => {
     const before = await getServerConfig(db());
     for (let round = 0; round < RACE_ROUNDS; round++) {
       await db().serverConfig.deleteMany({});
       const reads = Array.from({ length: RACE_REQUESTS }, () => getServerConfig(db()));
-      const writes = [updateServerConfig(db(), { signupMode: before.signupMode }), updateServerConfig(db(), { theme: before.theme })];
+      const writes = [updateServerConfig(db(), { signupMode: before.signupMode }), updateServerConfig(db(), { signupMode: before.signupMode })];
       // Any request losing the race would reject here.
       await Promise.all([...reads, ...writes]);
       expect(await db().serverConfig.count()).toBe(1);

@@ -1,11 +1,11 @@
 /**
  * Named references to the design's color tokens for places where a color is chosen
  * from data (file kind, status level, option state) and passed as an inline style.
- * The values live only in globals.css / themes.css; this file never holds hex codes.
+ * The values live only in globals.css / tokens.css; this file never holds hex codes.
  */
 const cssVar = <T extends string>(name: T) => `var(--${name})` as const;
 
-/** Theme-dependent colors (switch with <html data-theme>). */
+/** Theme colors (tokens.css). */
 export const THEME_COLOR = {
   bg: cssVar("bg"),
   header: cssVar("header"),

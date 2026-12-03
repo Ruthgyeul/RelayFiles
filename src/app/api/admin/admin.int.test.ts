@@ -198,7 +198,7 @@ describe("admin sessions", () => {
   it("pages the audit log and filters it by group and account", async () => {
     const admin = await signedInAdmin();
     const at = Date.now() - MS.minute;
-    const rows = ["theme.set", "signup.mode", "theme.set", "invite.create", "theme.set"].map((action, index) => ({
+    const rows = ["announcement.publish", "signup.mode", "announcement.publish", "invite.create", "announcement.publish"].map((action, index) => ({
       id: randomUUID(),
       actorId: admin.id,
       actorName: "admin",

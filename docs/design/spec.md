@@ -6,7 +6,7 @@
 
 | 종류 | 원천 | 사용 |
 |---|---|---|
-| 테마 색 22개 × 10 테마 | `src/shared/styles/themes.css` (이 파일이 기준. `tokens.test.ts`가 10개 테마 × 22개 변수 구조를 검사) | `bg-card`, `text-t3`, `border-ctrl`, `bg-accent-soft` 등 |
+| 테마 색 22개 (Slate Sky 하나) | `src/shared/styles/tokens.css` (이 파일이 기준. `tokens.test.ts`가 `:root`의 22개 변수를 검사) | `bg-card`, `text-t3`, `border-ctrl`, `bg-accent-soft` 등 |
 | 고정 팔레트 | `src/shared/styles/globals.css` `@theme static` | `text-ok-text`, `bg-danger-bg`, `text-kind-folder` 등 |
 | 데이터로 고르는 색 | `src/shared/styles/palette.ts` (`var(--…)` 참조만) | 인라인 `style` |
 | 그림자 | `shadow-toolbar` · `shadow-logo` · `shadow-popover` · `shadow-panel` · `shadow-modal` · `shadow-search` · `shadow-viewer` | |
@@ -15,7 +15,9 @@
 | 행간 | `html { line-height: normal }` (시안은 브라우저 기본값) | |
 | 폰트 | Figtree Variable(`@fontsource-variable/figtree`) → Pretendard Variable → system-ui / JetBrains Mono Variable(`@fontsource-variable/jetbrains-mono`), `globals.css`의 `--font-sans`·`--font-mono` | `font-sans`, `font-mono` |
 
-### 기본 테마 Slate Sky (`data-theme="sky"`)
+### 테마 Slate Sky (`:root`)
+
+시안의 테마 10개 가운데 Slate Sky 하나만 쓴다. 테마 선택 기능은 없다.
 
 | 변수 | 값 | 변수 | 값 |
 |---|---|---|---|
@@ -63,13 +65,13 @@
 
 ## 3. 아이콘
 
-`src/shared/ui/icon/registry.ts`에 147개. 아이콘 이름은 `IconName` 타입으로 검사한다. 굵기: `ph` → `regular`, `ph-bold` → `bold`, `ph-fill` → `fill`. 이모지는 쓰지 않는다(`npm run check:emoji`).
+`src/shared/ui/icon/registry.ts`에 146개. 아이콘 이름은 `IconName` 타입으로 검사한다. 굵기: `ph` → `regular`, `ph-bold` → `bold`, `ph-fill` → `fill`. 이모지는 쓰지 않는다(`npm run check:emoji`).
 
 | 묶음 | 개수 | 아이콘 |
 |---|---|---|
 | 시안 | 101 | 시안 화면의 `ph-*` 아이콘 |
 | 에러 페이지 | 6 | 에러 페이지용 |
-| 테마·배포 | 2 | `palette`(테마 설정), `plugs`(배포) |
+| 배포 | 1 | `plugs`(배포) |
 | 문서 미리보기·파일 형식 | 32 | `book`, `brackets-curly`, `certificate`, `cube`, `disc`, `package`, `terminal-window`, `text-aa`, `file-c`, `file-c-sharp`, `file-code`, `file-cpp`, `file-css`, `file-csv`, `file-doc`, `file-html`, `file-ini`, `file-js`, `file-jsx`, `file-lock`, `file-md`, `file-pdf`, `file-ppt`, `file-py`, `file-rs`, `file-sql`, `file-svg`, `file-ts`, `file-tsx`, `file-txt`, `file-vue`, `file-xls` (`shared/ui/node-kind.ts` `FORMAT_ICON`) |
 | QR 코드 | 1 | `qr-code` (링크 QR 코드 버튼, `features/files/LinkField.tsx`) |
 | 업로드 링크 | 1 | `tray-arrow-down` (폴더 메뉴 "Upload links") |
@@ -80,5 +82,5 @@
 
 ## 4. 검증
 
-- 단위: `tokens.test.ts`(테마 구조, palette 참조 유효성), `registry.test.ts`, `avatar.test.ts`, `primitives.test.tsx`(Modal 포커스·Esc, Confirm/Prompt, CheckRow, Menu 키보드)
+- 단위: `tokens.test.ts`(토큰 구조, palette 참조 유효성), `registry.test.ts`, `avatar.test.ts`, `primitives.test.tsx`(Modal 포커스·Esc, Confirm/Prompt, CheckRow, Menu 키보드)
 - E2E: `e2e/ui-catalog.spec.ts`가 360/768/1280에서 계산된 스타일을 위 수치와 비교한다.

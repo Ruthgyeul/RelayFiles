@@ -19,7 +19,6 @@ async function openNavigation(page: Page) {
 test("first visit creates an anonymous account and offers to save its token", async ({ page }) => {
   const name = await firstVisit(page);
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "sky");
 
   const nav = await openNavigation(page);
   await expect(nav.getByText(name, { exact: true })).toBeVisible();

@@ -20,7 +20,7 @@ src/app ──────────► features ─► shared ─┐
 | server | `src/server` | DB, Redis, 스토리지, 인증, 서비스, 리포지토리 (`server-only`) | server, domain, contracts, config |
 | contracts | `src/contracts` | API 요청/응답 zod 스키마, 에러 코드 | contracts, domain, config |
 | domain | `src/domain` | 순수 업무 규칙(이름 검증, 가시성, 혼잡도, 포맷) | domain, config |
-| config | `src/config` | env 검증, 정책 상수, 테마 목록 | config |
+| config | `src/config` | env 검증, 정책 상수, 앱 창 색 | config |
 
 - 위 표는 `eslint.config.mjs`의 `boundaries/dependencies` 정책과 같다. 위반하면 `npm run lint`가 실패한다.
 - 기능 사이 import는 순환하지 않는다. `scripts/check-feature-cycles.mjs`(`npm run check:cycles`)가 기능 단위로, `import/no-cycle`이 파일 단위로 검사한다. 여러 기능이 쓰는 노드 종류 아이콘(`shared/ui/node-kind.ts`), 경로(`shared/lib/routes.ts`), 파일 API(`shared/lib/files-api.ts`)는 `src/shared`에 있고, 셸·전송 패널 조립은 `src/app/(app)/layout.tsx`가 한다.
@@ -118,7 +118,7 @@ route handler (src/app/api/**/route.ts): 인증(apiHandler({ auth: "active" | "a
 
 ### 설치 앱과 공유 대상 (PWA, Web Share Target)
 
-- **매니페스트**: `src/app/manifest.ts` → `/manifest.webmanifest`(빌드 때 한 번 만드는 정적 파일, 모든 페이지에 `<link rel="manifest">`). `display: standalone`, 창 색은 기본 테마 Slate Sky의 `--bg`·`--header`(`config/theme.ts` `APP_WINDOW`, `tokens.test.ts`가 `themes.css`와 대조. 서버에서 고른 테마는 따르지 않는다). 아이콘은 `src/app/icon.svg`를 `scripts/pwa-icons.mts`(sharp)로 그린 PNG를 커밋한다: `public/icons/icon-192.png`·`icon-512.png`(any), `maskable-512.png`(모서리 없음, 화살표는 이미 안전 영역 안), `src/app/apple-icon.png`(180px, iOS). 아이콘을 바꾸면 `npx tsx scripts/pwa-icons.mts`를 다시 실행한다.
+- **매니페스트**: `src/app/manifest.ts` → `/manifest.webmanifest`(빌드 때 한 번 만드는 정적 파일, 모든 페이지에 `<link rel="manifest">`). `display: standalone`, 창 색은 Slate Sky의 `--bg`·`--header`(`config/app-window.ts` `APP_WINDOW`, `tokens.test.ts`가 `tokens.css`와 대조). 아이콘은 `src/app/icon.svg`를 `scripts/pwa-icons.mts`(sharp)로 그린 PNG를 커밋한다: `public/icons/icon-192.png`·`icon-512.png`(any), `maskable-512.png`(모서리 없음, 화살표는 이미 안전 영역 안), `src/app/apple-icon.png`(180px, iOS). 아이콘을 바꾸면 `npx tsx scripts/pwa-icons.mts`를 다시 실행한다.
 - **공유 대상**: 매니페스트의 `share_target`은 모든 형식의 파일(`*/*`)을 `POST /share-target/receive`(multipart, 필드 `files`)로 받는다. 세션 쿠키가 `SameSite=Lax`라 다른 앱(OS 공유 시트)이나 다른 사이트가 시작한 POST 이동에는 쿠키가 붙지 않으므로, 서버는 이 요청으로 누구의 Home인지 알 수 없다. 그래서 서비스 워커가 받는다.
   1. `public/sw.js`(`(app)` 레이아웃의 `RegisterServiceWorker`가 등록, scope `/`, `updateViaCache: "none"`, 응답 `Cache-Control: no-cache`)가 같은 출처의 그 POST만 가로채 `formData()`의 `files`를 메모리 `Map`에 두고 303으로 `/share-target?share=<uuid>`를 연다. 다른 요청은 건드리지 않고(가로채지 않음) 아무것도 캐시하지 않는다.
   2. 페이지(`features/pwa/ShareTargetPage.tsx`, `domain/share-target.ts`)가 `MessageChannel`로 그 id의 파일을 한 번 받는다(`share-handoff.ts`, 워커는 건넨 뒤 지운다. 아무도 가져가지 않으면 `SHARE_TARGET.holdMs`(3분) 뒤 지운다). 같은 효과가 다시 돌아도(Strict Mode, 로그인 뒤 새로고침) 첫 답을 다시 쓴다.
