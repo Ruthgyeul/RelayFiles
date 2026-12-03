@@ -73,6 +73,12 @@ export const deployEnv = z
       .optional(),
     K3S_NAMESPACE: z.string().regex(/^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/).default("relayfiles"),
     K3S_APP_REPLICAS: positiveInt.max(K3S.maxAppReplicas).default(1),
+    /** CPU cores and memory the scheduler reserves for the app, the worker and PostgreSQL (k3s requests; limits are APP_CPUS etc.). */
+    K3S_APP_CPU_REQUEST: cpus.default(K3S.appCpuRequest),
+    K3S_APP_MEMORY_REQUEST: memorySize.default(K3S.appMemoryRequest),
+    K3S_WORKER_CPU_REQUEST: cpus.default(K3S.workerCpuRequest),
+    K3S_WORKER_MEMORY_REQUEST: memorySize.default(K3S.workerMemoryRequest),
+    K3S_POSTGRES_MEMORY_REQUEST: memorySize.default(K3S.postgresMemoryRequest),
     /**
      * k3s media workers on other nodes (label relayfiles/media=true, docs/deploy-k3s.md "미디어 워커
      * 분리"): replicas (0 = off), the storage node's NFS export they mount at STORAGE_ROOT, and what

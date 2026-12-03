@@ -98,6 +98,7 @@ spec:
           lifecycle:
             preStop: { exec: { command: ["sleep", "${K3S_PRESTOP_SEC}"] } }
           resources:
+            requests: { memory: ${K3S_APP_MEMORY_REQUEST}, cpu: "${K3S_APP_CPU_REQUEST}" }
             limits: { memory: ${APP_MEMORY_MAX}, cpu: "${APP_CPUS}" }
           securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
           volumeMounts:
@@ -164,6 +165,7 @@ spec:
             timeoutSeconds: 20
             failureThreshold: 3
           resources:
+            requests: { memory: ${K3S_WORKER_MEMORY_REQUEST}, cpu: "${K3S_WORKER_CPU_REQUEST}" }
             limits: { memory: ${WORKER_MEMORY_MAX}, cpu: "${WORKER_CPUS}" }
           securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
           volumeMounts:
@@ -240,16 +242,34 @@ spec:
           readinessProbe:
             tcpSocket: { port: 8080 }
             periodSeconds: 5
+          # Restarted when it stops accepting connections (a stuck worker process).
+          livenessProbe:
+            tcpSocket: { port: 8080 }
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            failureThreshold: 3
           lifecycle:
             preStop: { exec: { command: ["sleep", "${K3S_PRESTOP_SEC}"] } }
-          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          # Nginx streams files with sendfile and keeps little in memory: a small reservation, and a
+          # limit that stops a runaway worker process before it takes the node's memory.
+          resources:
+            requests: { memory: 64Mi, cpu: 100m }
+            limits: { memory: 256Mi }
+          # Read-only like compose: the image renders the templates into conf.d (an emptyDir here).
+          securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
           volumeMounts:
+            - { name: conf, mountPath: /etc/nginx/conf.d }
+            - { name: nginx-tmp, mountPath: /tmp }
+            - { name: nginx-cache, mountPath: /var/cache/nginx }
             - { name: templates, mountPath: /etc/nginx/templates, readOnly: true }
             - { name: error-pages, mountPath: /usr/share/nginx/error, readOnly: true }
             - { name: extra-volumes, mountPath: /etc/nginx/volumes, readOnly: true }
             - { name: maintenance, mountPath: /etc/nginx/maintenance, readOnly: true }
             - { name: storage, mountPath: ${STORAGE_ROOT}, readOnly: true }
       volumes:
+        - { name: conf, emptyDir: {} }
+        - { name: nginx-tmp, emptyDir: {} }
+        - { name: nginx-cache, emptyDir: {} }
         - { name: templates, configMap: { name: relayfiles-nginx-templates } }
         - { name: error-pages, configMap: { name: relayfiles-error-pages } }
         - { name: extra-volumes, configMap: { name: relayfiles-nginx-volumes } }
