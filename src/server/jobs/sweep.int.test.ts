@@ -2,6 +2,7 @@ import { Queue } from "bullmq";
 import { afterAll, describe, expect, it } from "vitest";
 import { JOBS, MS } from "@/config/policy";
 import { fileFixtures } from "../../../test/file-fixtures";
+import { processMedia } from "../media/process";
 import { MEDIA_QUEUE, queueConnection } from "./queue";
 import { requeueLostWork } from "./sweep";
 
@@ -44,5 +45,16 @@ describe("lost work sweep", () => {
     expect(await queued(`scan-${unscanned}`)).toBe(true);
     // Not decoded before its scan, never when infected, and not again and again once the window passed.
     for (const id of [unscanned, infected, old, fresh]) expect(await queued(id)).toBe(false);
+  });
+
+  it("keeps the change time of a photo no decoder can read, so it leaves the window", async () => {
+    const m = await member();
+    const changed = new Date(Date.now() - (JOBS.sweepMediaAfterHours + 1) * MS.hour);
+    const id = await photo(m, "broken.jpg", 0);
+    await prisma.node.update({ where: { id }, data: { updatedAt: changed } });
+
+    expect(await processMedia(id)).toMatchObject({ thumb: false });
+    const row = await prisma.node.findUniqueOrThrow({ where: { id }, select: { hasThumb: true, updatedAt: true } });
+    expect(row).toEqual({ hasThumb: false, updatedAt: changed });
   });
 });

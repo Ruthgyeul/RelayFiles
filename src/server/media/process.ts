@@ -167,6 +167,9 @@ export async function processMedia(nodeId: string, signal?: AbortSignal): Promis
     derivedMode: derivedMode ? storedStripMode(derivedMode) : null,
     stripFailed,
     ...(takenAt ? { takenAt } : {}),
+    // No thumbnail came out (a file the decoders reject): the change time stays, so the file
+    // leaves the daily sweep's window (requeueLostWork) instead of being tried every day.
+    ...(result.thumb ? {} : { updatedAt: current.updatedAt }),
   });
   // Open pages of the owner show the new thumbnail.
   publishAccountChange(row.accountId);

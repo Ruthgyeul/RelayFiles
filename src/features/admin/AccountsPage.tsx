@@ -1,6 +1,6 @@
 "use client";
 
-import { ERROR_NOTICE } from "@/shared/hooks/useNotice";
+import { ERROR_NOTICE, type NoticeOptions } from "@/shared/hooks/useNotice";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { AdminAccounts, ManageInput } from "@/contracts/admin";
@@ -67,10 +67,13 @@ export function AccountsPage({ data }: { data: AdminAccounts }) {
   const deleting = data.accounts.find((account) => account.id === deleteId) ?? null;
   const admins = data.accounts.filter((account) => account.isAdmin).length;
 
-  const run = async (action: () => Promise<string>) => {
+  // An action answers with its notice: a message, or a message and its options (a partial failure).
+  const run = async (action: () => Promise<string | [string, NoticeOptions]>) => {
     setBusy(true);
     try {
-      notify(await action());
+      const notice = await action();
+      if (typeof notice === "string") notify(notice);
+      else notify(...notice);
       router.refresh();
     } catch (caught) {
       notify(errorMessage(caught), ERROR_NOTICE);
@@ -103,9 +106,11 @@ export function AccountsPage({ data }: { data: AdminAccounts }) {
           disabled={busy}
           onClick={() =>
             void run(async () => {
-              const { accounts, items } = await adminApi.cleanup();
+              const { accounts, items, failed } = await adminApi.cleanup();
+              const done = items === 0 ? `${accounts} account(s) deleted` : `${accounts} account(s) and ${items} expired item(s) deleted`;
+              if (failed.length > 0) return [`Cleanup did not finish (${failed.join(", ")} failed, see the server log). ${done}.`, ERROR_NOTICE];
               if (accounts === 0 && items === 0) return "Nothing to clean up";
-              return items === 0 ? `${accounts} account(s) deleted` : `${accounts} account(s) and ${items} expired item(s) deleted`;
+              return done;
             })
           }
           className="flex h-[34px] items-center gap-1.5 rounded-[10px] border border-ctrl bg-btn px-3 text-[13px] font-bold text-t1"
