@@ -60,6 +60,15 @@ export const NGINX = {
   maxBodyMb: 100,
   /** Upper bound of NGINX_MAX_BODY_MB: a larger request body only means a typo. */
   maxBodyLimitMb: 1_024,
+  /**
+   * Largest body of every other request (JSON, forms): a long list of ids for a move or a
+   * delete stays far below it, a stray upload to the wrong URL does not.
+   */
+  requestBodyMb: 2,
+  /** Open connections per client address: parallel downloads, video ranges and live updates fit. */
+  connPerAddress: 100,
+  /** Memory the Nginx container may use (compose mem_limit, k3s limit); files go out with sendfile. */
+  memoryMax: "256M",
   /** Sign-in and account requests per client address per minute, and the burst allowed above it. */
   authRatePerMin: 20,
   authBurst: 20,

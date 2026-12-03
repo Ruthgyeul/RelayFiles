@@ -50,11 +50,13 @@ rm deploy/maintenance/on       # 해제
 | `.env`, `/etc/relayfiles/ssd.key` | 서버 밖 안전한 곳 (비밀번호 관리자 등) | 바뀔 때마다 |
 | Redis | 백업하지 않는다 (캐시, 세션, 큐. 다시 만들어진다) | — |
 
-매일 새벽 DB 백업 (crontab -e, `<checkout>`은 저장소를 받은 경로):
+매일 새벽 DB 백업 (배포 사용자의 crontab -e, `<checkout>`은 저장소를 받은 경로). 로그는 배포 사용자가 쓸 수 있는 `DATA_DIR/logs`(기본 `/srv/relayfiles/logs`, `setup-docker.sh`가 만든다)에 남긴다. `/var/log/relayfiles`는 컨테이너 계정(uid 10001) 소유라 배포 사용자가 쓸 수 없고, 그 경로로 리다이렉트하면 셸이 파일을 열지 못해 백업 명령 자체가 실행되지 않는다. 이전 설치에 폴더가 없으면 한 번 만든다: `install -d -m 0700 /srv/relayfiles/logs`.
 
 ```cron
-15 3 * * * cd <checkout> && deploy/scripts/backup.sh >> /var/log/relayfiles/backup.log 2>&1
+15 3 * * * cd <checkout> && deploy/scripts/backup.sh >> /srv/relayfiles/logs/backup.log 2>&1
 ```
+
+배포 스크립트는 같은 일을 두 번 동시에 하지 않는다. `release.sh`·`rollback.sh`·`k3s/deploy.sh`는 `deploy`, `backup.sh`·`k3s/backup.sh`는 `backup`, `offsite-backup.sh`는 `offsite` 잠금(`DATA_DIR/locks/<이름>.lock`, flock)을 잡고, 이미 잡혀 있으면 "Another … is running"을 출력하고 1로 끝난다. 릴리스가 매일 백업 시각(03:15)과 겹치면 릴리스의 백업 단계가 이렇게 멈추니 끝난 뒤 다시 실행한다.
 
 백업 디스크로 파일을 복사할 때 앱을 멈출 필요는 없다(파일은 원본 그대로 저장되고 업로드는 임시 폴더에서 완성된 뒤 옮겨진다). 단, DB 백업과 시점을 맞추려면 DB 백업 직후에 실행한다.
 
@@ -86,7 +88,7 @@ rm deploy/maintenance/on       # 해제
 5. root crontab(`sudo crontab -e`)에 DB 백업(03:15) 뒤로 건다. 모든 계정의 파일을 읽어야 하므로 root로 실행한다.
 
    ```cron
-   45 3 * * * cd <checkout> && deploy/scripts/offsite-backup.sh >> /var/log/relayfiles/offsite-backup.log 2>&1
+   45 3 * * * cd <checkout> && deploy/scripts/offsite-backup.sh >> /srv/relayfiles/logs/offsite-backup.log 2>&1
    ```
 
 복원(새 서버나 디스크 교체 뒤): `.env`의 restic 값 네 개를 셸에 내보낸 뒤(`export RESTIC_REPOSITORY=… RESTIC_PASSWORD=… AWS_ACCESS_KEY_ID=… AWS_SECRET_ACCESS_KEY=…`)
@@ -118,7 +120,7 @@ sudo rsync -aHAX /tmp/rf-restore/<STORAGE_ROOT>/users/ <STORAGE_ROOT>/users/
 매주 일요일 05:15, 그날 DB 백업과 rsync가 끝난 뒤 (crontab -e):
 
 ```cron
-15 5 * * 0 cd <checkout> && deploy/scripts/verify-backup.sh >> /var/log/relayfiles/backup-verify.log 2>&1
+15 5 * * 0 cd <checkout> && deploy/scripts/verify-backup.sh >> /srv/relayfiles/logs/backup-verify.log 2>&1
 ```
 
 ## 알림 설정

@@ -8,6 +8,7 @@
 set -euo pipefail
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
+with_lock deploy
 
 FLAG="$ROOT/deploy/maintenance/on"
 PORT="$(env_value NGINX_LISTEN_PORT 80)"

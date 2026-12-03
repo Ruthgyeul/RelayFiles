@@ -18,6 +18,12 @@ export const deployEnv = z
     NGINX_LISTEN_PORT: port.default(80),
     /** Nginx request limits (both templates): body size in MB, and per-minute rates with bursts. */
     NGINX_MAX_BODY_MB: positiveInt.max(NGINX.maxBodyLimitMb).default(NGINX.maxBodyMb),
+    /** Body size in MB of requests that are not file uploads (tus, POST /api/v1/files, WebDAV). */
+    NGINX_REQUEST_BODY_MB: positiveInt.max(NGINX.maxBodyLimitMb).default(NGINX.requestBodyMb),
+    /** Open connections per client address (Nginx limit_conn). */
+    NGINX_CONN_PER_ADDRESS: positiveInt.default(NGINX.connPerAddress),
+    /** Memory (K/M/G) of the Nginx container (compose mem_limit, k3s memory limit). */
+    NGINX_MEMORY_MAX: memorySize.default(NGINX.memoryMax),
     NGINX_AUTH_RATE_PER_MIN: positiveInt.default(NGINX.authRatePerMin),
     NGINX_AUTH_BURST: positiveInt.default(NGINX.authBurst),
     NGINX_UPLOAD_RATE_PER_MIN: positiveInt.default(NGINX.uploadRatePerMin),
