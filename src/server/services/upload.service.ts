@@ -7,12 +7,11 @@ import type { PrepareUploadInput, PrepareUploadResult, UploadedFile } from "@/co
 import { randomString, ID_ALPHABET, newLinkId, newNodeId } from "@/domain/ids";
 import { nameError, uniqName } from "@/domain/names";
 import { folderCount, homeUploadPlan, mimeFromName, uploadFallbackName } from "@/domain/upload";
-import { segmentsBelowRoot } from "@/domain/tree";
 import { db } from "../db/client";
 import { retryOnUniqueViolation } from "../db/errors";
 import { ApiError } from "../http/api-error";
 import { carriedSettingsOf, createFileNode, createFolderNode, findChildByName, findFileWithContent, findNode, findRootFolder, listSiblingNames, type NodeRow } from "../repositories/node.repo";
-import { ancestorChain, existingFilePaths, lockFolderForNames } from "../repositories/node-tree.repo";
+import { ancestorChain, existingFilePaths } from "../repositories/node-tree.repo";
 import { findVolume } from "../repositories/volume.repo";
 import { sha256Of } from "../storage/hash";
 import { driverFor, stagingDriverFor } from "../storage/registry";
@@ -27,7 +26,7 @@ import { resumableUploads } from "../upload/resume";
 import { assertAccountWritable, driverForAccount, lockAccountForWrite } from "./volume.service";
 import { enqueueMedia, enqueueScan } from "../jobs/queue";
 import { countOne } from "../metrics/counters";
-import { lockedLocationOf } from "./node-location";
+import { lockedLocationOf, lockedLocationsForChange } from "./node-location";
 import { logger } from "../logger";
 import { scanningEnabled } from "../scan/clamd";
 import { dbKindOfMime, isProcessedKind } from "./node-dto";
@@ -36,6 +35,8 @@ type Owner = SpaceOwner;
 
 /** Folder depth of the folder a Home upload creates: the account root, then the upload folder. */
 const HOME_UPLOAD_DEPTH = 2;
+/** The upload's folder (or one above it) was deleted while the file was on its way. */
+const FOLDER_GONE_MESSAGE = "The folder this upload goes to was deleted.";
 
 /** Files plus the folders their paths create, at most (existing folders are reused). */
 const newItemCount = (rels: readonly string[]) => rels.length + folderCount(rels);
@@ -132,35 +133,35 @@ export async function checkUploadStart(owner: Owner, batchId: string, slot: numb
   return { batch, rel: entry.rel };
 }
 
-/** Finds or creates the folder chain below the upload folder (folder uploads keep their structure). */
-async function ensureFolders(owner: Owner, driver: StorageDriver, baseId: string, dirs: string[]): Promise<{ id: string; segments: string[] }> {
-  const base = await ancestorChain(db(), baseId);
+/** Finds or creates the folder chain below the upload folder (folder uploads keep their structure); returns the last folder's id. */
+async function ensureFolders(owner: Owner, driver: StorageDriver, baseId: string, dirs: string[]): Promise<string> {
   let parentId = baseId;
-  const segments = segmentsBelowRoot(base);
   for (const dir of dirs) {
     // A parallel upload may create the same folder first: the next try finds and uses it.
-    const folder = await retryOnUniqueViolation(async () => {
+    parentId = await retryOnUniqueViolation(async () => {
       const existing = await findChildByName(db(), parentId, dir);
-      if (existing?.type === "FOLDER") return { id: existing.id, name: dir };
+      if (existing?.type === "FOLDER") return existing.id;
       // A file already has this name: put the folder next to it as "Name (2)".
       const name = existing ? uniqName(await listSiblingNames(db(), parentId), dir, false) : dir;
       const created = await withStorageTransaction(db(), async (tx, undo) => {
         // Waits for and blocks a move of the account to another volume (docs/architecture.md "쓰기 잠금").
         await lockAccountForWrite(tx, owner.id, driver.volumeId);
+        // The parent's path is read under its folders' locks: a rename meanwhile cannot put the new
+        // folder on the disk under the old name.
+        const parent = await lockedLocationOf(tx, owner.id, parentId);
+        if (!parent) throw new ApiError("NOT_FOUND", FOLDER_GONE_MESSAGE);
         const row = await createFolderNode(tx, { id: newNodeId(), accountId: owner.id, parentId, name, linkId: newLinkId() });
-        const location = { accountId: owner.id, segments: [...segments, name] };
+        const location = { accountId: owner.id, segments: [...parent.segments, name] };
         await driver.createFolder(location);
         undo.push("remove upload folder", async () => {
           await driver.moveToTrash(location);
         });
         return row;
       });
-      return { id: created.id, name };
+      return created.id;
     });
-    parentId = folder.id;
-    segments.push(folder.name);
   }
-  return { id: parentId, segments };
+  return parentId;
 }
 
 /**
@@ -197,7 +198,7 @@ async function placeUpload(owner: Owner, driver: StorageDriver, batch: UploadBat
   const fileName = parts.at(-1)!;
   // The account's own folder never moves, so it may be (re)created; folders below it must exist.
   await driver.ensureUserRoot(owner.id);
-  const folder = await ensureFolders(owner, driver, batch.folderId, parts.slice(0, -1));
+  const folderId = await ensureFolders(owner, driver, batch.folderId, parts.slice(0, -1));
 
   const detected = await fileTypeFromFile(tempPath).catch(() => undefined);
   const mime = detected?.mime ?? mimeFromName(fileName);
@@ -211,13 +212,16 @@ async function placeUpload(owner: Owner, driver: StorageDriver, batch: UploadBat
     // The name is chosen under the folder's lock: two uploads of one name finishing together take
     // turns, and the second one sees the first and becomes "name (2)" instead of failing on the
     // unique (parentId, name) index and losing what it received.
-    await lockFolderForNames(tx, folder.id);
-    const existing = await findChildByName(tx, folder.id, fileName);
+    // Its path is read under the same lock (and its parents' FOR SHARE), so a rename of the folder
+    // or one above it while the file was hashed cannot put the file on the disk under the old name.
+    const folder = (await lockedLocationsForChange(tx, owner.id, [folderId])).get(folderId);
+    if (!folder) throw new ApiError("NOT_FOUND", FOLDER_GONE_MESSAGE);
+    const existing = await findChildByName(tx, folderId, fileName);
     const replace = batch.dup === "replace" && existing?.type === "FILE" ? existing : null;
     // Checked when the batch was prepared too; again here, as files of other batches may have
     // arrived since (a replacement adds no item).
     if (!replace) await assertItemRoom(owner, 1);
-    const name = existing && !replace ? uniqName(await listSiblingNames(tx, folder.id), fileName, true) : fileName;
+    const name = existing && !replace ? uniqName(await listSiblingNames(tx, folderId), fileName, true) : fileName;
     const location = { accountId: owner.id, segments: [...folder.segments, name] };
     // The same bytes already in the account: link to them instead of keeping a second copy.
     const twin = await findFileWithContent(tx, owner.id, sha256, BigInt(entry.size), replace?.id ?? null);
@@ -230,7 +234,7 @@ async function placeUpload(owner: Owner, driver: StorageDriver, batch: UploadBat
     const placed = await createFileNode(tx, {
       id: newNodeId(),
       accountId: owner.id,
-      parentId: folder.id,
+      parentId: folderId,
       name,
       kind: dbKindOfMime(mime),
       mime,
@@ -266,5 +270,5 @@ async function placeUpload(owner: Owner, driver: StorageDriver, batch: UploadBat
   // Thumbnails and copies are made only once the scan found the file clean (scan.service.ts).
   if (scanned) void enqueueScan([row.id]);
   else if (isProcessedKind(row.kind)) void enqueueMedia([row.id]);
-  return { nodeId: row.id, name: row.name, folderId: folder.id };
+  return { nodeId: row.id, name: row.name, folderId };
 }

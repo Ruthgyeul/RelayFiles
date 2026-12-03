@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdir, readFile, rm, stat } from "node:fs/promises";
+import { readdir, readFile, rename as renameOnDisk, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { NextRequest } from "next/server";
 import { afterAll, describe, expect, it } from "vitest";
@@ -70,6 +70,16 @@ async function upload(s: Session, target: string, files: { rel: string; content:
   const sent = [];
   for (const [slot, file] of plan.files.entries()) sent.push(await sendFile(s, plan.endpoint, plan.batchId, slot, file.rel.split("/").pop()!, files[file.index]!.content, files[file.index]!.lastModified));
   return { status: res.status, plan, sent };
+}
+
+/** Waits until some connection waits for a row lock held by an open transaction. */
+async function waitForALock(): Promise<void> {
+  for (let tries = 0; tries < 100; tries++) {
+    const [row] = await prisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+    if ((row?.n ?? 0) > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error("nothing waited for a lock");
 }
 
 const list = async (s: Session, id = "root") => (await callRoute<FolderView, { id: string }>(getFolder, { cookie: s.cookie, params: { id } })).json.data;
@@ -207,6 +217,35 @@ describe("uploads", () => {
     const uploads = await readdir(layoutOf(configuredVolumeRoot()).uploads);
     expect(uploads.filter((name) => name.startsWith(id))).toEqual([]);
     expect(await prisma.node.count({ where: { accountId: s.id, name: "a.txt" } })).toBe(0);
+  });
+
+  it("places the file under its folder's new name when the folder is renamed as the upload finishes", async () => {
+    const s = await member();
+    const target = (await callRoute<CreatedFolder>(createFolder, { method: "POST", cookie: s.cookie, body: { parentId: "root", name: "Inbox" } })).json.data.folder;
+    const res = await callRoute<PrepareUploadResult>(prepare, { method: "POST", cookie: s.cookie, body: { target: target.id, files: [{ rel: "Sub/a.txt", size: 5 }] } });
+    const plan = res.json.data;
+    if (plan.kind !== "ready") throw new Error("expected a ready plan");
+    const created = await tusCall("POST", plan.endpoint, s.cookie, { "upload-length": "5", "upload-metadata": `batch ${b64(plan.batchId)},index ${b64("0")},filename ${b64("a.txt")}` });
+    const id = created.headers.get("location")!.split("/").pop()!;
+    // A rename of the folder holds its row (and has renamed the disk) while the upload finishes.
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let renamed!: () => void;
+    const onDisk = new Promise<void>((resolve) => (renamed = resolve));
+    const renaming = prisma.$transaction(async (tx) => {
+      await tx.node.update({ where: { id: target.id }, data: { name: "Outbox" } });
+      await renameOnDisk(join(s.root, "Inbox"), join(s.root, "Outbox"));
+      renamed();
+      await released;
+    });
+    await onDisk;
+    const finishing = tusCall("PATCH", `${plan.endpoint}/${id}`, s.cookie, { "upload-offset": "0", "content-type": "application/offset+octet-stream" }, Buffer.from("hello"));
+    await waitForALock();
+    release();
+    await renaming;
+    expect((await finishing).status).toBe(200);
+    expect(await readFile(join(s.root, "Outbox", "Sub", "a.txt"), "utf8")).toBe("hello");
+    expect(await readdir(s.root)).toEqual(["Outbox"]);
   });
 
   it("asks about duplicates and applies replace, keep both or skip", async () => {

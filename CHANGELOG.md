@@ -59,6 +59,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 ### Fixed
 
 - Dragging a selected item moves only the selected items the list shows: items a search or filter hides no longer move along with it
+- Uploads, moves, copies, renames and deletes read where things are on disk only once the folders above them are locked: renaming a folder while a file was being hashed or copied could leave the file on the disk under the old folder name, out of step with the database
 - Folder auto clean checks each file again once it is locked: a file moved out of the folder or changed after the daily run chose it stays where it is
 - A download interrupted after it used a link's or file's last allowed download can be resumed by the same browser, and share pages no longer offer Download for files under a folder with no downloads left
 - An item menu offers Preview for documents the viewer shows (PDF, text, code, Markdown, tables, …) in the File Manager too, and no longer for download-only files in Favorites
