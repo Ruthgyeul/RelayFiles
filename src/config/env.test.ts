@@ -25,7 +25,7 @@ describe(".env.example", () => {
 describe("parseEnvGroup", () => {
   it("applies app defaults for an empty environment", () => {
     const app = parseEnvGroup("app", {});
-    expect(app).toMatchObject({ NODE_ENV: "development", APP_PORT: 3000, DEFAULT_THEME: "sky", ENABLE_UI_CATALOG: false, ADMIN_ALLOWED_CIDRS: [] });
+    expect(app).toMatchObject({ NODE_ENV: "development", APP_PORT: 3000, ENABLE_UI_CATALOG: false, ADMIN_ALLOWED_CIDRS: [] });
   });
 
   it("treats empty strings as unset so defaults apply", () => {
@@ -37,13 +37,6 @@ describe("parseEnvGroup", () => {
     expect(app.ENABLE_UI_CATALOG).toBe(true);
     expect(app.APP_PORT).toBe(8080);
     expect(app.ADMIN_ALLOWED_CIDRS).toEqual(["192.168.0.0/24", "10.0.0.0/8"]);
-  });
-
-  it("accepts every theme key from the design and rejects unknown ones", () => {
-    for (const theme of ["blue", "lime", "coral", "amber", "teal", "mono", "plum", "crimson", "forest", "sky"]) {
-      expect(parseEnvGroup("app", { DEFAULT_THEME: theme }).DEFAULT_THEME).toBe(theme);
-    }
-    expect(() => parseEnvGroup("app", { DEFAULT_THEME: "neon" })).toThrow(EnvError);
   });
 
   it("requires database and redis passwords", () => {

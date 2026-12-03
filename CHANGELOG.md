@@ -56,6 +56,10 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 - Search (Ctrl/⌘ K) lists recent files from an index, in the same order every time (files added at the same moment used to swap)
 - Every page reads the account's storage use from an index instead of every file row (`Node_accountId_type_size_idx` replaces two indexes it covers)
 
+### Removed
+
+- The server color theme picker: every page uses Slate Sky, and `DEFAULT_THEME` is no longer read (`npm run env:check` warns if it is still set)
+
 ### Fixed
 
 - Uploads, moves, copies, renames and deletes read where things are on disk only once the folders above them are locked: renaming a folder while a file was being hashed or copied could leave the file on the disk under the old folder name, out of step with the database

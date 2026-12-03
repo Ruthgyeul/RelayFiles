@@ -1,10 +1,10 @@
 @import "tailwindcss";
-@import "./themes.css";
+@import "./tokens.css";
 @import "./document.css";
 
 /*
  * Design tokens (docs/design/spec.md).
- * - Theme colors come from themes.css (CSS variables switched by <html data-theme>).
+ * - Theme colors come from tokens.css (CSS variables on :root).
  * - The fixed palette below holds colors the design hardcodes regardless of theme.
  * TypeScript code refers to these through src/shared/styles/palette.ts, never by hex value.
  */

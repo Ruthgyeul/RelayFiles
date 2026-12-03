@@ -1,7 +1,6 @@
-/** Environment group schemas: the app itself (URL, theme, security headers) and the test runners. Assembled in src/config/env.ts. */
+/** Environment group schemas: the app itself (URL, security headers) and the test runners. Assembled in src/config/env.ts. */
 import { z } from "zod";
 import { HEADERS } from "../policy";
-import { DEFAULT_THEME, THEME_KEYS } from "../theme";
 import { bool, cidrList, port } from "./fields";
 
 export const appEnv = z.object({
@@ -12,7 +11,6 @@ export const appEnv = z.object({
   DAV_HOST: z.string().default("127.0.0.1"),
   DAV_PORT: port.default(3002),
   PUBLIC_URL: z.url().default("http://localhost:3000"),
-  DEFAULT_THEME: z.enum(THEME_KEYS).default(DEFAULT_THEME),
   SERVER_LOCATION: z.string().default("Seoul, KR"),
   ENABLE_UI_CATALOG: bool.default(false),
   ADMIN_ALLOWED_CIDRS: cidrList.default([]),

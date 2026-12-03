@@ -15,6 +15,10 @@ const unknown = Object.keys(process.env).filter(
   (key) => /^(APP_|POSTGRES_|REDIS_|STORAGE_|UPLOAD_|TOKEN_|COOKIE_|ACCOUNT_|LOGIN_|JOBS_|LOG_|E2E_|NGINX_|OFFSITE_|RESTIC_|K3S_|NOTIFY_|CSP_|HSTS_|CLOUDFLARE)/.test(key) && !ENV_KEYS.includes(key),
 );
 if (unknown.length) console.warn(`Unknown keys (typo?): ${unknown.join(", ")}`);
+/** Keys earlier releases read, which a kept .env may still hold: harmless, and safe to delete. */
+const RETIRED: Record<string, string> = { DEFAULT_THEME: "the app has one color theme (Slate Sky) since v1.6.0" };
+const retired = Object.keys(RETIRED).filter((key) => key in process.env);
+for (const key of retired) console.warn(`${key} is no longer used and can be removed: ${RETIRED[key]}`);
 
 const issues = checkAllEnv(process.env);
 if (issues.length) {

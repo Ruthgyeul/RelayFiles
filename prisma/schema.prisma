@@ -334,7 +334,7 @@ enum SignupMode {
 model ServerConfig {
   id         Int        @id @default(1)
   signupMode SignupMode @default(OPEN)
-  /// Theme key overriding DEFAULT_THEME; null = use the env default.
+  /// Unused since the theme picker was removed; dropped by a later contract migration.
   theme      String?
   updatedAt  DateTime   @updatedAt
 }
