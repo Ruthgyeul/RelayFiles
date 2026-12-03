@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE } from "@/shared/hooks/useNotice";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { COPY_FAILED, copyText } from "@/shared/lib/clipboard";
@@ -37,7 +38,8 @@ function TransferCard({ transfer, now }: { transfer: Transfer; now: number }) {
   const elapsed = (transfer.activeMs + (transfer.runningSince ? now - transfer.runningSince : 0)) / 1_000;
   const copyLink = async () => {
     const { item } = await filesApi.getProperties(transfer.folderId);
-    notify((await copyText(shareUrl(config.publicUrl, item.linkId))) ? "Link copied · private, only you can open it" : COPY_FAILED);
+    if (await copyText(shareUrl(config.publicUrl, item.linkId))) notify("Link copied · private, only you can open it");
+    else notify(COPY_FAILED, ERROR_NOTICE);
   };
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-btn-h bg-sunk p-3">

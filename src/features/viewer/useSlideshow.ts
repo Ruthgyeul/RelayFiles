@@ -1,5 +1,6 @@
 "use client";
 
+import type { Notify } from "@/shared/hooks/useNotice";
 import { useEffect, useRef, useState } from "react";
 import { VIEWER } from "@/config/policy";
 import { canSlideshow, firstSlideIndex, nextSlideIndex } from "@/domain/slideshow";
@@ -14,7 +15,7 @@ interface SlideshowItem {
  * VIEWER.slideshowIntervalMs; it stops after the last picture and when the user steps or
  * closes the viewer (`stop`). Starting on the last picture starts again from the first.
  */
-export function useSlideshow(items: readonly SlideshowItem[], index: number, select: (id: string) => void, notify: (message: string) => void) {
+export function useSlideshow(items: readonly SlideshowItem[], index: number, select: (id: string) => void, notify: Notify) {
   const [playing, setPlaying] = useState(false);
   const available = canSlideshow(items, index);
   const active = playing && available;

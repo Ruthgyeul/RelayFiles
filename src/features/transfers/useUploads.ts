@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE, type Notify } from "@/shared/hooks/useNotice";
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import type { DuplicatePolicy, PrepareUploadResult } from "@/contracts/uploads";
@@ -16,7 +17,7 @@ import type { TransferList } from "./useTransferList";
 
 
 interface UploadSettings {
-  notify: (message: string) => void;
+  notify: Notify;
   chunkBytes: number;
   /** The signed-in account, which a reload-interrupted upload is resumed for. */
   accountId: string | undefined;
@@ -58,7 +59,7 @@ export function useUploads({ add, fileEvents, finish, fail, update }: TransferLi
               },
               onError: (message) => {
                 fail(id, message);
-                notify(message);
+                notify(message, ERROR_NOTICE);
                 router.refresh();
               },
             },
@@ -69,7 +70,7 @@ export function useUploads({ add, fileEvents, finish, fail, update }: TransferLi
           runner.start();
           options?.onStart?.({ id: plan.folder.id, name: plan.folder.name });
         } catch (caught) {
-          notify(errorMessage(caught));
+          notify(errorMessage(caught), ERROR_NOTICE);
           options?.onRefused?.();
         }
       })();

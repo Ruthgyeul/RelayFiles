@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE, type Notify } from "@/shared/hooks/useNotice";
 import { useCallback } from "react";
 import type { SessionState } from "@/contracts/auth";
 import { accountApi } from "@/features/account/api";
@@ -10,7 +11,7 @@ import type { TokenToSave } from "./ShellProvider";
 interface AccountActionsContext {
   session: SessionState;
   applySession: (session: SessionState) => void;
-  notify: (message: string) => void;
+  notify: Notify;
   showToken: (token: TokenToSave) => void;
 }
 
@@ -21,7 +22,7 @@ export function useAccountActions({ session, applySession, notify, showToken }: 
       try {
         await action();
       } catch (error) {
-        notify(errorMessage(error));
+        notify(errorMessage(error), ERROR_NOTICE);
       }
     },
     [notify],
@@ -32,7 +33,8 @@ export function useAccountActions({ session, applySession, notify, showToken }: 
   const copyToken = useCallback(
     (accountId: string) =>
       run(async () => {
-        notify((await copyText(await accountApi.revealToken(accountId))) ? "Token copied" : COPY_FAILED);
+        if (await copyText(await accountApi.revealToken(accountId))) notify("Token copied");
+        else notify(COPY_FAILED, ERROR_NOTICE);
       }),
     [run, notify],
   );

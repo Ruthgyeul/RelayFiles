@@ -62,6 +62,7 @@
 | `Kbd` | key: 22px, btn, 1px ctrl + 아래 2px, 11px/600 mono · hint: 투명 |
 | `Logo` | 22(반경 6, 아이콘 12) · 28(반경 8, 15) · 64(반경 18, 32, logo 그림자, 흰 화살표) |
 | `EmptyState` | 패딩 48px 16px, 아이콘 박스 56(반경 14), 제목 16/700, 설명 13 t4 |
+| `NoticeRegion` | 상단 중앙 알약(top 76, t1 배경·bg 글자, 14px/700, popover 그림자, 폭 최대 `100vw-32px`에서 줄바꿈). success는 check, `NOTICE.showMs`(1.8초), 동작 버튼이 있으면 `NOTICE.actionMs`. error(`ERROR_NOTICE`)는 warning-circle(danger-solid), 닫기 버튼, `NOTICE.errorMs`. live region 두 개(`status` polite·`alert` assertive)는 항상 마운트되어 있다 |
 
 ## 3. 아이콘
 

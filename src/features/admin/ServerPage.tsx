@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE } from "@/shared/hooks/useNotice";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ServerSnapshot } from "@/contracts/server-metrics";
@@ -32,7 +33,7 @@ export function ServerPage({ settings, snapshot }: { settings: ServerSettings; s
       setChanges((count) => count + 1);
       router.refresh();
     } catch (caught) {
-      notify(errorMessage(caught));
+      notify(errorMessage(caught), ERROR_NOTICE);
     } finally {
       setBusy(false);
     }
@@ -77,7 +78,7 @@ export function ServerPage({ settings, snapshot }: { settings: ServerSettings; s
           })
         }
         onCopy={(code) => {
-          void copyText(code).then((copied) => notify(copied ? "Code copied" : COPY_FAILED));
+          void copyText(code).then((copied) => (copied ? notify("Code copied") : notify(COPY_FAILED, ERROR_NOTICE)));
         }}
         onRevoke={(code) =>
           void run(async () => {
