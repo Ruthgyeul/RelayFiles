@@ -8,7 +8,6 @@ export const metadata: Metadata = { title: "UI catalog · RelayFiles", robots: {
 
 /** Component catalog for design review. Disabled unless ENABLE_UI_CATALOG=true. */
 export default function UiCatalogPage() {
-  const env = getAppEnv();
-  if (!env.ENABLE_UI_CATALOG) notFound();
-  return <UiCatalog initialTheme={env.DEFAULT_THEME} />;
+  if (!getAppEnv().ENABLE_UI_CATALOG) notFound();
+  return <UiCatalog />;
 }

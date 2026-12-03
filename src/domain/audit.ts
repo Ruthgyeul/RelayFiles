@@ -15,6 +15,7 @@ export const AUDIT_ACTIONS = [
   "token.regenerate",
   "announcement.publish",
   "announcement.remove",
+  // No longer recorded (the theme picker is gone); kept so older audit rows still read.
   "theme.set",
   "incident.post",
   "incident.edit",

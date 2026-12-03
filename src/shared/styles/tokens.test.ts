@@ -1,41 +1,39 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { APP_WINDOW, DEFAULT_THEME, THEME_KEYS } from "@/config/theme";
+import { APP_WINDOW } from "@/config/app-window";
 import { FIXED_COLOR, KIND_COLOR, THEME_COLOR, TONE } from "./palette";
 
-const themesCss = readFileSync("src/shared/styles/themes.css", "utf8");
+const tokensCss = readFileSync("src/shared/styles/tokens.css", "utf8");
 const globalsCss = readFileSync("src/shared/styles/globals.css", "utf8");
 
 /** Parses `selector { --a: x; ... }` blocks into a map of selector → declarations. */
 function parseBlocks(css: string): Map<string, Record<string, string>> {
   const blocks = new Map<string, Record<string, string>>();
-  for (const [, selector, body] of css.matchAll(/(:root(?:\[data-theme="\w+"\])?)\s*\{([^}]*)\}/g)) {
+  for (const [, selector, body] of css.matchAll(/([^{}/]+?)\s*\{([^}]*)\}/g)) {
     const decls: Record<string, string> = {};
     for (const [, name, value] of body!.matchAll(/(--[\w-]+)\s*:\s*([^;]+);?/g)) decls[name!] = value!.trim();
-    blocks.set(selector!, decls);
+    blocks.set(selector!.trim(), decls);
   }
   return blocks;
 }
 
-describe("themes.css", () => {
-  const ours = parseBlocks(themesCss);
+describe("tokens.css", () => {
+  const ours = parseBlocks(tokensCss);
 
-  it("has the default palette and one block per theme key", () => {
-    expect(ours.has(":root")).toBe(true);
-    for (const key of THEME_KEYS.filter((k) => k !== "blue")) expect(ours.has(`:root[data-theme="${key}"]`), key).toBe(true);
-    expect(ours.size).toBe(10);
+  it("has one palette, on :root", () => {
+    expect([...ours.keys()]).toEqual([":root"]);
   });
 
-  it("defines the same 22 variables in every theme", () => {
-    const names = Object.keys(ours.get(":root")!).sort();
-    expect(names).toHaveLength(22);
-    for (const decls of ours.values()) expect(Object.keys(decls).sort()).toEqual(names);
+  it("defines the design's 22 variables", () => {
+    expect(Object.keys(ours.get(":root")!).sort()).toEqual(
+      ["accent", "accentHi", "accentIcon", "accentSoft", "accentSoftLine", "accentText", "bg", "btn", "btnH", "card", "cardLine", "ctrl", "elev", "header", "line", "onAccent", "sunk", "t1", "t2", "t3", "t4", "t5"].map((name) => `--${name}`).sort(),
+    );
   });
 });
 
 describe("palette.ts", () => {
   const defined = new Set([
-    ...Object.keys(parseBlocks(themesCss).get(":root")!),
+    ...Object.keys(parseBlocks(tokensCss).get(":root")!),
     ...[...globalsCss.matchAll(/(--color-[\w-]+)\s*:/g)].map((m) => m[1]!),
   ]);
   const referenced = [THEME_COLOR, FIXED_COLOR, KIND_COLOR, ...Object.values(TONE)]
@@ -56,8 +54,8 @@ describe("palette.ts", () => {
 });
 
 describe("installed app colors", () => {
-  it("are the default theme's background and header", () => {
-    const sky = parseBlocks(themesCss).get(`:root[data-theme="${DEFAULT_THEME}"]`)!;
-    expect(APP_WINDOW).toEqual({ background: sky["--bg"], theme: sky["--header"] });
+  it("are the theme's background and header", () => {
+    const root = parseBlocks(tokensCss).get(":root")!;
+    expect(APP_WINDOW).toEqual({ background: root["--bg"], theme: root["--header"] });
   });
 });

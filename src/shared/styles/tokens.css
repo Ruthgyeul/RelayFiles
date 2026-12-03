@@ -1,0 +1,28 @@
+/*
+ * Theme colors (Slate Sky), copied verbatim from the design prototype; this file is now their
+ * source of truth. The app has this one theme: components use the variables, never hex codes.
+ */
+:root {
+  --bg: #0f1419;
+  --header: #12181e;
+  --sunk: #141b21;
+  --card: #182028;
+  --elev: #1e2730;
+  --btn: #232d37;
+  --btnH: #2b3641;
+  --line: #212a33;
+  --cardLine: #27313b;
+  --ctrl: #36424e;
+  --t1: #eef3f7;
+  --t2: #cdd8e1;
+  --t3: #a4b2bf;
+  --t4: #8695a2;
+  --t5: #677683;
+  --accent: #38bdf8;
+  --accentHi: #5ccbfa;
+  --accentIcon: #4cc4f9;
+  --accentText: #bae6fd;
+  --accentSoft: #0f3347;
+  --accentSoftLine: #1f5d80;
+  --onAccent: #06141c;
+}

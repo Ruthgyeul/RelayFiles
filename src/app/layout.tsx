@@ -5,8 +5,7 @@ import "@fontsource-variable/figtree/index.css";
 import "@fontsource-variable/jetbrains-mono/index.css";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import { connection } from "next/server";
-import { APP_WINDOW } from "@/config/theme";
-import { currentTheme } from "@/server/services/server-settings.service";
+import { APP_WINDOW } from "@/config/app-window";
 import "@/shared/styles/globals.css";
 
 export const metadata: Metadata = {
@@ -24,11 +23,11 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  // The theme (chosen on the Server page) is rendered per request so the first paint already
-  // has the right palette and no page keeps the theme it was built with.
+  // Pages are rendered per request: they read the signed-in account and the database, which a
+  // build must never do.
   await connection();
   return (
-    <html lang="en" data-theme={await currentTheme()}>
+    <html lang="en">
       <body>{children}</body>
     </html>
   );

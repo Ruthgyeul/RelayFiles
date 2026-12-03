@@ -47,7 +47,7 @@ test("publishes an announcement that members see and can dismiss", async ({ page
   await expect(editor.getByText("Not showing")).toBeVisible();
 });
 
-test("switches sign-up modes with invite codes and changes the theme", async ({ page }) => {
+test("switches sign-up modes with invite codes", async ({ page }) => {
   await signInAsAdmin(page);
   await page.goto("/admin/server");
   const accounts = page.getByRole("region", { name: "New accounts" });
@@ -65,15 +65,5 @@ test("switches sign-up modes with invite codes and changes the theme", async ({ 
     await expect(accounts.getByText("Invite codes")).toHaveCount(0);
   } finally {
     await page.request.put("/api/admin/settings/signup", { data: { mode: "open" } });
-  }
-
-  const themes = page.getByRole("region", { name: "Theme" });
-  try {
-    await themes.getByRole("button", { name: "Plum Violet" }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "plum");
-    await themes.getByRole("button", { name: "Slate Sky" }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "sky");
-  } finally {
-    await page.request.put("/api/admin/settings/theme", { data: { theme: "sky" } });
   }
 });

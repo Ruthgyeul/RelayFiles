@@ -12,11 +12,11 @@ async function rootVar(page: Page, name: string): Promise<string> {
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/dev/ui");
-  await expect(page.getByRole("group", { name: "Theme" })).toBeVisible();
+  await expect(page.getByText("Shared UI primitives from the design prototype. Development only.")).toBeVisible();
 });
 
-test("uses the Slate Sky theme and design fonts by default", async ({ page }) => {
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "sky");
+test("uses the Slate Sky colors and design fonts", async ({ page }) => {
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme");
   expect(await rootVar(page, "--bg")).toBe("#0f1419");
   expect(await rootVar(page, "--accent")).toBe("#38bdf8");
   expect(await css(page.locator("body"), "background-color")).toBe("rgb(15, 20, 25)");
@@ -83,12 +83,6 @@ test("confirm dialogs stack on the design's dialog layer", async ({ page }) => {
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   expect(await css(dialog, "z-index")).toBe("58");
-});
-
-test("switching theme updates the palette", async ({ page }) => {
-  await page.getByRole("button", { name: "Graphite Lime" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "lime");
-  expect(await rootVar(page, "--accent")).toBe("#c6f24e");
 });
 
 test("has no horizontal scroll", async ({ page }) => {

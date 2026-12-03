@@ -14,6 +14,7 @@ expand 단계를 마치고 다음 릴리스에서 지울 것. 지우는 마이�
 
 | 대상 | expand 릴리스 | 다음 릴리스에서 |
 |---|---|---|
+| `ServerConfig.theme` | Unreleased: 테마 선택 기능을 없애 아무도 쓰거나 읽지 않음(이미 NULL 허용) | `DROP COLUMN` |
 | `HealthHourly.p95Ms`, `HealthDaily.level`, enum `HealthLevel` | Unreleased (`20261114*_health_unused_columns_nullable`): 아무도 쓰거나 읽지 않음, `level`은 NULL 허용 | `DROP COLUMN` 두 개와 `DROP TYPE "HealthLevel"` |
 
 ## 언제 쓰나

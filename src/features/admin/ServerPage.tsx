@@ -12,11 +12,10 @@ import { AuditCard } from "./AuditCard";
 import { ServerMetrics } from "./ServerMetrics";
 import { settingsApi } from "./settings-api";
 import { SignupCard } from "./SignupCard";
-import { ThemeCard } from "./ThemeCard";
 import { COPY_FAILED, copyText } from "@/shared/lib/clipboard";
 
 
-/** Admin "Server" page: announcement, live metrics, services, new accounts, theme and the audit log. */
+/** Admin "Server" page: announcement, live metrics, services, new accounts and the audit log. */
 export function ServerPage({ settings, snapshot }: { settings: ServerSettings; snapshot: ServerSnapshot }) {
   usePageTitle("Server");
   const router = useRouter();
@@ -83,16 +82,6 @@ export function ServerPage({ settings, snapshot }: { settings: ServerSettings; s
           void run(async () => {
             await settingsApi.revokeInvite(code);
             return null;
-          })
-        }
-      />
-      <ThemeCard
-        theme={settings.theme}
-        busy={busy}
-        onTheme={(theme) =>
-          void run(async () => {
-            await settingsApi.theme(theme);
-            return "Theme changed";
           })
         }
       />
