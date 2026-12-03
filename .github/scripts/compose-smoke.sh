@@ -57,8 +57,8 @@ trap cleanup EXIT
 log "Databases"
 "${COMPOSE[@]}" up -d --no-build --wait postgres redis
 log "Migrations and the storage volume"
-"${COMPOSE[@]}" run --rm --no-build tools npm run db:deploy
-"${COMPOSE[@]}" run --rm --no-build tools npm run volume:init
+"${COMPOSE[@]}" run --rm tools npm run db:deploy
+"${COMPOSE[@]}" run --rm tools npm run volume:init
 log "App, worker and Nginx"
 "${COMPOSE[@]}" up -d --no-build app worker nginx
 
