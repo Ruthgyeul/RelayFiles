@@ -118,6 +118,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Security
 
+- Nginx accepts large request bodies only where files are uploaded (tus, `POST /api/v1/files`, WebDAV, the share sheet), caps the rest at `NGINX_REQUEST_BODY_MB` (2 MB), limits open connections per address (`NGINX_CONN_PER_ADDRESS`) and the container's memory (`NGINX_MEMORY_MAX`), and serves stored files with a sandboxing Content-Security-Policy, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`
 - Sign-ups are also limited per network (IPv4 /24, IPv6 /48, `SIGNUPS_PER_NETWORK_HOUR`, default 30 an hour), so changing addresses inside one range no longer gets around the per-address limit
 - New share and upload link passwords need at least 8 characters; passwords set earlier keep working
 - `npm run env:check` in production and the Server page's sign-up card warn when sign-ups are open and `ANON_TOTAL_QUOTA_GB` is empty

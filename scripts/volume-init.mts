@@ -35,6 +35,9 @@ await runScript(async () => {
       `    disable_symlinks on from=${root};\n` +
       // Cache-Control comes from the app (kept by X-Accel-Redirect); a second one would disable caching.
       `    add_header X-Content-Type-Options nosniff always;\n` +
+      // A stored file runs nothing and cannot be framed (as in relayfiles-site.inc.template).
+      `    add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; sandbox" always;\n` +
+      `    add_header X-Frame-Options DENY always;\n    add_header Referrer-Policy no-referrer always;\n` +
       // The app's ETag, which resumed downloads send back in If-Range (see relayfiles-site.inc.template).
       `    etag off;\n    add_header ETag $upstream_http_etag;\n}\n`;
     try {

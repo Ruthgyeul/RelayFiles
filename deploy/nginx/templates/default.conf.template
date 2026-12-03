@@ -87,6 +87,9 @@ limit_req_zone $relay_tus_limit zone=relay_tus:10m rate=${NGINX_TUS_RATE_PER_MIN
 limit_req_zone $relay_api_limit zone=relay_api:10m rate=${NGINX_API_RATE_PER_MIN}r/m;
 # WebDAV signs in with an API token on every request (argon2 for a known id): limited per address first.
 limit_req_zone $relay_client_ip zone=relay_dav:10m rate=${NGINX_DAV_RATE_PER_MIN}r/m;
+# Open connections per client address (NGINX_CONN_PER_ADDRESS, relayfiles-site.inc): a few
+# slow clients cannot hold every worker connection.
+limit_conn_zone $relay_client_ip zone=relay_conn:10m;
 
 # Share links (/d/<id>, /api/share/<id>) and upload links (/r/<id>, /api/r/<id>) work for
 # anyone who has the id, and WebDAV paths are folder and file names: the access log keeps the
