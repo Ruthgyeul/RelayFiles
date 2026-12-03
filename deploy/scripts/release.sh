@@ -10,6 +10,7 @@
 set -euo pipefail
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
+with_lock deploy
 
 export RELEASE_TAG="${RELEASE_TAG:-$(git -C "$ROOT" rev-parse --short HEAD)}"
 FLAG="$ROOT/deploy/maintenance/on"
