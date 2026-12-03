@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE } from "@/shared/hooks/useNotice";
 import { useRouter } from "next/navigation";
 import type { NodeItem } from "@/contracts/nodes";
 import { itemCount } from "@/domain/tree";
@@ -27,7 +28,7 @@ export function useFolderDrop(folder: NodeItem, uploadTarget: UploadTarget, item
         onMoved();
         router.refresh();
       })
-      .catch((caught: unknown) => notify(errorMessage(caught)));
+      .catch((caught: unknown) => notify(errorMessage(caught), ERROR_NOTICE));
   const dropFiles = async (folderId: string, transfer: DataTransfer) => {
     const target = folderId === folder.id ? uploadTarget : { ref: folderId, name: items.find((item) => item.id === folderId)?.name ?? folder.name };
     transfers.upload(await entriesFromDrop(transfer), target);

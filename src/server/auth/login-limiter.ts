@@ -12,6 +12,7 @@ import { countInWindow, redis } from "../redis";
 const failKey = (subject: string) => `auth:fail:${subject}`;
 const lockKey = (subject: string) => `auth:lock:${subject}`;
 const signupKey = (ipKey: string) => `auth:signup:${ipKey}`;
+const signupNetworkKey = (networkKey: string) => `auth:signup:net:${networkKey}`;
 
 export function lockoutPolicy(): LockoutPolicy {
   const env = getEnv("policy");
@@ -59,7 +60,13 @@ export async function refundTokenAttempt(subject: string, attempt: { lockSeconds
   await multi.exec();
 }
 
-/** Counts an anonymous sign-up; false when the address exceeded the hourly limit. */
-export async function allowSignup(ipKey: string): Promise<boolean> {
-  return (await countInWindow(signupKey(ipKey), AUTH.signupWindowSec)) <= getEnv("policy").SIGNUPS_PER_HOUR;
+/**
+ * Counts an anonymous sign-up; false when the address (SIGNUPS_PER_HOUR) or its network
+ * (SIGNUPS_PER_NETWORK_HOUR) exceeded its hourly limit. A refused address does not use up its
+ * network's count.
+ */
+export async function allowSignup(client: { ipKey: string; networkKey: string }): Promise<boolean> {
+  const env = getEnv("policy");
+  if ((await countInWindow(signupKey(client.ipKey), AUTH.signupWindowSec)) > env.SIGNUPS_PER_HOUR) return false;
+  return (await countInWindow(signupNetworkKey(client.networkKey), AUTH.signupWindowSec)) <= env.SIGNUPS_PER_NETWORK_HOUR;
 }

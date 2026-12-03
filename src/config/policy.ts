@@ -12,3 +12,4 @@ export * from "./policy/share";
 export * from "./policy/media";
 export * from "./policy/operations";
 export * from "./policy/deploy";
+export * from "./policy/ui";

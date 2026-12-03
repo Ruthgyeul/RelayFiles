@@ -166,6 +166,28 @@ describe("uploads", () => {
     expect(root.children.map((c) => c.name).sort()).toEqual(["Docs", "notes.txt"]);
   });
 
+  it("places the files of a batch sent at the same time, in any order, under shared new folders", async () => {
+    const s = await member();
+    const files = [
+      { rel: "Trip/a.txt", content: "a" },
+      { rel: "Trip/b.txt", content: "bb" },
+      { rel: "Trip/day 2/c.txt", content: "ccc" },
+      { rel: "d.txt", content: "dddd" },
+    ];
+    const res = await callRoute<PrepareUploadResult>(prepare, { method: "POST", cookie: s.cookie, body: { target: "root", files: files.map((f) => ({ rel: f.rel, size: Buffer.byteLength(f.content) })), fallbackName: "Upload Oct 6, 9:00 AM" } });
+    const plan = res.json.data;
+    if (plan.kind !== "ready") throw new Error(`expected a ready plan, got ${plan.kind}`);
+    // Last slot first, all at once: the browser sends several files together and they finish in any order.
+    const slots = [...plan.files.entries()].reverse();
+    const sent = await Promise.all(slots.map(([slot, file]) => sendFile(s, plan.endpoint, plan.batchId, slot, file.rel.split("/").pop()!, files[file.index]!.content)));
+    expect(sent.map((r) => r.status)).toEqual([200, 200, 200, 200]);
+
+    for (const file of files) expect(await readFile(join(s.root, ...file.rel.split("/")), "utf8")).toBe(file.content);
+    expect(await prisma.node.count({ where: { accountId: s.id, type: "FOLDER", name: "Trip" } })).toBe(1);
+    expect(await prisma.node.count({ where: { accountId: s.id, type: "FOLDER", name: "day 2" } })).toBe(1);
+    expect((await list(s)).children.map((c) => c.name).sort()).toEqual(["Trip", "d.txt"]);
+  });
+
   it("stores a re-upload of the same content as a hard link, which outlives the first file", async () => {
     const s = await member();
     const first = await upload(s, "root", [{ rel: "photo.jpg", content: "same bytes" }]);

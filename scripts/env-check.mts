@@ -12,7 +12,7 @@ console.log(`Mode: ${production ? "production" : "development"}`);
 console.log(`Loaded: ${loadedEnvFiles.length ? loadedEnvFiles.map((f) => f.path).join(", ") : "(no .env files found; copy .env.example to .env)"}`);
 
 const unknown = Object.keys(process.env).filter(
-  (key) => /^(APP_|POSTGRES_|REDIS_|STORAGE_|UPLOAD_|TOKEN_|COOKIE_|ACCOUNT_|LOGIN_|JOBS_|LOG_|E2E_|NGINX_|OFFSITE_|RESTIC_|K3S_|NOTIFY_|CSP_|HSTS_|CLOUDFLARE)/.test(key) && !ENV_KEYS.includes(key),
+  (key) => /^(APP_|POSTGRES_|REDIS_|STORAGE_|UPLOAD_|TOKEN_|COOKIE_|ACCOUNT_|LOGIN_|JOBS_|LOG_|E2E_|NGINX_|OFFSITE_|RESTIC_|K3S_|NOTIFY_|CSP_|HSTS_|CLOUDFLARE|DAV_|WORKER_|CLAMAV_|SHARE_|SIGNUPS_|ANON_|TRASH_|FILE_|VOLUME_|VIDEO_|METRICS_|HEALTH_|ADMIN_|PROXY_|MEDIA_|RENUMBER_|DUPLICATES_|CLEANUP_|FFMPEG_)/.test(key) && !ENV_KEYS.includes(key),
 );
 if (unknown.length) console.warn(`Unknown keys (typo?): ${unknown.join(", ")}`);
 /** Keys earlier releases read, which a kept .env may still hold: harmless, and safe to delete. */
@@ -40,6 +40,11 @@ if (isProduction && process.env.CSP_MODE?.trim() === "report-only") {
 // local user on a systemd host) can name any visitor address.
 if (isProduction && !process.env.PROXY_SHARED_SECRET?.trim()) {
   console.warn("\nWarning: PROXY_SHARED_SECRET is empty, so the app believes X-Real-IP from anything that reaches its port. Set it (npm run env:secrets) and re-create Nginx.");
+}
+// Sign-ups are open by default (the Server page changes that): without a total, anonymous accounts
+// together can fill the volume, each within its own quota.
+if (isProduction && !process.env.ANON_TOTAL_QUOTA_GB?.trim()) {
+  console.warn("\nWarning: ANON_TOTAL_QUOTA_GB is empty, so anonymous accounts together may use every free byte of the volume while sign-ups are open. Set a total in GB, or switch sign-ups to Invite only on the Server page.");
 }
 // Sign-in tokens and share passwords travel in requests: over plain http anyone on the way reads them.
 const publicUrl = process.env.PUBLIC_URL?.trim() ?? "";

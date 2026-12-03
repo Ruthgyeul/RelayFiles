@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE, type Notify } from "@/shared/hooks/useNotice";
 import { useState } from "react";
 import { accountApi } from "@/features/account/api";
 import { COPY_FAILED, copyText } from "@/shared/lib/clipboard";
@@ -17,7 +18,7 @@ function TokenButton({ icon, label, onClick, iconSize = 18 }: { icon: IconName; 
 interface AccessCardProps {
   accountId: string;
   maskedToken: string;
-  notify: (message: string) => void;
+  notify: Notify;
   onRegenerate: () => void;
 }
 
@@ -26,7 +27,8 @@ export function AccessCard({ accountId, maskedToken, notify, onRegenerate }: Acc
   const [shown, setShown] = useState<string | null>(null);
   const reveal = async () => (shown ? setShown(null) : setShown(await accountApi.revealToken(accountId)));
   const copy = async () => {
-    notify((await copyText(await accountApi.revealToken(accountId))) ? "Token copied" : COPY_FAILED);
+    if (await copyText(await accountApi.revealToken(accountId))) notify("Token copied");
+    else notify(COPY_FAILED, ERROR_NOTICE);
   };
   return (
     <section aria-label="Access & recovery" className="flex flex-col gap-3.5 rounded-2xl border border-card-line bg-card p-5">

@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE } from "@/shared/hooks/useNotice";
 import { CLOCK_TICK_MS } from "@/config/policy";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -57,7 +58,7 @@ export function RecentlyDeletedPage({ initial }: { initial: DeletedItemDto[] }) 
       setItems((current) => current.filter((entry) => entry.id !== item.id));
       router.refresh();
     } catch (caught) {
-      notify(errorMessage(caught));
+      notify(errorMessage(caught), ERROR_NOTICE);
       // Gone meanwhile (restored on another device, emptied by the cleanup): show what is left.
       if (caught instanceof ApiClientError && (caught.status === 404 || caught.status === 410)) setItems(await trashApi.list().catch(() => items));
     } finally {
@@ -78,7 +79,7 @@ export function RecentlyDeletedPage({ initial }: { initial: DeletedItemDto[] }) 
       selection.clear();
       router.refresh();
     } catch (caught) {
-      notify(errorMessage(caught));
+      notify(errorMessage(caught), ERROR_NOTICE);
       // Some went before the error: show what is left.
       setItems(await trashApi.list().catch(() => items));
       router.refresh();

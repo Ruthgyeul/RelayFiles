@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE, type Notify } from "@/shared/hooks/useNotice";
 import { useCallback, useRef, useState } from "react";
 import { useItemProgress } from "./useItemProgress";
 import type { Transfer } from "./transfers-context";
@@ -19,7 +20,7 @@ const stopClock = (transfer: Transfer) => ({ activeMs: transfer.activeMs + (tran
  * The transfers panel's list and the runners behind it: adding a transfer (the panel opens),
  * progress, the end of a batch, pause/resume, cancel and clearing finished ones.
  */
-export function useTransferList(notify: (message: string) => void) {
+export function useTransferList(notify: Notify) {
   const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [panel, setPanelState] = useState({ open: false, expanded: true });
   const runners = useRef(new Map<string, Runner>());
@@ -42,7 +43,7 @@ export function useTransferList(notify: (message: string) => void) {
       runners.current.delete(id);
       update(id, (current) => (failed > 0 ? { status: "error", error: failedText(failed, current.files, firstError), ...stopClock(current) } : { status: "complete", done: current.total, ...stopClock(current) }));
       // The total is only known inside the update above: the toast gives the failures alone.
-      if (failed > 0) notify(`${failed} ${failed === 1 ? "file" : "files"} failed${firstError ? ` · ${firstError}` : ""}`);
+      if (failed > 0) notify(`${failed} ${failed === 1 ? "file" : "files"} failed${firstError ? ` · ${firstError}` : ""}`, ERROR_NOTICE);
     },
     [notify, update],
   );

@@ -5,7 +5,7 @@ import type { Route } from "next";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { CreatedAccount, SessionAccount, SessionState } from "@/contracts/auth";
 import { accountApi } from "@/features/account/api";
-import { useNotice, type Notice, type NoticeAction } from "@/shared/hooks/useNotice";
+import { useNotice, type Notice, type Notify } from "@/shared/hooks/useNotice";
 import { autoAccountStore } from "./auto-account";
 import { useAccountActions } from "./useAccountActions";
 import { useLiveRefresh } from "./useLiveRefresh";
@@ -44,8 +44,11 @@ interface ShellContextValue {
   signInOpen: boolean;
   tokenToSave: TokenToSave | null;
   autoAccountId: string | null;
-  /** Shows a short notice; with an action ("Undo"), it stays a few seconds with a button. */
-  notify: (message: string, action?: NoticeAction) => void;
+  /**
+   * Shows a short notice; with an action ("Undo"), it stays a few seconds with a button. Pass
+   * ERROR_NOTICE for a failure.
+   */
+  notify: Notify;
   dismissAccountToast: () => void;
   openSignIn: () => void;
   closeSignIn: () => void;

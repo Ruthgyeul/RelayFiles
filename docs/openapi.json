@@ -2592,8 +2592,17 @@
                   "password": {
                     "anyOf": [
                       {
-                        "type": "string",
-                        "maxLength": 128
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": ""
+                          },
+                          {
+                            "type": "string",
+                            "minLength": 8,
+                            "maxLength": 128
+                          }
+                        ]
                       },
                       {
                         "type": "null"
@@ -4083,8 +4092,17 @@
                   },
                   "password": {
                     "default": "",
-                    "type": "string",
-                    "maxLength": 128
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "const": ""
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 128
+                      }
+                    ]
                   },
                   "access": {
                     "default": "both",

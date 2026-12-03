@@ -13,6 +13,7 @@ export const policyEnv = z.object({
   LOGIN_MAX_ATTEMPTS: positiveInt.default(LOGIN.maxAttempts),
   LOGIN_LOCK_SECONDS: secondsList.default([...LOGIN.lockSeconds]),
   SIGNUPS_PER_HOUR: positiveInt.default(AUTH.signupsPerHour),
+  SIGNUPS_PER_NETWORK_HOUR: positiveInt.default(AUTH.signupsPerNetworkHour),
   /** "Renumber files": most files one run renames. */
   RENUMBER_MAX_FILES: positiveInt.default(RENUMBER.maxFiles),
   /** "Find duplicates": most files one scan compares. */

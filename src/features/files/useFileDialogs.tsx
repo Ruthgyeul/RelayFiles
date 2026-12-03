@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE } from "@/shared/hooks/useNotice";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import type { NodeItem } from "@/contracts/nodes";
@@ -74,7 +75,7 @@ export function useFileDialogs({ isAdmin, accountDeletesAt, linkOf, onChanged }:
         await (add ? favoritesApi.add(ids) : favoritesApi.remove(ids));
         changed(add ? "Added to favorites" : "Removed from favorites");
       } catch (caught) {
-        notify(errorMessage(caught));
+        notify(errorMessage(caught), ERROR_NOTICE);
       }
     },
     rescan: async (item: NodeItem) => {
@@ -82,7 +83,7 @@ export function useFileDialogs({ isAdmin, accountDeletesAt, linkOf, onChanged }:
         await filesApi.rescan(item.id);
         changed("Scanning again");
       } catch (caught) {
-        notify(errorMessage(caught));
+        notify(errorMessage(caught), ERROR_NOTICE);
       }
     },
     togglePause: async (item: NodeItem) => {
@@ -90,7 +91,7 @@ export function useFileDialogs({ isAdmin, accountDeletesAt, linkOf, onChanged }:
         await filesApi.setPaused(item.id, !item.settings.dlPaused);
         changed(item.settings.dlPaused ? "Downloads resumed" : "Downloads paused");
       } catch (caught) {
-        notify(errorMessage(caught));
+        notify(errorMessage(caught), ERROR_NOTICE);
       }
     },
   };
@@ -101,7 +102,7 @@ export function useFileDialogs({ isAdmin, accountDeletesAt, linkOf, onChanged }:
       await action();
       close();
     } catch (caught) {
-      notify(errorMessage(caught));
+      notify(errorMessage(caught), ERROR_NOTICE);
     } finally {
       setBusy(false);
     }
@@ -149,7 +150,7 @@ export function useFileDialogs({ isAdmin, accountDeletesAt, linkOf, onChanged }:
         onConfirm={() =>
           void run(async () => {
             const { deleted, trashIds } = await filesApi.remove(remove!.map((item) => item.id));
-            notify(deleted === 1 ? "Deleted" : `${deleted} items deleted`, undoDelete(trashIds, { notify, done: () => router.refresh() }));
+            notify(deleted === 1 ? "Deleted" : `${deleted} items deleted`, { action: undoDelete(trashIds, { notify, done: () => router.refresh() }) });
             changed();
           }, () => setRemove(null))
         }

@@ -1289,7 +1289,7 @@ export interface paths {
                         access?: "both" | "stream";
                         downloadLimit?: number | null;
                         note?: string;
-                        password?: string | null;
+                        password?: ("" | string) | null;
                         expiry?: string;
                         burn?: boolean;
                         applyDown?: boolean;
@@ -1949,7 +1949,7 @@ export interface paths {
                         /** @default null */
                         downloadLimit?: number | null;
                         /** @default  */
-                        password?: string;
+                        password?: "" | string;
                         /**
                          * @default both
                          * @enum {string}

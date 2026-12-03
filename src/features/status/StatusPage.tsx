@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE } from "@/shared/hooks/useNotice";
 import { useEffect, useState } from "react";
 import { STATUS } from "@/config/policy";
 import type { IncidentDto, IncidentInput, StatusData } from "@/contracts/status";
@@ -47,7 +48,7 @@ export function StatusPage({ initial }: { initial: StatusData }) {
       done();
       await refresh();
     } catch (caught) {
-      notify(errorMessage(caught));
+      notify(errorMessage(caught), ERROR_NOTICE);
     } finally {
       setBusy(false);
     }

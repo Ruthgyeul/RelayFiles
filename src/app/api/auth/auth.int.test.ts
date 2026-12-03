@@ -8,9 +8,10 @@ import { POST as switchAccount } from "@/app/api/auth/switch/route";
 import { POST as tokenSignIn } from "@/app/api/auth/token/route";
 import { GET as meToken } from "@/app/api/me/token/route";
 import type { CreatedAccount, SessionState } from "@/contracts/auth";
-import { MS } from "@/config/policy";
+import { getEnv } from "@/config/env";
+import { AUTH, MS } from "@/config/policy";
 import { newInviteCode } from "@/domain/ids";
-import { ipKeyOf } from "@/server/auth/client-info";
+import { ipKeyOf, networkKeyOf } from "@/server/auth/client-info";
 import { MAX_SESSIONS_PER_DEVICE, SESSION_COOKIE } from "@/server/auth/session-cookie";
 import { db } from "@/server/db/client";
 import { redis } from "@/server/redis";
@@ -28,7 +29,9 @@ const created: string[] = [];
 const runId = Math.floor(Math.random() * 200) + 20;
 /** Each test uses its own documentation-range address so lockouts never leak between tests. */
 let ipCounter = 0;
-const nextIp = () => `198.51.${runId}.${++ipCounter}`;
+// One /24 per address: the sign-ups of a run stay under SIGNUPS_PER_NETWORK_HOUR.
+const ipOf = (index: number) => `198.51.${(runId + index) % 256}.${runId}`;
+const nextIp = () => ipOf(++ipCounter);
 
 async function call<T>(handler: Handler, { body, cookie, ip, method = "POST", query = "" }: { body?: unknown; cookie?: string; ip?: string; method?: string; query?: string } = {}) {
   const headers = new Headers({ "content-type": "application/json", "user-agent": "Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0" });
@@ -60,9 +63,9 @@ afterAll(async () => {
   for (const id of created) await rm(userRootOf(root, id), { recursive: true, force: true });
   await prisma.account.deleteMany({ where: { id: { in: created } } });
   for (let i = 1; i <= ipCounter; i++) {
-    const key = ipKeyOf(`198.51.${runId}.${i}`);
+    const key = ipKeyOf(ipOf(i));
     await clearFailures(key);
-    await redis().del(`auth:signup:${key}`);
+    await redis().del(`auth:signup:${key}`, `auth:signup:net:${networkKeyOf(ipOf(i))}`);
   }
   await prisma.$disconnect();
   redis().disconnect();
@@ -231,6 +234,23 @@ describe("lockout", () => {
     const other = await call(tokenSignIn, { body: { token: "short" }, ip: `${prefix}:aaaa:bbbb:cccc:dddd` });
     expect(other.status).toBe(429);
     await clearFailures(ipKeyOf(`${prefix}::1`));
+  });
+});
+
+describe("sign-up limits", () => {
+  it("refuses sign-ups from a network that used up its hour, whatever the address", async () => {
+    const network = `203.0.${runId}`;
+    const netKey = `auth:signup:net:${networkKeyOf(`${network}.1`)}`;
+    try {
+      // The network's earlier sign-ups, each from another address of the /24.
+      await redis().set(netKey, getEnv("policy").SIGNUPS_PER_NETWORK_HOUR, "EX", AUTH.signupWindowSec);
+      const refused = await call(anonymous, { body: {}, ip: `${network}.77` });
+      expect([refused.status, refused.json.code]).toEqual([429, "RATE_LIMITED"]);
+      // Another network is not affected.
+      expect((await createAnon()).status).toBe(201);
+    } finally {
+      await redis().del(netKey, `auth:signup:${ipKeyOf(`${network}.77`)}`);
+    }
   });
 });
 

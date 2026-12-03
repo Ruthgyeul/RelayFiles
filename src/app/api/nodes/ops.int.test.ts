@@ -248,7 +248,7 @@ describe("tags, settings and links", () => {
     const a = await folder(s, "root", "Share");
     const inner = await folder(s, a.id, "Inner");
     await prisma.node.update({ where: { id: inner.id }, data: { visibility: "PRIVATE" } });
-    const body = { visibility: "public", expiry: "1 day", burn: true, downloadLimit: 5, password: "secret", access: "stream", note: " hi ", applyDown: true };
+    const body = { visibility: "public", expiry: "1 day", burn: true, downloadLimit: 5, password: "secret pass", access: "stream", note: " hi ", applyDown: true };
     const saved = await callRoute<NodeItem, { id: string }>(settings, { method: "PUT", cookie: s.cookie, params: { id: a.id }, body });
     expect(saved.json.data.settings).toMatchObject({ visibility: "public", expiry: "Never", expAt: null, burn: false, downloadLimit: 5, hasPassword: true, access: "stream", note: "hi" });
     const row = await prisma.node.findUniqueOrThrow({ where: { id: a.id } });

@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE, type Notify } from "@/shared/hooks/useNotice";
 import Link from "next/link";
 import type { Route } from "next";
 import { useState } from "react";
@@ -26,7 +27,7 @@ interface ShareFolderProps {
   linkId: string;
   url: string;
   view: ShareView;
-  notify: (message: string) => void;
+  notify: Notify;
 }
 
 /** An open share link: path, header card, note, items and the viewer. */
@@ -42,7 +43,7 @@ export function ShareFolder({ linkId, url, view, notify }: ShareFolderProps) {
 
   const download = async (target: string) => {
     const problem = await shareApi.download(target);
-    if (problem) notify(problem);
+    if (problem) notify(problem, ERROR_NOTICE);
   };
   // Folders download as a zip of what visitors can see inside them.
   const rowUrls = {
@@ -52,7 +53,7 @@ export function ShareFolder({ linkId, url, view, notify }: ShareFolderProps) {
   };
   const downloadItem = (item: ShareItem) => void download(item.type === "folder" ? shareUrls.zip(linkId, item.id) : shareUrls.download(linkId, item.id));
   const downloadAll = () => {
-    if (view.folderBusy?.level === BUSY.paused) return notify("Server busy · try again later");
+    if (view.folderBusy?.level === BUSY.paused) return notify("Server busy · try again later", ERROR_NOTICE);
     void download(fileLink ? shareUrls.download(linkId, root.id) : shareUrls.zip(linkId, folder.id));
   };
 
@@ -112,7 +113,7 @@ export function ShareFolder({ linkId, url, view, notify }: ShareFolderProps) {
               size={38}
               icon="link-simple"
               onClick={() => {
-                void copyText(url).then((copied) => notify(copied ? "Link copied" : COPY_FAILED));
+                void copyText(url).then((copied) => (copied ? notify("Link copied") : notify(COPY_FAILED, ERROR_NOTICE)));
               }}
             >
               Copy link
@@ -165,7 +166,7 @@ export function ShareFolder({ linkId, url, view, notify }: ShareFolderProps) {
             ? (id) => {
                 const item = files.find((entry) => entry.id === id);
                 if (item?.canDownload) downloadItem(item);
-                else notify("Download limit reached");
+                else notify("Download limit reached", ERROR_NOTICE);
               }
             : undefined
         }

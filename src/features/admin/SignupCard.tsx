@@ -2,6 +2,7 @@
 
 import type { SignupMode } from "@/contracts/auth";
 import type { CreateInviteInput, InviteDto } from "@/contracts/server-settings";
+import { Banner } from "@/shared/ui/Banner";
 import { OptionCard } from "@/shared/ui/Option";
 import { THEME_COLOR } from "@/shared/styles/palette";
 import { InviteCodes } from "./InviteCodes";
@@ -14,6 +15,8 @@ const MODES: readonly { mode: SignupMode; label: string; description: string }[]
 
 interface SignupCardProps {
   mode: SignupMode;
+  /** ANON_TOTAL_QUOTA_GB is set: open sign-ups cannot fill the volume. */
+  anonTotalQuota: boolean;
   invites: InviteDto[];
   busy: boolean;
   onMode: (mode: SignupMode) => void;
@@ -23,7 +26,7 @@ interface SignupCardProps {
 }
 
 /** "New accounts": sign-up mode and, in invite mode, the one-time codes. */
-export function SignupCard({ mode, invites, busy, onMode, onGenerate, onCopy, onRevoke }: SignupCardProps) {
+export function SignupCard({ mode, anonTotalQuota, invites, busy, onMode, onGenerate, onCopy, onRevoke }: SignupCardProps) {
   return (
     <section aria-label="New accounts" className="flex flex-col gap-3.5 rounded-2xl border border-card-line bg-card p-5">
       <div className="flex flex-col gap-0.5">
@@ -48,6 +51,11 @@ export function SignupCard({ mode, invites, busy, onMode, onGenerate, onCopy, on
           </OptionCard>
         ))}
       </div>
+      {mode === "open" && !anonTotalQuota && (
+        <Banner tone="warn" icon="warning" title="No total limit for anonymous accounts">
+          Each account keeps to its own quota, but together they can fill the disk. Set ANON_TOTAL_QUOTA_GB in .env, or switch to Invite only.
+        </Banner>
+      )}
       {mode === "invite" && <InviteCodes invites={invites} busy={busy} onGenerate={onGenerate} onCopy={onCopy} onRevoke={onRevoke} />}
     </section>
   );

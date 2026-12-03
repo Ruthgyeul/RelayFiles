@@ -1,5 +1,6 @@
 "use client";
 
+import type { Notify } from "@/shared/hooks/useNotice";
 import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { documentPreviewOf } from "@/domain/file-format";
@@ -42,7 +43,7 @@ interface MediaViewerProps {
   onClose: () => void;
   /** Hidden when the share link is stream-only. */
   onDownload?: (id: string) => void;
-  notify: (message: string) => void;
+  notify: Notify;
 }
 
 function ViewerButton({ icon, label, onClick, large, pressed }: { icon: IconName; label: string; onClick: () => void; large: boolean; pressed?: boolean }) {
@@ -60,7 +61,7 @@ function ViewerButton({ icon, label, onClick, large, pressed }: { icon: IconName
 }
 
 /** Image, video, audio or a document (text, code, PDF, ...), with resume for audio and video. */
-function Stage({ item, large, slideshow, onDownload, notify }: { item: ViewerItem; large: boolean; slideshow: boolean; onDownload?: () => void; notify: (message: string) => void }) {
+function Stage({ item, large, slideshow, onDownload, notify }: { item: ViewerItem; large: boolean; slideshow: boolean; onDownload?: () => void; notify: Notify }) {
   const handlers: MediaHandlers = {
     "data-viewer-media": true,
     onTimeUpdate: (event: React.SyntheticEvent<HTMLMediaElement>) => resumeStore.track(item.id, event.currentTarget),

@@ -6,7 +6,7 @@ import { folderHref } from "@/shared/lib/routes";
 import { useNotice } from "@/shared/hooks/useNotice";
 import { Logo } from "@/shared/ui/Display";
 import { Icon } from "@/shared/ui/icon/Icon";
-import { NoticePill } from "@/shared/ui/NoticePill";
+import { NoticeRegion } from "@/shared/ui/NoticePill";
 import { BlockedCard, ExpiredCard, LockedCard, PrivateCard } from "./ShareCards";
 import { ShareFolder } from "./ShareFolder";
 
@@ -42,7 +42,7 @@ export function SharePage({ page }: { page: SharePageData }) {
         {page.status === "locked" && <LockedCard linkId={page.linkId} name={page.name} />}
         {page.status === "open" && page.view && <ShareFolder linkId={page.linkId} url={page.url} view={page.view} notify={notify} />}
       </main>
-      {notice && <NoticePill notice={notice} />}
+      <NoticeRegion notice={notice} />
     </div>
   );
 }

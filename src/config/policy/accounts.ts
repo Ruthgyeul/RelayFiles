@@ -23,6 +23,11 @@ export const AUTH = {
   failureWindowSec: 24 * 60 * 60,
   /** Default for SIGNUPS_PER_HOUR: anonymous accounts one address may create per hour (stops crawlers filling the disk). */
   signupsPerHour: 10,
+  /**
+   * Default for SIGNUPS_PER_NETWORK_HOUR: anonymous accounts one network (IPv4 /24, IPv6 /48) may
+   * create per hour, so changing addresses inside one range does not get around signupsPerHour.
+   */
+  signupsPerNetworkHour: 30,
   signupWindowSec: 60 * 60,
   /** Session "last seen" is written at most this often. */
   touchIntervalSec: 5 * 60,
@@ -113,6 +118,18 @@ export const DAV = {
   skipMacMetadata: true,
   /** Random characters in the temporary name of an item waiting to replace another (COPY/MOVE with Overwrite). */
   replacingIdLength: 12,
+  /**
+   * Largest body read and thrown away (PROPFIND, LOCK, PROPPATCH, skipped macOS files): more answers
+   * 413 and closes the connection, so an endless body cannot keep a connection busy.
+   */
+  discardedBodyMaxBytes: 8 * 1024 * 1024,
+  /** Time a client has to send the request headers (ms). */
+  headersTimeoutMs: 60_000,
+  /**
+   * A connection with nothing sent either way this long is closed (ms). No limit on a whole
+   * request: a large PUT may take longer. Same as Nginx's proxy timeouts for /dav/ (1h).
+   */
+  idleTimeoutMs: 3_600_000,
 } as const;
 
 /** "Export account": the whole account as one tar with a manifest of its settings. */

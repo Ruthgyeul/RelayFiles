@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE } from "@/shared/hooks/useNotice";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
 import { useState } from "react";
@@ -45,7 +46,7 @@ export function ProfilePage({ data }: { data: ProfileData }) {
       if (message) notify(message);
       refresh();
     } catch (caught) {
-      notify(errorMessage(caught));
+      notify(errorMessage(caught), ERROR_NOTICE);
     } finally {
       setBusy(false);
       setConfirm(null);

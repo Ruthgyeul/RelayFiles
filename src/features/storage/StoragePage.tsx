@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE } from "@/shared/hooks/useNotice";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -61,11 +62,11 @@ export function StoragePage({ data }: { data: StorageOverview }) {
     setBusy(true);
     try {
       const { deleted, trashIds } = await filesApi.remove(chosen.map((item) => item.id));
-      notify(`${deleted} ${deleted === 1 ? "item" : "items"} deleted`, undoDelete(trashIds, { notify, done: () => router.refresh() }));
+      notify(`${deleted} ${deleted === 1 ? "item" : "items"} deleted`, { action: undoDelete(trashIds, { notify, done: () => router.refresh() }) });
       setSelected(new Set());
       router.refresh();
     } catch (caught) {
-      notify(errorMessage(caught));
+      notify(errorMessage(caught), ERROR_NOTICE);
     } finally {
       setBusy(false);
       setConfirming(false);

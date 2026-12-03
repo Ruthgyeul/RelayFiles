@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { SHARE } from "@/config/policy";
 import type { CollectionDto } from "@/contracts/collections";
-import { EXPIRY_OPTIONS, isExpiryOption } from "@/domain/share";
+import { EXPIRY_OPTIONS, isExpiryOption, isShortSharePassword } from "@/domain/share";
 import { errorMessage } from "@/shared/lib/api-client";
 import { Button } from "@/shared/ui/Button";
 import { Field, FieldGroup, TextArea, TextInput } from "@/shared/ui/Field";
 import { Modal, ModalFooter, ModalHeader } from "@/shared/ui/Modal";
 import { CheckRow, OptionChip } from "@/shared/ui/Option";
+import { PasswordLengthHint } from "@/shared/ui/PasswordLengthHint";
 import { collectionsApi } from "./api";
 
 /** A new collection of the selected items, or one to change. */
@@ -109,6 +110,7 @@ export function CollectionDialog({ request, isAdmin, onClose, onSaved }: Collect
               placeholder={editing?.hasPassword && !draft.clearPassword ? "Set · type to change" : "None"}
               autoComplete="new-password"
             />
+            <PasswordLengthHint password={draft.password} />
             {editing?.hasPassword && !draft.clearPassword && !draft.password && (
               <button type="button" onClick={() => set({ clearPassword: true })} className="self-start border-0 bg-transparent p-0 text-[12px] font-semibold text-accent-icon">
                 Remove password
@@ -136,7 +138,7 @@ export function CollectionDialog({ request, isAdmin, onClose, onSaved }: Collect
         <Button size={36} onClick={onClose} className="px-4 text-[14px]">
           Cancel
         </Button>
-        <Button variant="primary" size={36} disabled={busy} onClick={() => void save()} className="px-4 text-[14px]">
+        <Button variant="primary" size={36} disabled={busy || isShortSharePassword(draft.password)} onClick={() => void save()} className="px-4 text-[14px]">
           {editing ? "Save" : "Create link"}
         </Button>
       </ModalFooter>

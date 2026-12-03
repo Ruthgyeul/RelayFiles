@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE } from "@/shared/hooks/useNotice";
 import { useShell } from "@/features/shell/ShellProvider";
 import { COPY_FAILED, copyText } from "@/shared/lib/clipboard";
 
@@ -7,7 +8,7 @@ import { COPY_FAILED, copyText } from "@/shared/lib/clipboard";
 export function useCopyLink() {
   const { notify } = useShell();
   const copyWithNotice = (text: string, message: string) => {
-    void copyText(text).then((copied) => notify(copied ? message : COPY_FAILED));
+    void copyText(text).then((copied) => (copied ? notify(message) : notify(COPY_FAILED, ERROR_NOTICE)));
   };
   const copyLink = (url: string, visibility: "private" | "public") => copyWithNotice(url, visibility === "public" ? "Link copied" : "Link copied · private, only you can open it");
   return { copyText: copyWithNotice, copyLink };
