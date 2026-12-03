@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { FILE_REQUEST } from "@/config/policy";
+import { isShortSharePassword } from "@/domain/share";
 import type { CreateFileRequestInput } from "@/contracts/file-requests";
 import { Button } from "@/shared/ui/Button";
 import { Field, TextInput } from "@/shared/ui/Field";
 import { OptionChip } from "@/shared/ui/Option";
+import { PasswordLengthHint } from "@/shared/ui/PasswordLengthHint";
 
 const label = "text-[13px] font-semibold text-t3";
 
@@ -33,7 +35,7 @@ export function NewFileRequestForm({ folderId, busy, onCreate, onCancel }: NewFi
       className="flex flex-col gap-4 rounded-xl border border-ctrl bg-elev p-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!title.trim() || busy) return;
+        if (!title.trim() || busy || isShortSharePassword(password)) return;
         onCreate({ folderId, title: title.trim(), password: password || null, expiresInDays, maxFiles: limitOf(maxFiles), maxMb: limitOf(maxMb) });
       }}
     >
@@ -42,6 +44,7 @@ export function NewFileRequestForm({ folderId, busy, onCreate, onCancel }: NewFi
       </Field>
       <Field label="Password (optional)">
         <TextInput type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} />
+        <PasswordLengthHint password={password} />
       </Field>
       <div className="flex flex-col gap-2">
         <span className={label}>Expires</span>
@@ -69,7 +72,7 @@ export function NewFileRequestForm({ folderId, busy, onCreate, onCancel }: NewFi
         <Button size={36} onClick={onCancel} className="px-4 text-[14px]">
           Cancel
         </Button>
-        <Button type="submit" variant="primary" size={36} disabled={busy || !title.trim()} className="px-4 text-[14px]">
+        <Button type="submit" variant="primary" size={36} disabled={busy || !title.trim() || isShortSharePassword(password)} className="px-4 text-[14px]">
           Create link
         </Button>
       </div>

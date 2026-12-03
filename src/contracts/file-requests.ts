@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { FILE_REQUEST } from "@/config/policy";
 import { MAX_NAME_BYTES } from "@/domain/names";
-import { MAX_SHARE_PASSWORD_LENGTH } from "@/domain/share";
+import { MAX_SHARE_PASSWORD_LENGTH, MIN_SHARE_PASSWORD_LENGTH } from "@/domain/share";
 import type { FileRequestStatus } from "@/domain/file-request";
 import { folderRefSchema } from "./nodes";
 
@@ -12,7 +12,7 @@ export const createFileRequestSchema = z.object({
   folderId: folderRefSchema,
   title: z.string().trim().min(1).max(FILE_REQUEST.titleMaxLength),
   /** Null: anyone with the link can upload. */
-  password: z.string().min(1).max(MAX_SHARE_PASSWORD_LENGTH).nullable(),
+  password: z.string().min(MIN_SHARE_PASSWORD_LENGTH).max(MAX_SHARE_PASSWORD_LENGTH).nullable(),
   /** One of FILE_REQUEST.expiryDays, or null for a link that stays open until deleted. */
   expiresInDays: z
     .number()

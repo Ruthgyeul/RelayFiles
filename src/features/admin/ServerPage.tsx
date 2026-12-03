@@ -61,6 +61,7 @@ export function ServerPage({ settings, snapshot }: { settings: ServerSettings; s
       <ServerMetrics initial={snapshot} />
       <SignupCard
         mode={settings.signupMode}
+        anonTotalQuota={settings.anonTotalQuota}
         invites={settings.invites}
         busy={busy}
         onMode={(mode) =>

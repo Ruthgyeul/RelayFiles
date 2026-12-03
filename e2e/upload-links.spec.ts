@@ -45,13 +45,13 @@ test("a visitor sends files to an upload link without seeing the folder", async 
 });
 
 test("a password upload link asks for the password first, and a deleted one is gone", async ({ page, browser, baseURL, viewport }) => {
-  const path = await inboxLink(page, "hunter2");
+  const path = await inboxLink(page, "hunter22");
   const visitor = await visitorPage(browser, baseURL, viewport);
   await visitor.goto(path);
   await visitor.getByLabel("Password", { exact: true }).fill("wrong");
   await visitor.getByRole("button", { name: "Unlock" }).click();
   await expect(visitor.getByText("Wrong password")).toBeVisible();
-  await visitor.getByLabel("Password", { exact: true }).fill("hunter2");
+  await visitor.getByLabel("Password", { exact: true }).fill("hunter22");
   await visitor.getByRole("button", { name: "Unlock" }).click();
   await expect(visitor.getByRole("heading", { level: 1, name: "Trip photos" })).toBeVisible();
 
