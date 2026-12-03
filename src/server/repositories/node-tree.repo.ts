@@ -146,14 +146,6 @@ export async function subtreeRowsOf(db: DbClient, topIds: readonly string[]): Pr
   return trees;
 }
 
-/**
- * Locks one folder's row FOR UPDATE inside a transaction: writers that choose a name in it
- * (uploads finishing together) take turns, so each one sees the names the others placed.
- */
-export async function lockFolderForNames(tx: DbClient, folderId: string): Promise<void> {
-  await tx.$queryRaw`SELECT id FROM "Node" WHERE id = ${folderId} FOR UPDATE`;
-}
-
 /** How many levels lie below the deepest of these items (0: files or empty folders only). */
 export async function subtreeHeight(db: DbClient, topIds: readonly string[]): Promise<number> {
   if (topIds.length === 0) return 0;
@@ -278,6 +270,31 @@ export async function lockAncestorChain(tx: DbClient, nodeId: string, attempts: 
     // Read again under the locks: a rename or move that committed before them changed the chain.
     const again = await ancestorChain(tx, nodeId);
     if (again.length === chain.length && again.every((row, index) => row.id === chain[index]!.id && row.name === chain[index]!.name)) return again;
+  }
+  return null;
+}
+
+/**
+ * Locks nodes for a change in place (rename, move, delete) inside a transaction: the folders
+ * above each one FOR SHARE, then the nodes themselves FOR UPDATE, from the root down like
+ * {@link lockAncestorChain} and {@link lockSubtrees}. Returns each node's chain read under those
+ * locks (as {@link ancestorChains}), so a path built from it stays right for disk operations in
+ * the same transaction; nodes gone are missing from the map. None of the nodes may be inside
+ * another one. Null when the nodes kept moving for `attempts`.
+ */
+export async function lockNodesForChange(tx: DbClient, nodeIds: readonly string[], attempts: number): Promise<Map<string, AncestorRow[]> | null> {
+  const ids = [...new Set(nodeIds)];
+  if (ids.length === 0) return new Map();
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const before = await tx.$queryRaw<{ id: string; parentId: string | null }[]>`SELECT id, "parentId" FROM "Node" WHERE id = ANY(${ids})`;
+    const parents = [...new Set(before.flatMap((row) => (row.parentId ? [row.parentId] : [])))];
+    const lockedParents = new Set<string>();
+    for (const parentId of parents) if (await lockAncestorChain(tx, parentId, attempts)) lockedParents.add(parentId);
+    const locked = await tx.$queryRaw<{ id: string; parentId: string | null }[]>`
+      SELECT id, "parentId" FROM "Node" WHERE id = ANY(${ids}) ORDER BY id FOR UPDATE`;
+    // A node moved before its own lock: its new folders are not locked yet, so start again.
+    if (locked.some((row) => row.parentId !== null && !lockedParents.has(row.parentId))) continue;
+    return ancestorChains(tx, locked.map((row) => row.id));
   }
   return null;
 }
