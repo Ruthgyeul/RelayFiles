@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import { parseEnvGroup } from "../src/config/env";
+import { UPLOAD } from "../src/config/policy";
 import { BYTES_PER_MB } from "../src/domain/quota";
 import { expect, test } from "./fixtures";
 import { names, openFiles } from "./helpers";
@@ -68,10 +69,10 @@ test("pauses while offline and resumes by itself", async ({ page, context }) => 
 
 test("lists each file of a batch and cancels one while the others finish", async ({ page }) => {
   await openFiles(page);
-  // Hold the first file's body so it is still sending when it is cancelled.
+  // Hold the bodies of the files sent together so they are still sending when two are cancelled.
   let held = 0;
   await page.route("**/api/uploads/tus/**", async (route) => {
-    if (route.request().method() === "PATCH" && held++ === 0) await new Promise((resolve) => setTimeout(resolve, 3_000));
+    if (route.request().method() === "PATCH" && held++ < UPLOAD.parallelFiles) await new Promise((resolve) => setTimeout(resolve, 3_000));
     await route.continue().catch(() => undefined);
   });
   await choose(page, () => page.getByRole("button", { name: "Upload", exact: true }).click(), [
@@ -91,6 +92,25 @@ test("lists each file of a batch and cancels one while the others finish", async
   await expect(panel.getByText("1 OF 1 FILE · 2 CANCELLED")).toBeVisible();
   await expect(list.getByRole("listitem").filter({ hasText: "second.txt" })).toContainText("Uploaded");
   await expect.poll(() => names(page)).toEqual(["second.txt"]);
+});
+
+test("sends several files of a batch at the same time", async ({ page }) => {
+  await openFiles(page);
+  await page.route("**/api/uploads/tus/**", async (route) => {
+    if (route.request().method() === "PATCH") await new Promise((resolve) => setTimeout(resolve, 2_000));
+    await route.continue().catch(() => undefined);
+  });
+  const files = ["a.txt", "b.txt", "c.txt", "d.txt", "e.txt"].map((name) => file(name, name));
+  await choose(page, () => page.getByRole("button", { name: "Upload", exact: true }).click(), files);
+  const panel = page.getByRole("region", { name: "Transfers" });
+  await panel.getByRole("button", { name: "Show files" }).click();
+  const list = panel.getByRole("list", { name: /^Files in / });
+  // Files being sent show "<sent> of <size>"; the rest wait their turn.
+  await expect(list.getByRole("listitem").filter({ hasText: / of / })).toHaveCount(UPLOAD.parallelFiles);
+  await expect(list.getByRole("listitem").filter({ hasText: "Waiting" })).toHaveCount(files.length - UPLOAD.parallelFiles);
+
+  await expect(panel.getByText("COMPLETE")).toBeVisible({ timeout: 20_000 });
+  await expect.poll(() => names(page)).toEqual(files.map((entry) => entry.name));
 });
 
 test("asks before leaving mid-upload and continues the same file after a reload", async ({ page }, testInfo) => {
