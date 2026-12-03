@@ -75,11 +75,6 @@ export const API = {
 } as const;
 
 /** Server settings (admin Settings page). */
-export const SETTINGS = {
-  /** The theme is read on every page; this long it comes from the cache. */
-  themeCacheSec: 60,
-} as const;
-
 /** Invite codes for "Invite only" sign-ups (Server page). */
 export const INVITE = {
   /** Accounts one code may create at most, and the choices the Server page offers. */

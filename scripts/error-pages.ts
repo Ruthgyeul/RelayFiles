@@ -12,14 +12,14 @@ import { ICONS } from "../src/shared/ui/icon/registry";
 
 const STYLES_DIR = new URL("../src/shared/styles/", import.meta.url);
 
-/** The default (sky) theme and every fixed palette color, as CSS custom properties. */
+/** The color tokens and every fixed palette color, as CSS custom properties. */
 function tokens(): string {
-  const themes = readFileSync(new URL("themes.css", STYLES_DIR), "utf8");
-  const sky = /:root\[data-theme="sky"\]\s*\{([^}]*)\}/.exec(themes)?.[1];
-  if (!sky) throw new Error("The sky theme is missing from themes.css.");
+  const tokensCss = readFileSync(new URL("tokens.css", STYLES_DIR), "utf8");
+  const root = /:root\s*\{([^}]*)\}/.exec(tokensCss)?.[1];
+  if (!root) throw new Error("The :root block is missing from tokens.css.");
   const globals = readFileSync(new URL("globals.css", STYLES_DIR), "utf8");
   const fixed = globals.match(/--color-[a-z0-9-]+:\s*(?:#[0-9a-fA-F]{3,8}|rgba?\([^)]*\));/g) ?? [];
-  return `${sky.trim().split(/\s*\n\s*/).join("")}${fixed.join("")}`;
+  return `${root.trim().split(/\s*\n\s*/).join("")}${fixed.join("")}`;
 }
 
 const svg = (name: keyof typeof ICONS, size: number, color: string, weight: "fill" | "bold") => renderToStaticMarkup(createElement(ICONS[name], { size, weight, color, "aria-hidden": true }));

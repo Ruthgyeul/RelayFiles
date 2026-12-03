@@ -56,9 +56,14 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 - Search (Ctrl/⌘ K) lists recent files from an index, in the same order every time (files added at the same moment used to swap)
 - Every page reads the account's storage use from an index instead of every file row (`Node_accountId_type_size_idx` replaces two indexes it covers)
 
+### Removed
+
+- The server color theme picker: every page uses Slate Sky, and `DEFAULT_THEME` is no longer read (`npm run env:check` warns if it is still set)
+
 ### Fixed
 
 - WebDAV: a request whose target is not a URL gets 400 instead of stopping the server, a PUT that takes longer than 5 minutes is no longer cut off (a silent connection closes after an hour instead), bodies the server throws away (PROPFIND, LOCK, PROPPATCH) are capped with 413, and an answer that leaves a body unread closes the connection
+- Dragging a selected item moves only the selected items the list shows: items a search or filter hides no longer move along with it
 - Uploads, moves, copies, renames and deletes read where things are on disk only once the folders above them are locked: renaming a folder while a file was being hashed or copied could leave the file on the disk under the old folder name, out of step with the database
 - Folder auto clean checks each file again once it is locked: a file moved out of the folder or changed after the daily run chose it stays where it is
 - A download interrupted after it used a link's or file's last allowed download can be resumed by the same browser, and share pages no longer offer Download for files under a folder with no downloads left
