@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { INVITE } from "@/config/policy";
-import { THEME_KEYS, type ThemeKey } from "@/config/theme";
 import type { InviteStatus } from "@/domain/admin";
 import { SIGNUP_MODES, type SignupMode } from "./auth";
 
@@ -38,8 +37,6 @@ export type CreateInviteInput = z.infer<typeof createInviteSchema>;
 /** Everything the Server page edits (metrics come from their own stream). */
 export interface ServerSettings {
   signupMode: SignupMode;
-  /** Theme key; the server's DEFAULT_THEME when not chosen here. */
-  theme: ThemeKey;
   announcement: AnnouncementDto | null;
   invites: InviteDto[];
 }
@@ -49,4 +46,3 @@ export const MAX_ANNOUNCEMENT_LENGTH = 1_000;
 
 export const announcementSchema = z.object({ text: z.string().trim().min(1).max(MAX_ANNOUNCEMENT_LENGTH), level: z.enum(ANNOUNCEMENT_LEVELS) });
 export const signupModeSchema = z.object({ mode: z.enum(SIGNUP_MODES) });
-export const themeSchema = z.object({ theme: z.enum(THEME_KEYS) });

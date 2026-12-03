@@ -56,9 +56,14 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 - Search (Ctrl/⌘ K) lists recent files from an index, in the same order every time (files added at the same moment used to swap)
 - Every page reads the account's storage use from an index instead of every file row (`Node_accountId_type_size_idx` replaces two indexes it covers)
 
+### Removed
+
+- The server color theme picker: every page uses Slate Sky, and `DEFAULT_THEME` is no longer read (`npm run env:check` warns if it is still set)
+
 ### Fixed
 
 - Backup cron examples log to `DATA_DIR/logs` (made by `setup-docker.sh`), which the deploy user can write: logging to `/var/log/relayfiles` kept the daily backup from running at all. Release, rollback, k3s deploy, backup and offsite backup scripts take a lock (`DATA_DIR/locks`) and refuse to run twice at once
+- k3s: every container asks the scheduler for CPU and memory (`K3S_*_REQUEST`), so the app, the worker and a rolling update fit on the storage node together, PostgreSQL and Redis get a priority class that keeps them from being evicted first, and Nginx runs with a read-only root, a memory limit and a liveness probe
 - Dragging a selected item moves only the selected items the list shows: items a search or filter hides no longer move along with it
 - Uploads, moves, copies, renames and deletes read where things are on disk only once the folders above them are locked: renaming a folder while a file was being hashed or copied could leave the file on the disk under the old folder name, out of step with the database
 - Folder auto clean checks each file again once it is locked: a file moved out of the folder or changed after the daily run chose it stays where it is

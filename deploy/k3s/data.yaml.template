@@ -22,6 +22,17 @@ spec:
               - { key: app.kubernetes.io/name, operator: In, values: [relayfiles-app, relayfiles-worker, relayfiles-media, relayfiles-migrate] }
       ports: [{ protocol: TCP, port: 5432 }, { protocol: TCP, port: 6379 }]
 ---
+# PostgreSQL and Redis are the last pods the node evicts when memory runs short: every other pod
+# can restart without losing anything, they cannot stop half-way through a write.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: relayfiles-data-${K3S_NAMESPACE}
+value: 100000
+preemptionPolicy: Never
+globalDefault: false
+description: RelayFiles PostgreSQL and Redis (namespace ${K3S_NAMESPACE})
+---
 apiVersion: v1
 kind: Service
 metadata:
@@ -45,6 +56,7 @@ spec:
     metadata:
       labels: { app.kubernetes.io/name: relayfiles-postgres }
     spec:
+      priorityClassName: relayfiles-data-${K3S_NAMESPACE}
       automountServiceAccountToken: false
       securityContext: { seccompProfile: { type: RuntimeDefault } }
       nodeSelector: { relayfiles/storage: "true" }
@@ -61,6 +73,10 @@ spec:
           readinessProbe:
             exec: { command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""] }
             periodSeconds: 5
+          # Its shared buffers and the page cache it relies on: kept by the scheduler, so PostgreSQL is
+          # not the pod using more than it asked for when the node runs short.
+          resources:
+            requests: { memory: ${K3S_POSTGRES_MEMORY_REQUEST}, cpu: 250m }
           volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
       volumes:
         - { name: data, hostPath: { path: ${DATA_DIR}/pg, type: Directory } }
@@ -88,6 +104,7 @@ spec:
     metadata:
       labels: { app.kubernetes.io/name: relayfiles-redis }
     spec:
+      priorityClassName: relayfiles-data-${K3S_NAMESPACE}
       automountServiceAccountToken: false
       securityContext: { seccompProfile: { type: RuntimeDefault } }
       nodeSelector: { relayfiles/storage: "true" }
@@ -104,6 +121,9 @@ spec:
           readinessProbe:
             exec: { command: ["sh", "-c", "redis-cli ping | grep PONG"] }
             periodSeconds: 5
+          # Its data set (REDIS_MAXMEMORY_MB) is what it holds at most.
+          resources:
+            requests: { memory: ${REDIS_MAXMEMORY_MB}Mi, cpu: 100m }
           volumeMounts: [{ name: data, mountPath: /data }]
       volumes:
         - { name: data, hostPath: { path: ${DATA_DIR}/redis, type: Directory } }

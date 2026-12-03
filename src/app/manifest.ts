@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { SHARE_TARGET } from "@/config/policy";
-import { APP_WINDOW } from "@/config/theme";
+import { APP_WINDOW } from "@/config/app-window";
 
 /**
  * Web app manifest (/manifest.webmanifest): installs RelayFiles as an app and offers it in the
