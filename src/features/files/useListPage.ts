@@ -1,12 +1,10 @@
 "use client";
 
-import { CLOCK_TICK_MS } from "@/config/policy";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { NodeItem } from "@/contracts/nodes";
 import { useShell } from "@/features/shell/ShellProvider";
 import { usePageTitle } from "@/features/shell/usePageTitle";
-import { useNow } from "@/shared/hooks/useNow";
 import { shareUrl } from "@/shared/lib/routes";
 import { useCopyLink } from "./useCopyLink";
 import { useFileDialogs } from "./useFileDialogs";
@@ -24,14 +22,12 @@ interface ListPageOptions<T extends NodeItem> {
 }
 
 /**
- * What the File Manager and Favorites share around their list: the page title, the clock for
- * relative times, selection, the viewer, the file dialogs, link copying, Properties and Refresh.
+ * What the File Manager and Favorites share around their list: the page title, selection, the viewer, the file dialogs, link copying, Properties and Refresh.
  */
 export function useListPage<T extends NodeItem>({ items, title, isAdmin, initialView }: ListPageOptions<T>) {
   const router = useRouter();
   const { notify, activeAccount, config } = useShell();
   usePageTitle(title);
-  const now = useNow(true, CLOCK_TICK_MS.expiry);
   const [propertiesFor, setPropertiesFor] = useState<string | null>(null);
   const selection = useSelection(items);
   const linkOf = (linkId: string) => shareUrl(config.publicUrl, linkId);
@@ -42,5 +38,5 @@ export function useListPage<T extends NodeItem>({ items, title, isAdmin, initial
     router.refresh();
     notify("Up to date");
   };
-  return { router, now, selection, linkOf, media, files, copyText, copyLink, propertiesFor, setPropertiesFor, refresh };
+  return { router, selection, linkOf, media, files, copyText, copyLink, propertiesFor, setPropertiesFor, refresh };
 }
