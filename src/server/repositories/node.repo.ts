@@ -242,7 +242,7 @@ export function updateNode(db: DbClient, nodeId: string, data: Prisma.NodeUpdate
 export async function setTagsEach(db: DbClient, accountId: string, rows: readonly { id: string; tags: readonly string[] }[]): Promise<void> {
   if (rows.length === 0) return;
   await db.$executeRaw`
-    UPDATE "Node" AS n SET tags = ARRAY(SELECT jsonb_array_elements_text(v.tags)), "updatedAt" = now()
+    UPDATE "Node" AS n SET tags = ARRAY(SELECT jsonb_array_elements_text(v.tags)), "updatedAt" = now() AT TIME ZONE 'UTC'
     FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS v(id text, tags jsonb)
     WHERE n.id = v.id AND n."accountId" = ${accountId}`;
 }
@@ -357,7 +357,7 @@ export async function renameChildren(tx: DbClient, folderId: string, renames: re
   const ids = renames.map((rename) => rename.id);
   const names = renames.map((rename) => rename.name);
   return tx.$executeRaw`
-    UPDATE "Node" AS n SET name = v.name, "updatedAt" = now()
+    UPDATE "Node" AS n SET name = v.name, "updatedAt" = now() AT TIME ZONE 'UTC'
     FROM unnest(${ids}::text[], ${names}::text[]) AS v(id, name)
     WHERE n.id = v.id AND n."parentId" = ${folderId}`;
 }
@@ -371,7 +371,7 @@ export async function moveIntoFolder(tx: DbClient, accountId: string, folderId: 
   const ids = moves.map((move) => move.id);
   const names = moves.map((move) => move.name);
   return tx.$executeRaw`
-    UPDATE "Node" AS n SET "parentId" = ${folderId}, name = v.name, "updatedAt" = now()
+    UPDATE "Node" AS n SET "parentId" = ${folderId}, name = v.name, "updatedAt" = now() AT TIME ZONE 'UTC'
     FROM unnest(${ids}::text[], ${names}::text[]) AS v(id, name)
     WHERE n.id = v.id AND n."accountId" = ${accountId}`;
 }

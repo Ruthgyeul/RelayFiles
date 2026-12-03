@@ -1,6 +1,7 @@
 /** Environment group schemas: postgreSQL and Redis connections. Assembled in src/config/env.ts. */
 import { z } from "zod";
-import { port, secret } from "./fields";
+import { DB_CONNECTION } from "../policy";
+import { port, positiveInt, secret } from "./fields";
 
 export const databaseEnv = z.object({
   POSTGRES_HOST: z.string().default("localhost"),
@@ -10,6 +11,7 @@ export const databaseEnv = z.object({
   POSTGRES_PASSWORD: secret(16),
   POSTGRES_PUBLISH: z.string().default("127.0.0.1:5432"),
   DATABASE_URL: z.string().startsWith("postgresql://").optional(),
+  POSTGRES_POOL_MAX: positiveInt.default(DB_CONNECTION.poolMax),
 });
 
 export const redisEnv = z.object({

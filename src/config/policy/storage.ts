@@ -6,6 +6,25 @@ export const DB_WRITE = {
   uniqueRetryAttempts: 3,
 } as const;
 
+/** PostgreSQL connections of the app, the WebDAV server, the worker and the npm scripts. */
+export const DB_CONNECTION = {
+  /** Default for POSTGRES_POOL_MAX: connections each process keeps open at most. */
+  poolMax: 10,
+  /**
+   * Longest one statement of the app or the WebDAV server may run. A request never needs more;
+   * a runaway query (or a tree walk over corrupted parent links) ends with an error instead of
+   * holding a connection. The worker and the npm scripts have no limit: a backfill, a volume
+   * move waiting for running writes or `storage:fsck` may run long statements on purpose.
+   */
+  appStatementTimeoutSec: 30,
+  /**
+   * A transaction left open without a statement this long is ended by PostgreSQL (a process
+   * stuck between two statements keeps no locks for good). Above STORAGE.transactionTimeoutSec,
+   * which Prisma enforces first in a process that still runs.
+   */
+  idleInTransactionSec: 120,
+} as const;
+
 /** Quota banners and the sidebar meter (design: percent of the account's storage limit). */
 export const QUOTA = {
   /** "Storage almost full" banner. */
@@ -65,6 +84,13 @@ export const STORAGE = {
    * gives up, in seconds. Covers a long renumbering run (RENUMBER.transactionMsPerFile).
    */
   writeDrainTimeoutSec: 600,
+  /**
+   * Longest a change waits for its account's and volume's shared write locks, in seconds. They
+   * are only held exclusively while a volume move or a maintenance run starts, and a waiting
+   * exclusive request queues every later shared one: without this a request would hang for
+   * as long as the move waits (writeDrainTimeoutSec). Past it the change fails with STORAGE_BUSY.
+   */
+  writeHoldWaitSec: 5,
   /**
    * Tries to lock a folder tree (a delete) or a file's folder chain (an upload linking to an
    * existing copy) that keeps changing meanwhile, before giving up.
