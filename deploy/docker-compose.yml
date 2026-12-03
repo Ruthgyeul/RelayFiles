@@ -163,7 +163,7 @@ services:
     logging: *logging
     mem_limit: ${WORKER_MEMORY_MAX:-2G}
     cpus: ${WORKER_CPUS:-2}
-    # Running jobs (thumbnails, cleanup) finish before the worker exits (systemd: TimeoutStopSec).
+    # Running jobs (thumbnails, cleanup) finish before the worker exits.
     stop_grace_period: ${WORKER_STOP_GRACE_SEC:-90}s
     user: "${STORAGE_UID:-10001}:${STORAGE_GID:-10001}"
     command: *worker-command
