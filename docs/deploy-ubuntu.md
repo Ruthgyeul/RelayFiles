@@ -524,7 +524,7 @@ deploy/scripts/rollback.sh          # releases.log에서 지금 돌고 있지 �
 deploy/scripts/rollback.sh <태그>    # 특정 릴리스 (tail /srv/relayfiles/releases.log)
 ```
 
-이전 이미지 태그로 `app`·`worker`를 다시 띄우고, `/api/health`가 `ok`가 되면 점검 모드를 끄고 `latest` 태그를 그 릴리스로 옮긴다. 헬스 체크를 통과하지 못하면 점검 모드는 그대로 두고 실패한다. `release.sh`가 헬스 체크에서 실패했을 때 기본값은 그 직전에 살아 있던 릴리스다. DB 스키마 규칙은 [runbook.md "롤백"](runbook.md#롤백).
+먼저 그 릴리스가 지금 DB에서 돌 수 있는지(모르는 contract 마이그레이션, 더 새 저장소 레이아웃) 확인하고, 막히면 아무것도 바꾸지 않는다([runbook.md "롤백"](runbook.md#롤백)). 통과하면 이전 이미지 태그로 `app`·`worker`를 다시 띄우고, `/api/health`가 `ok`가 되면 점검 모드를 끄고 `latest` 태그를 그 릴리스로 옮긴다. 헬스 체크를 통과하지 못하면 점검 모드는 그대로 두고 실패한다. `release.sh`가 헬스 체크에서 실패했을 때 기본값은 그 직전에 살아 있던 릴리스다. DB 스키마 규칙은 [runbook.md "롤백"](runbook.md#롤백).
 
 ### 특정 릴리스에서 한 번만 할 일
 

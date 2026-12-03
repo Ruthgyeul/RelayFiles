@@ -6,6 +6,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Added
 
+- Rollbacks check first that the earlier release runs on the current database: `rollback.sh` and the new `k3s/deploy.sh --rollback <tag>` stop when a contract migration it does not know was applied, or a storage volume is on a newer layout (`ROLLBACK_FORCE=1` after restoring the backup). The k3s rollback skips the backup and the migration Job
 - All Files: an entry under Favorites at the top of the root folder lists every file of the account without folders, each with the folder it is in, with server-side sort, type filter, search (`#tags`, `type:`, `newer:`) and Load more (`GET /api/files/all`)
 - Collection links: select files and folders and choose Collection to share them through one link with its own name, note, password, download limit and stream-only setting; Shared by me lists them with their settings (`/api/collections`, `POST /api/v1/collections`). Each item keeps its own settings, and items behind a password or expired are left out
 - HEIC photos (iPhone) get thumbnails and a viewer preview, and share links give visitors a JPEG copy without metadata; this needs ffmpeg 7.1 or later (the Docker image has it), and the Server page's "Media tools" row shows the ffmpeg version and whether HEIC is supported. Run `npm run media:backfill` once for HEIC photos uploaded before

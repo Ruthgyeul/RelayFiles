@@ -229,9 +229,22 @@ deploy/scripts/rollback.sh                     # 지금 돌고 있지 않은 가
 deploy/scripts/rollback.sh <이전 태그>          # 특정 릴리스로
 ```
 
-`rollback.sh`는 `RELEASE_TAG=<태그> $C up -d --no-build app worker`로 다시 띄우고, `/api/health`가 `ok`가 되면 점검 모드를 끄고 `latest` 태그를 그 릴리스로 옮긴다(`RELEASE_TAG` 없이 실행하는 `$C run --rm tools …`가 그 이미지를 쓴다). 헬스 체크를 통과하지 못하면 점검 모드는 그대로 둔다. k3s는 `deploy/scripts/k3s/deploy.sh <이전 태그>`(롤아웃이나 헬스 체크가 실패하면 스크립트가 직접 `kubectl rollout undo`를 한다).
+`rollback.sh`는 먼저 그 릴리스가 지금 DB에서 돌 수 있는지 확인한다(아래 사전 검사). 통과하면 `RELEASE_TAG=<태그> $C up -d --no-build app worker`로 다시 띄우고, `/api/health`가 `ok`가 되면 점검 모드를 끄고 `latest` 태그를 그 릴리스로 옮긴다(`RELEASE_TAG` 없이 실행하는 `$C run --rm tools …`가 그 이미지를 쓴다). 헬스 체크를 통과하지 못하면 점검 모드는 그대로 둔다.
 
-이전 버전으로 되돌릴 때 DB 스키마는 그대로 둔다. 스키마 변경은 expand → migrate → contract 순서로 나눠서 넣기 때문에(CLAUDE.md), 바로 이전 릴리스는 새 스키마에서도 동작한다. 파괴적 변경이 들어간 릴리스를 되돌려야 하면 그 릴리스 직전의 DB 백업을 복구한다(위 "DB 복구").
+k3s는 `deploy/scripts/k3s/deploy.sh --rollback <이전 태그>`다. 같은 사전 검사를 하고, 백업과 마이그레이션 Job은 건너뛴다(옛 tools 이미지로 할 마이그레이션이 없다). 롤아웃이나 헬스 체크가 실패하면 스크립트가 직접 `kubectl rollout undo`를 한다.
+
+이전 버전으로 되돌릴 때 DB 스키마는 그대로 둔다. 스키마 변경은 expand → migrate → contract 순서로 나눠서 넣기 때문에(CLAUDE.md), 바로 이전 릴리스는 새 스키마에서도 동작한다.
+
+**사전 검사** (`deploy/scripts/lib.sh`의 `rollback_check`): 체크아웃의 git 기록에서 대상 릴리스 커밋을 찾아(`sha-` 접두사는 뗀다) 지금 DB와 비교한다. 다음 중 하나면 아무것도 바꾸지 않고 멈춘다.
+
+| 막는 경우 | 이유 |
+|---|---|
+| 대상 릴리스에 없는 마이그레이션 중 `-- relayfiles: contract`가 적힌 것이 적용돼 있다 | 그 릴리스가 읽는 컬럼·테이블을 지웠거나 바꿨다 |
+| 적용된 마이그레이션이 체크아웃에 없다 | 체크아웃이 DB보다 오래됐다. `git pull` 뒤 다시 |
+| 볼륨의 `layoutVersion`이 대상 릴리스의 `STORAGE.layoutVersion`보다 높다 | `storage:migrate`가 디렉터리 배치를 바꿨다 |
+| 체크아웃에 그 태그의 커밋이 없다 | `git fetch origin --tags` 뒤 다시 |
+
+막혔을 때는 그 새 릴리스 직전의 DB 백업을 복구한 뒤(위 "DB 복구") `ROLLBACK_FORCE=1 deploy/scripts/rollback.sh <태그>`로 검사를 건너뛴다. 레이아웃이 원인이면 백업 복구로는 풀리지 않는다. 디스크 배치를 되돌리는 명령은 없으므로 새 릴리스를 고쳐서 다시 올린다.
 
 ## 디스크 정리 (autoclean)
 
