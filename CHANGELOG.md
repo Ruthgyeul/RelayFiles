@@ -67,6 +67,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Fixed
 
+- The app container no longer shows as unhealthy (Docker Compose) or fails its startup and liveness probes (k3s) while it runs fine: the healthcheck script's folder in the image let only root in, so the check could not open it
 - Backup cron examples log to `DATA_DIR/logs` (made by `setup-docker.sh`), which the deploy user can write: logging to `/var/log/relayfiles` kept the daily backup from running at all. Release, rollback, k3s deploy, backup and offsite backup scripts take a lock (`DATA_DIR/locks`) and refuse to run twice at once
 - The daily cleanup queues virus scans and thumbnails again when their job was lost (Redis down, attempts used up), runs each step on its own so one failure no longer skips the rest, and names failed steps on the Server page and after "Run cleanup now"; files still waiting for their scan or found infected are never decoded for thumbnails
 - Changes no longer hang while a volume move or `storage:fsck --fix` waits for running writes: after 5 seconds they get "Changes are paused" (503 `STORAGE_BUSY`). App and WebDAV queries stop after 30 seconds, idle transactions end after 2 minutes, raw SQL timestamps are UTC whatever the database time zone, and `POSTGRES_POOL_MAX` sets the connections per process
