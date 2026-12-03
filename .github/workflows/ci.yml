@@ -70,6 +70,9 @@ jobs:
           fetch-depth: 0
       # Runtime dependencies only: a high or critical advisory in what ships fails the build.
       - run: npm audit --omit=dev --audit-level=high
+      - name: npm audit (cli)
+        run: npm audit --omit=dev --audit-level=high
+        working-directory: cli
       - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -97,7 +100,7 @@ jobs:
       - name: shellcheck
         run: |
           shellcheck --version
-          shellcheck -x deploy/scripts/*.sh deploy/scripts/k3s/*.sh deploy/docker-entrypoint.sh
+          shellcheck -x deploy/scripts/*.sh deploy/scripts/k3s/*.sh deploy/docker-entrypoint.sh .github/scripts/*.sh
 
   e2e:
     name: E2E (360 / 768 / 1280)
@@ -229,14 +232,21 @@ jobs:
   docker:
     name: Docker images (app · tools) and compose config
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     needs: check
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # Layers come from the GitHub Actions cache (amd64 scopes; images.yml keeps its own), so a
+      # change to the source rebuilds only from the COPY of it.
       - name: Build the app and tools images
         run: |
-          docker build --target app -t relayfiles-app:ci .
-          docker build --target tools -t relayfiles-tools:ci .
+          for target in app tools; do
+            docker buildx build --load --target "$target" \
+              --cache-from "type=gha,scope=amd64-${target}" \
+              --cache-to "type=gha,mode=max,scope=amd64-${target}" \
+              --tag "relayfiles-${target}:ci" .
+          done
       # .dockerignore is an allowlist: the tools image (COPY . .) holds nothing else, and no
       # host-generated Prisma client or test file slipped in.
       - name: Check the tools image contents
@@ -277,6 +287,11 @@ jobs:
           docker compose --env-file .env -f deploy/docker-compose.yml config --quiet
           docker compose --env-file .env -f deploy/docker-compose.yml --profile tools --profile tunnel config --quiet
           docker compose --env-file .env -f deploy/docker-compose.yml -f deploy/docker-compose.volumes.example.yml --profile tools config --quiet
+      # The stack from these images starts as docs/deploy-ubuntu.md §3 starts it: migrations,
+      # volume:init, app · worker · nginx; the rendered Nginx config passes `nginx -t` and
+      # /api/health says "ok" through Nginx.
+      - name: Smoke test the compose stack
+        run: bash .github/scripts/compose-smoke.sh
 
   # A push to main publishes its images (images.yml) only once everything above has passed.
   images:
