@@ -41,6 +41,7 @@ sudo install -d -m 0700 -o "$UID_" -g "$UID_" "$WORK/storage"
 sudo install -d -m 0750 -o "$UID_" -g "$UID_" "$WORK/log"
 sudo install -d -m 0700 "$WORK/data/pg" "$WORK/data/redis"
 
+# shellcheck disable=SC2329 # run by the EXIT trap
 cleanup() {
   local status=$?
   if [ "$status" -ne 0 ]; then
