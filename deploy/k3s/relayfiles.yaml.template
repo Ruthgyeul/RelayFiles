@@ -224,6 +224,8 @@ spec:
             - { name: CLOUDFLARED_IP, value: 0.0.0.0 }
             - { name: TRUSTED_PROXY_IP, value: 255.255.255.255 }
             - { name: NGINX_MAX_BODY_MB, value: "${NGINX_MAX_BODY_MB}" }
+            - { name: NGINX_REQUEST_BODY_MB, value: "${NGINX_REQUEST_BODY_MB}" }
+            - { name: NGINX_CONN_PER_ADDRESS, value: "${NGINX_CONN_PER_ADDRESS}" }
             - { name: NGINX_AUTH_RATE_PER_MIN, value: "${NGINX_AUTH_RATE_PER_MIN}" }
             - { name: NGINX_AUTH_BURST, value: "${NGINX_AUTH_BURST}" }
             - { name: NGINX_UPLOAD_RATE_PER_MIN, value: "${NGINX_UPLOAD_RATE_PER_MIN}" }
@@ -254,7 +256,7 @@ spec:
           # limit that stops a runaway worker process before it takes the node's memory.
           resources:
             requests: { memory: 64Mi, cpu: 100m }
-            limits: { memory: 256Mi }
+            limits: { memory: ${NGINX_MEMORY_MAX} }
           # Read-only like compose: the image renders the templates into conf.d (an emptyDir here).
           securityContext: { readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
           volumeMounts:

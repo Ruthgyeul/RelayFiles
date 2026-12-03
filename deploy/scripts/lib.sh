@@ -21,6 +21,33 @@ if [ -f "$ROOT/deploy/docker-compose.volumes.yml" ]; then
   COMPOSE+=(-f "$ROOT/deploy/docker-compose.volumes.yml")
 fi
 
+# with_lock NAME → holds DATA_DIR/locks/NAME.lock (flock) until the script ends; a second run of a
+# script that takes the same lock stops at once instead of running alongside (two releases, a
+# release during a rollback, two dumps writing at the same time). The folder is owned like
+# DATA_DIR when root makes it, so the operator's scripts and root's offsite backup can both make
+# their lock files.
+# Without DATA_DIR on this machine (k3s deploy.sh run elsewhere) the script runs without a lock.
+with_lock() {
+  local data dir
+  data="$(env_value DATA_DIR /srv/relayfiles)"
+  dir="$data/locks"
+  if [ ! -d "$data" ]; then
+    echo "No $data here: running without the $1 lock." >&2
+    return 0
+  fi
+  if [ ! -d "$dir" ]; then
+    # Only root may hand the folder to DATA_DIR's owner and group; the operator (a host set up
+    # before the locks folder existed) makes it as itself, which root's scripts can still use.
+    if [ "$(id -u)" -eq 0 ]; then
+      install -d -m 0700 -o "$(stat -c %u "$data")" -g "$(stat -c %g "$data")" "$dir"
+    else
+      install -d -m 0700 "$dir"
+    fi
+  fi
+  exec {RELAYFILES_LOCK_FD}> "$dir/$1.lock"
+  flock -n "$RELAYFILES_LOCK_FD" || { echo "Another $1 is running (it holds $dir/$1.lock): wait for it to finish, then try again." >&2; exit 1; }
+}
+
 # compose_images → every image in docker-compose.yml (all profiles). The per-release tag reads
 # RELEASE_PROBE, which tells the images built here (relayfiles-*) apart from the pinned ones.
 RELEASE_PROBE="release-probe"
