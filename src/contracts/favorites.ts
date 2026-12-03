@@ -43,7 +43,7 @@ const favoriteFolderId = nodeIdSchema.nullable();
 
 export const addFavoritesSchema = z.object({ nodeIds: nodeIds.min(1), folderId: favoriteFolderId.default(null) });
 export const removeFavoritesSchema = z.object({ nodeIds: nodeIds.min(1) });
-export const favoriteFolderQuerySchema = z.object({ folder: nodeIdSchema.optional() });
+export const favoriteFolderQuerySchema = z.object({ folder: nodeIdSchema.optional().describe("Organizing folder id") });
 
 export const createFavoriteFolderSchema = z.object({ parentId: favoriteFolderId, name: z.string().max(1024) });
 export const renameFavoriteFolderSchema = z.object({ name: z.string().max(1024) });

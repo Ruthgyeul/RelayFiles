@@ -1,10 +1,9 @@
 import { z } from "zod";
-import { SEARCH } from "@/config/policy";
-import { MAX_NAME_BYTES } from "@/domain/names";
-import { apiV1NodePatchSchema, apiV1SharePatchSchema, type ApiScope } from "./api-tokens";
+import { apiV1NodePatchSchema, apiV1SharePatchSchema, apiV1UploadQuerySchema, type ApiScope } from "./api-tokens";
 import { apiV1AccountSchema, apiV1ShareSchema, collectionSchema, apiV1UploadedFileSchema, createdFolderSchema, deletedCountSchema, favoritesViewSchema, fileVersionSchema, folderViewSchema, nodeItemSchema, preparedUploadSchema, sharedViewSchema, taggedItemSchema } from "./api-v1";
 import { createCollectionSchema } from "./collections";
-import { createFolderSchema } from "./nodes";
+import { favoriteFolderQuerySchema } from "./favorites";
+import { apiV1SearchQuerySchema, createFolderSchema } from "./nodes";
 import { apiV1PrepareUploadSchema } from "./uploads";
 
 export type ApiV1Method = "GET" | "HEAD" | "POST" | "PATCH" | "DELETE";
@@ -33,6 +32,8 @@ const folderRef = '"root" or a folder id';
 /**
  * Every /api/v1 endpoint. api-v1-routes.test.ts checks that each method exported by a route
  * file under src/app/api/v1 is listed here, so a new endpoint cannot be left undocumented.
+ * `query` and `body` are the schemas the route handlers parse, so the document cannot describe
+ * other rules than the ones applied.
  */
 export const API_V1_ROUTES: readonly ApiV1Route[] = [
   { method: "GET", path: "/api/v1/me", scope: null, summary: "The token's account, its storage use and the token's scopes", response: apiV1AccountSchema, status: 200 },
@@ -44,7 +45,7 @@ export const API_V1_ROUTES: readonly ApiV1Route[] = [
     scope: "files:write",
     summary: "Upload one file as the request body",
     description: "Send the bytes as the body with Content-Length (curl --data-binary @file). A taken name is kept as both (\"name (2).ext\").",
-    query: z.object({ folder: z.string().default("root").describe(folderRef), name: z.string().min(1).max(MAX_NAME_BYTES).describe("File name") }),
+    query: apiV1UploadQuerySchema,
     body: "binary",
     response: apiV1UploadedFileSchema,
     status: 201,
@@ -103,7 +104,7 @@ export const API_V1_ROUTES: readonly ApiV1Route[] = [
     scope: "files:read",
     summary: "One level of Favorites",
     description: "Favorites list items where they are (no copies). Without `folder`, the top; organizing folders are made in the web app.",
-    query: z.object({ folder: z.string().optional().describe("Organizing folder id") }),
+    query: favoriteFolderQuerySchema,
     response: favoritesViewSchema,
     status: 200,
   },
@@ -143,7 +144,7 @@ export const API_V1_ROUTES: readonly ApiV1Route[] = [
     scope: "files:read",
     summary: "Search the account",
     description: "`q`: recent files when empty; otherwise items matching every part: `#tag`, `type:folder|video|audio|image|other`, `newer:30d` / `older:1y` (date modified, units d w m y) and words in the name. Without `q`, `tags=a,b` lists every item carrying all the tags.",
-    query: z.object({ q: z.string().max(SEARCH.maxQueryLength).optional(), tags: z.string().optional().describe("Comma-separated tags") }),
+    query: apiV1SearchQuerySchema,
     response: z.array(taggedItemSchema),
     status: 200,
   },

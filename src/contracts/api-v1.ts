@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EFFECTIVE_VISIBILITIES, NODE_KINDS, NODE_TYPES, SHARE_ACCESS, VISIBILITIES } from "@/domain/tree";
 import { API_SCOPES } from "./api-tokens";
 
 /**
@@ -10,8 +11,8 @@ import { API_SCOPES } from "./api-tokens";
 
 const isoTime = z.string().describe("ISO 8601 time");
 const bytes = z.string().regex(/^\d+$/).describe("Bytes as a decimal string (may exceed 2^53)");
-const visibility = z.enum(["inherit", "private", "public"]);
-const effectiveVisibility = z.enum(["private", "public"]);
+const visibility = z.enum(VISIBILITIES);
+const effectiveVisibility = z.enum(EFFECTIVE_VISIBILITIES);
 
 const nodeSettingsSchema = z.object({
   visibility,
@@ -21,7 +22,7 @@ const nodeSettingsSchema = z.object({
   downloadLimit: z.number().int().nullable(),
   dailyCapGb: z.number().nullable().describe("GB a share link may send per UTC day (null: no limit of its own)"),
   hasPassword: z.boolean(),
-  access: z.enum(["both", "stream"]),
+  access: z.enum(SHARE_ACCESS),
   note: z.string(),
   dlPaused: z.boolean(),
 });
@@ -30,9 +31,9 @@ const busyBadgeSchema = z.object({ level: z.union([z.literal(1), z.literal(2)]),
 
 export const nodeItemSchema = z.object({
   id: z.string(),
-  type: z.enum(["folder", "file"]),
+  type: z.enum(NODE_TYPES),
   name: z.string(),
-  kind: z.enum(["video", "audio", "image", "other"]).nullable(),
+  kind: z.enum(NODE_KINDS).nullable(),
   size: bytes.describe("Bytes as a decimal string; folders carry the total of their contents"),
   createdAt: isoTime,
   modifiedAt: isoTime.optional().describe("Files: when the content last changed"),
@@ -65,7 +66,7 @@ export const taggedItemSchema = nodeItemSchema.extend({
   parentPath: z.string(),
   parentId: z.string(),
   parentIsRoot: z.boolean(),
-  parentVisibility: z.enum(["private", "public"]).describe('Visibility of the folder it is in, which a "inherit" setting follows'),
+  parentVisibility: z.enum(EFFECTIVE_VISIBILITIES).describe('Visibility of the folder it is in, which a "inherit" setting follows'),
 });
 
 /** "Shared by me": items that can be opened from outside. */
@@ -101,12 +102,12 @@ export const apiV1UploadedFileSchema = z.object({ nodeId: z.string(), name: z.st
 export const apiV1ShareSchema = z.object({
   id: z.string(),
   name: z.string(),
-  type: z.enum(["file", "folder"]),
+  type: z.enum(NODE_TYPES),
   linkId: z.string(),
   url: z.string(),
   visibility,
   effectiveVisibility,
-  access: z.enum(["both", "stream"]),
+  access: z.enum(SHARE_ACCESS),
   downloadLimit: z.number().int().nullable(),
   downloads: z.number().int(),
   note: z.string(),
@@ -151,7 +152,7 @@ export const collectionSchema = z.object({
   downloadLimit: z.number().int().nullable(),
   downloads: z.number().int(),
   hasPassword: z.boolean(),
-  access: z.enum(["both", "stream"]),
+  access: z.enum(SHARE_ACCESS),
   createdAt: z.string(),
-  items: z.array(z.object({ id: z.string(), type: z.enum(["file", "folder"]), name: z.string(), kind: z.enum(["video", "audio", "image", "other"]).nullable() })).describe("Its items in order"),
+  items: z.array(z.object({ id: z.string(), type: z.enum(NODE_TYPES), name: z.string(), kind: z.enum(NODE_KINDS).nullable() })).describe("Its items in order"),
 });

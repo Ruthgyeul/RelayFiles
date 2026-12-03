@@ -131,7 +131,7 @@ export interface paths {
                                 folder: {
                                     id: string;
                                     /** @enum {string} */
-                                    type: "folder" | "file";
+                                    type: "file" | "folder";
                                     name: string;
                                     kind: ("video" | "audio" | "image" | "other") | null;
                                     /** @description Bytes as a decimal string; folders carry the total of their contents */
@@ -194,7 +194,7 @@ export interface paths {
                                 children: {
                                     id: string;
                                     /** @enum {string} */
-                                    type: "folder" | "file";
+                                    type: "file" | "folder";
                                     name: string;
                                     kind: ("video" | "audio" | "image" | "other") | null;
                                     /** @description Bytes as a decimal string; folders carry the total of their contents */
@@ -349,7 +349,7 @@ export interface paths {
                                 folder: {
                                     id: string;
                                     /** @enum {string} */
-                                    type: "folder" | "file";
+                                    type: "file" | "folder";
                                     name: string;
                                     kind: ("video" | "audio" | "image" | "other") | null;
                                     /** @description Bytes as a decimal string; folders carry the total of their contents */
@@ -475,7 +475,7 @@ export interface paths {
             parameters: {
                 query: {
                     /** @description "root" or a folder id */
-                    folder?: string;
+                    folder?: "root" | string;
                     /** @description File name */
                     name: string;
                 };
@@ -1059,7 +1059,7 @@ export interface paths {
                             data: {
                                 id: string;
                                 /** @enum {string} */
-                                type: "folder" | "file";
+                                type: "file" | "folder";
                                 name: string;
                                 kind: ("video" | "audio" | "image" | "other") | null;
                                 /** @description Bytes as a decimal string; folders carry the total of their contents */
@@ -1544,7 +1544,7 @@ export interface paths {
                                 items: {
                                     id: string;
                                     /** @enum {string} */
-                                    type: "folder" | "file";
+                                    type: "file" | "folder";
                                     name: string;
                                     kind: ("video" | "audio" | "image" | "other") | null;
                                     /** @description Bytes as a decimal string; folders carry the total of their contents */
@@ -1700,7 +1700,7 @@ export interface paths {
                                 items: {
                                     id: string;
                                     /** @enum {string} */
-                                    type: "folder" | "file";
+                                    type: "file" | "folder";
                                     name: string;
                                     kind: ("video" | "audio" | "image" | "other") | null;
                                     /** @description Bytes as a decimal string; folders carry the total of their contents */
@@ -2085,7 +2085,7 @@ export interface paths {
                             data: {
                                 id: string;
                                 /** @enum {string} */
-                                type: "folder" | "file";
+                                type: "file" | "folder";
                                 name: string;
                                 kind: ("video" | "audio" | "image" | "other") | null;
                                 /** @description Bytes as a decimal string; folders carry the total of their contents */

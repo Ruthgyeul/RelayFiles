@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NODE_TYPES, SHARE_ACCESS, VISIBILITIES } from "@/domain/tree";
 import { FILES } from "@/config/policy";
 import { MAX_SHARE_NOTE_LENGTH } from "@/domain/share";
 import { MAX_TAG_LENGTH } from "@/domain/tags";
@@ -10,16 +11,16 @@ import { MAX_TAG_LENGTH } from "@/domain/tags";
  */
 export const EXPORT_FORMAT = 1;
 
-const visibility = z.enum(["inherit", "private", "public"]);
+const visibility = z.enum(VISIBILITIES);
 
 export const exportItemSchema = z.object({
   /** Path below the account root, "/"-separated (the same as in the tar). */
   path: z.string().min(1),
-  type: z.enum(["file", "folder"]),
+  type: z.enum(NODE_TYPES),
   tags: z.array(z.string().min(1).max(MAX_TAG_LENGTH)).max(FILES.maxTagsPerItem),
   note: z.string().max(MAX_SHARE_NOTE_LENGTH),
   visibility,
-  access: z.enum(["both", "stream"]),
+  access: z.enum(SHARE_ACCESS),
   downloadLimit: z.number().int().nullable(),
   createdAt: z.string(),
   modifiedAt: z.string().nullable(),

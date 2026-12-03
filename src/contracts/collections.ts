@@ -2,7 +2,7 @@ import { z } from "zod";
 import { SHARE } from "@/config/policy";
 import { ID_PATTERN } from "@/domain/ids";
 import { MAX_DOWNLOAD_LIMIT, MAX_SHARE_NOTE_LENGTH, MAX_SHARE_PASSWORD_LENGTH, MIN_SHARE_PASSWORD_LENGTH } from "@/domain/share";
-import type { NodeKind } from "@/domain/tree";
+import { SHARE_ACCESS, type NodeKind } from "@/domain/tree";
 import { nodeIdSchema } from "./nodes";
 
 export const collectionIdSchema = z.string().regex(ID_PATTERN.collection);
@@ -18,7 +18,7 @@ const settings = {
   downloadLimit: z.number().int().positive().max(MAX_DOWNLOAD_LIMIT).nullable(),
   /** "" removes the password. */
   password: z.union([z.literal(""), z.string().min(MIN_SHARE_PASSWORD_LENGTH).max(MAX_SHARE_PASSWORD_LENGTH)]),
-  access: z.enum(["both", "stream"]),
+  access: z.enum(SHARE_ACCESS),
 };
 
 /** POST /api/collections (and /api/v1/collections): the items in order, a name, and optional settings. */
