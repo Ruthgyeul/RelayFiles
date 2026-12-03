@@ -10,14 +10,23 @@
 #   deploy/scripts/k3s/deploy.sh [sha-<12 hex> | vX.Y.Z]   (default: this checkout's commit)
 # When a rollout does not finish within K3S_ROLLOUT_TIMEOUT (default 10m) or /api/health does not
 # say "ok" afterwards, the deployments this run changed are rolled back (kubectl rollout undo) and
-# the script fails. Rollback by hand: the same command with an earlier tag (schema changes are
-# expand → contract, so the previous release runs on the newer schema).
+# the script fails. Rollback by hand:
+#   deploy/scripts/k3s/deploy.sh --rollback <earlier tag>
+# checks that the release runs on the current database (no contract migration it does not know, no
+# storage volume on a newer layout; ROLLBACK_FORCE=1 goes ahead anyway) and skips the backup and
+# the migration Job: an older tools image has nothing to migrate.
 set -euo pipefail
 # shellcheck source=../lib.sh
 source "$(dirname "$0")/../lib.sh"
 with_lock deploy
 
 command -v kubectl > /dev/null || { echo "kubectl not found (on a k3s server: export KUBECONFIG=/etc/rancher/k3s/k3s.yaml)." >&2; exit 1; }
+ROLLBACK=false
+if [ "${1:-}" = --rollback ]; then
+  ROLLBACK=true
+  shift
+  [ -n "${1:-}" ] || { echo "Usage: deploy/scripts/k3s/deploy.sh --rollback <sha-… | vX.Y.Z>" >&2; exit 2; }
+fi
 TAG="${1:-sha-$(git -C "$ROOT" rev-parse --short=12 HEAD)}"
 REPO="$(env_value K3S_IMAGE_REPO)"
 [ -n "$REPO" ] || { echo "Set K3S_IMAGE_REPO in .env (e.g. ghcr.io/<owner>/relayfiles)." >&2; exit 1; }
@@ -119,6 +128,17 @@ render() {
 }
 apply() { kubectl apply -f - > /dev/null; }
 
+# db_query QUERY → psql -tA output from the cluster's PostgreSQL.
+# shellcheck disable=SC2329 # called by rollback_check, by name
+db_query() {
+  # shellcheck disable=SC2016 # expanded by the pod's shell, from its own environment
+  kubectl -n "$NS" exec statefulset/relayfiles-postgres -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tA -c "$1"' sh "$1"
+}
+if [ "$ROLLBACK" = true ]; then
+  log "Checking that $TAG runs on the current schema and storage layout"
+  rollback_check "$TAG" db_query
+fi
+
 log "Release $TAG to namespace $NS"
 kubectl create namespace "$NS" --dry-run=client -o yaml | apply
 # The Secret holds what the app reads, not the host-only keys (scripts/lib/host-only-env.mjs):
@@ -150,19 +170,23 @@ db_initialized() {
 # A dump of the database before the new release migrates it, like the Compose
 # releases take (also on a first k3s deploy onto a database moved from Compose). Only a new,
 # empty database is not backed up. K3S_SKIP_BACKUP=1 skips it (e.g. a backup was just taken).
-if [ "${K3S_SKIP_BACKUP:-0}" != 1 ] && db_initialized; then
+if [ "$ROLLBACK" = true ]; then
+  log "Rollback: no backup and no migrations (the schema stays as the newer release left it)"
+elif [ "${K3S_SKIP_BACKUP:-0}" != 1 ] && db_initialized; then
   log "Backup"
   "$ROOT/deploy/scripts/k3s/backup.sh" || { echo "No backup, so no migration: fix it (or run with K3S_SKIP_BACKUP=1); the running release is unchanged." >&2; exit 1; }
 fi
 
-log "Migrations (schema, data, storage layout) with $TOOLS_IMAGE"
-JOB="job/relayfiles-migrate-$RELEASE_ID"
-kubectl -n "$NS" delete "$JOB" --ignore-not-found > /dev/null
-render migrate-job | apply
-if ! kubectl -n "$NS" wait --for=condition=complete "$JOB" --timeout="$TIMEOUT"; then
-  kubectl -n "$NS" logs "$JOB" >&2 || true
-  echo "Migrations failed; the running release is unchanged." >&2
-  exit 1
+if [ "$ROLLBACK" = false ]; then
+  log "Migrations (schema, data, storage layout) with $TOOLS_IMAGE"
+  JOB="job/relayfiles-migrate-$RELEASE_ID"
+  kubectl -n "$NS" delete "$JOB" --ignore-not-found > /dev/null
+  render migrate-job | apply
+  if ! kubectl -n "$NS" wait --for=condition=complete "$JOB" --timeout="$TIMEOUT"; then
+    kubectl -n "$NS" logs "$JOB" >&2 || true
+    echo "Migrations failed; the running release is unchanged." >&2
+    exit 1
+  fi
 fi
 
 # revision DEPLOYMENT → its current rollout revision (empty when it does not exist yet).
