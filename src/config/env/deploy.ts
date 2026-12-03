@@ -1,9 +1,12 @@
 /** Environment group schemas: deployment files (Nginx, compose, k3s), the offsite backup and owner notifications. Assembled in src/config/env.ts. */
 import { z } from "zod";
-import { K3S, MEDIA, NGINX, OFFSITE, REDIS_SERVER, RETENTION, SHUTDOWN } from "../policy";
+import { K3S, MEDIA, NGINX, OFFSITE, POSTGRES_SERVER, REDIS_SERVER, RETENTION, SHUTDOWN } from "../policy";
 import { NOTIFY_FORMATS, bool, cpus, memorySize, port, positiveInt, webhookUrl } from "./fields";
 
 /** An IPv4 address or a host name the cluster nodes resolve (the NFS server of the media workers). */
+/** A memory setting in PostgreSQL's own units, which are case-sensitive: "512MB", "4GB". */
+const postgresSize = z.string().regex(/^\d+(kB|MB|GB)$/, "must be a number with kB, MB or GB, e.g. 512MB");
+
 const hostName = z.string().regex(/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)*[a-z0-9]([a-z0-9-]*[a-z0-9])?$/i, "must be an IPv4 address or a host name");
 
 export const deployEnv = z
@@ -39,6 +42,18 @@ export const deployEnv = z
      * writes fail loudly instead of dropping queued jobs, upload reservations or lockouts).
      */
     REDIS_MAXMEMORY_MB: positiveInt.default(REDIS_SERVER.maxMemoryMb),
+    /**
+     * PostgreSQL memory settings in its own units (kB, MB, GB), passed as `-c` options by compose
+     * and k3s: shared_buffers, effective_cache_size, work_mem, maintenance_work_mem.
+     */
+    POSTGRES_SHARED_BUFFERS: postgresSize.default(POSTGRES_SERVER.sharedBuffers),
+    POSTGRES_EFFECTIVE_CACHE_SIZE: postgresSize.default(POSTGRES_SERVER.effectiveCacheSize),
+    POSTGRES_WORK_MEM: postgresSize.default(POSTGRES_SERVER.workMem),
+    POSTGRES_MAINTENANCE_WORK_MEM: postgresSize.default(POSTGRES_SERVER.maintenanceWorkMem),
+    /** Size (K/M/G) of PostgreSQL's /dev/shm (compose shm_size, k3s memory emptyDir). */
+    POSTGRES_SHM_SIZE: memorySize.default(POSTGRES_SERVER.shmSize),
+    /** Seconds a stopping PostgreSQL gets for its shutdown checkpoint (compose stop_grace_period, k3s terminationGracePeriodSeconds). */
+    POSTGRES_STOP_GRACE_SEC: positiveInt.default(POSTGRES_SERVER.stopGraceSec),
     /** Host directory for PostgreSQL, Redis and backups (docker compose). */
     DATA_DIR: z.string().startsWith("/").default("/srv/relayfiles"),
     /** Database dumps the backup scripts keep in DATA_DIR/backups (deploy/scripts/lib.sh). */
