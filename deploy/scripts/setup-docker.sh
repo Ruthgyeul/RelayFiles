@@ -94,6 +94,8 @@ run chown "$UID_:$GID_" "$STORAGE"
 run install -d -m 0750 "$LOGS"
 run chown "$UID_:$GID_" "$LOGS"
 run install -d -o "$OPERATOR" -m 0700 "$DATA"
+# Cron logs of the backup scripts, and the locks that keep two releases or backups apart.
+run install -d -o "$OPERATOR" -m 0700 "$DATA/logs" "$DATA/locks"
 # The postgres and redis images take ownership of their directory on first start.
 run install -d -m 0700 "$DATA/pg" "$DATA/redis"
 # clamd's signature database (compose profile clamav); unused while the profile is off.

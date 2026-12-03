@@ -606,13 +606,15 @@ My Profile에서 API 토큰을 만들고(읽기만: `files:read`, 쓰기까지: 
 crontab -e      # docker 그룹에 속한 배포 사용자로
 ```
 
+로그는 배포 사용자가 쓸 수 있는 `<DATA_DIR>/logs`(기본 `/srv/relayfiles/logs`, §4의 `setup-docker.sh`가 만든다)에 남긴다. `LOG_DIR`(`/var/log/relayfiles`)은 컨테이너 계정 소유라, 그곳으로 리다이렉트하면 cron이 파일을 열지 못해 백업이 실행되지 않는다.
+
 ```cron
 # 매일 03:15 DB 덤프 (DATA_DIR/backups, 최근 BACKUP_KEEP=14개)
-15 3 * * * cd /home/<사용자>/RelayFiles && deploy/scripts/backup.sh >> /home/<사용자>/relayfiles-backup.log 2>&1
+15 3 * * * cd /home/<사용자>/RelayFiles && deploy/scripts/backup.sh >> <DATA_DIR>/logs/backup.log 2>&1
 # 매일 03:45 사용자 파일을 다른 디스크로 (DB 덤프 직후라 시점이 맞는다)
-45 3 * * * sudo rsync -aHAX --delete <STORAGE_ROOT>/ /mnt/<백업 디스크>/relayfilesDB/ >> /home/<사용자>/relayfiles-rsync.log 2>&1
+45 3 * * * sudo rsync -aHAX --delete <STORAGE_ROOT>/ /mnt/<백업 디스크>/relayfilesDB/ >> <DATA_DIR>/logs/rsync.log 2>&1
 # 매주 일요일 05:15 백업 검증: 최신 덤프를 임시 컨테이너에 복원해 운영과 비교 + fsck 보고 (runbook.md "백업 검증")
-15 5 * * 0 cd /home/<사용자>/RelayFiles && deploy/scripts/verify-backup.sh >> /home/<사용자>/relayfiles-verify.log 2>&1
+15 5 * * 0 cd /home/<사용자>/RelayFiles && deploy/scripts/verify-backup.sh >> <DATA_DIR>/logs/backup-verify.log 2>&1
 ```
 
 - cron에는 `PATH`가 짧으므로 `docker`를 못 찾으면 crontab 맨 위에 `PATH=/usr/local/bin:/usr/bin:/bin`을 넣는다.
