@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { SHARE } from "@/config/policy";
 import { ID_PATTERN } from "@/domain/ids";
-import { MAX_DOWNLOAD_LIMIT, MAX_SHARE_NOTE_LENGTH, MAX_SHARE_PASSWORD_LENGTH } from "@/domain/share";
+import { MAX_DOWNLOAD_LIMIT, MAX_SHARE_NOTE_LENGTH, MAX_SHARE_PASSWORD_LENGTH, MIN_SHARE_PASSWORD_LENGTH } from "@/domain/share";
 import type { NodeKind } from "@/domain/tree";
 import { nodeIdSchema } from "./nodes";
 
@@ -17,7 +17,7 @@ const settings = {
   burn: z.boolean(),
   downloadLimit: z.number().int().positive().max(MAX_DOWNLOAD_LIMIT).nullable(),
   /** "" removes the password. */
-  password: z.string().max(MAX_SHARE_PASSWORD_LENGTH),
+  password: z.union([z.literal(""), z.string().min(MIN_SHARE_PASSWORD_LENGTH).max(MAX_SHARE_PASSWORD_LENGTH)]),
   access: z.enum(["both", "stream"]),
 };
 

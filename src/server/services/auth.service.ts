@@ -102,7 +102,7 @@ export async function createAnonymousAccount(input: { inviteCode?: string }, cli
   const mode = await signupMode();
   if (mode === "closed") throw new ApiError("SIGNUP_CLOSED");
   if (mode === "invite" && !input.inviteCode) throw new ApiError("INVALID_INVITE");
-  if (!(await allowSignup(client.ipKey))) throw new ApiError("RATE_LIMITED", "Too many new accounts from this network. Try again later.");
+  if (!(await allowSignup(client))) throw new ApiError("RATE_LIMITED", "Too many new accounts from this network. Try again later.");
   const created = await provisionAccount({ isAdmin: false, inviteCode: mode === "invite" ? input.inviteCode : undefined, client });
   await logAccountEvent(created.account.id, client, "account.created");
   return created;

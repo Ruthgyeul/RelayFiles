@@ -23,6 +23,11 @@ export const AUTH = {
   failureWindowSec: 24 * 60 * 60,
   /** Default for SIGNUPS_PER_HOUR: anonymous accounts one address may create per hour (stops crawlers filling the disk). */
   signupsPerHour: 10,
+  /**
+   * Default for SIGNUPS_PER_NETWORK_HOUR: anonymous accounts one network (IPv4 /24, IPv6 /48) may
+   * create per hour, so changing addresses inside one range does not get around signupsPerHour.
+   */
+  signupsPerNetworkHour: 30,
   signupWindowSec: 60 * 60,
   /** Session "last seen" is written at most this often. */
   touchIntervalSec: 5 * 60,

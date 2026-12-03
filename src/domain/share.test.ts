@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { busyBadge, busyOf, EXPIRY_MS, isExpiryOption, limitHit, nextExpiry, shareStatus, strictestGuard, type LinkFacts, type PathGuard } from "./share";
+import { busyBadge, busyOf, EXPIRY_MS, isExpiryOption, isShortSharePassword, limitHit, MIN_SHARE_PASSWORD_LENGTH, nextExpiry, shareStatus, strictestGuard, type LinkFacts, type PathGuard } from "./share";
 
 describe("expiry", () => {
   const now = 1_000_000;
@@ -81,5 +81,17 @@ describe("strictestGuard", () => {
     expect([locked.hasPassword, locked.unlocked]).toEqual([true, false]);
     expect(strictestGuard([{ ...open, burn: true, downloads: 1 }, open], null).burnUsed).toBe(true);
     expect(strictestGuard([{ ...open, burn: true }], null).burnUsed).toBe(false);
+  });
+});
+
+describe("isShortSharePassword", () => {
+  it("allows no password and passwords of the minimum length", () => {
+    expect(isShortSharePassword("")).toBe(false);
+    expect(isShortSharePassword("x".repeat(MIN_SHARE_PASSWORD_LENGTH))).toBe(false);
+  });
+
+  it("flags a password shorter than the minimum", () => {
+    expect(isShortSharePassword("x")).toBe(true);
+    expect(isShortSharePassword("x".repeat(MIN_SHARE_PASSWORD_LENGTH - 1))).toBe(true);
   });
 });

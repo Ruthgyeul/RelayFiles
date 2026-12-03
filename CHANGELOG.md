@@ -113,6 +113,9 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Security
 
+- Sign-ups are also limited per network (IPv4 /24, IPv6 /48, `SIGNUPS_PER_NETWORK_HOUR`, default 30 an hour), so changing addresses inside one range no longer gets around the per-address limit
+- New share and upload link passwords need at least 8 characters; passwords set earlier keep working
+- `npm run env:check` in production and the Server page's sign-up card warn when sign-ups are open and `ANON_TOTAL_QUOTA_GB` is empty
 - Nginx access logs (all three deployments) no longer record share and upload link ids, WebDAV paths or query strings: those parts are logged as `:id` and `/dav/:path`
 - `minimatch` under `archiver` (zip downloads) is held at 11.0.9 or later, past its pattern denial-of-service advisory
 - Next.js 16.4.6: fixes the advisories for 16.4.4 and earlier (cache disclosure across root params and `use cache` arguments, the image optimizer's SVG check, response injection in self-hosted apps that forward fetched responses)

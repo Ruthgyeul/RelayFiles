@@ -119,6 +119,12 @@ fi
 run systemctl restart docker.service
 id -nG "$OPERATOR" | grep -qw docker || run usermod -aG docker "$OPERATOR"
 
+# Without it the app cannot tell the container Nginx's X-Real-IP from a forged one, and every
+# per-address limit (sign-in lockout, sign-ups, link passwords) keys on what clients send.
+if [ -z "$(env_value PROXY_SHARED_SECRET "")" ]; then
+  echo "warning: PROXY_SHARED_SECRET is empty in .env. Generate one with 'npm run env:secrets' before the first release." >&2
+fi
+
 if [ "$DRY_RUN" = false ]; then
   log "Docker Root Dir: $(docker info --format '{{.DockerRootDir}}')"
   echo "Log out and back in (docker group), then follow docs/deploy-ubuntu.md §3."

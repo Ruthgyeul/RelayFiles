@@ -1,5 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
+import { getEnv } from "@/config/env";
 import { MS } from "@/config/policy";
 import { inviteStatus } from "@/domain/admin";
 import type { SignupMode } from "@/contracts/auth";
@@ -25,6 +26,7 @@ export async function serverSettings(now: number = Date.now()): Promise<ServerSe
   const [config, announcement, invites] = await Promise.all([getServerConfig(db()), latestAnnouncement(db()), listInvites(db())]);
   return {
     signupMode: config.signupMode.toLowerCase() as SignupMode,
+    anonTotalQuota: getEnv("policy").ANON_TOTAL_QUOTA_GB !== undefined,
     announcement: announcement ? toAnnouncement(announcement) : null,
     invites: invites.map((invite) => ({
       code: invite.code,

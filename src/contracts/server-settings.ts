@@ -37,6 +37,8 @@ export type CreateInviteInput = z.infer<typeof createInviteSchema>;
 /** Everything the Server page edits (metrics come from their own stream). */
 export interface ServerSettings {
   signupMode: SignupMode;
+  /** Whether ANON_TOTAL_QUOTA_GB caps what all anonymous accounts store together. */
+  anonTotalQuota: boolean;
   announcement: AnnouncementDto | null;
   invites: InviteDto[];
 }
