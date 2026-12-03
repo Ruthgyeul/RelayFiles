@@ -15,11 +15,15 @@ dropHostOnlyEnv();
 /**
  * Runs a script body and exits with its result (0 when it returns nothing). A thrown error is
  * printed as its message, for the operator, and exits 1. The database and Redis connections
- * are closed either way: an open handle would keep the process alive.
+ * are closed either way: an open handle would keep the process alive. The database connections
+ * of a script have no statement timeout (DB_CONNECTION).
  */
 export async function runScript(main: () => Promise<number | void>): Promise<never> {
   let exitCode = 1;
   try {
+    // Scripts and the worker may run long statements (no app statement timeout).
+    const { setDatabaseRole } = await import("../../src/server/db/client");
+    setDatabaseRole("script");
     exitCode = (await main()) ?? 0;
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));

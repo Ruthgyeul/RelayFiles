@@ -11,16 +11,28 @@ import type { DbClient } from "../db/client";
 const accountKey = (accountId: string) => `storage-write:account:${accountId}`;
 const volumeKey = (volumeId: string) => `storage-write:volume:${volumeId}`;
 
-/** Takes the shared write locks of a volume and an account (a storage transaction that changes files). */
-export async function lockWritesShared(tx: DbClient, accountId: string, volumeId: string): Promise<void> {
+/**
+ * Takes the shared write locks of a volume and an account (a storage transaction that changes
+ * files), waiting at most `waitSec` for them: they are only busy while a volume move or a
+ * maintenance run waits for them exclusively. Past it the lock wait fails with lock_not_available
+ * (db/errors isLockTimeout). Later lock waits in the transaction are not limited.
+ */
+export async function lockWritesShared(tx: DbClient, accountId: string, volumeId: string, waitSec: number): Promise<void> {
+  await limitLockWait(tx, waitSec);
   // Always the volume first: the same order in every transaction.
   await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtext(${volumeKey(volumeId)}))`;
   await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtext(${accountKey(accountId)}))`;
+  await clearLockWait(tx);
 }
 
 /** Waits at most `waitSec` for a lock in this transaction (PostgreSQL lock_timeout, transaction-local). */
 async function limitLockWait(tx: DbClient, waitSec: number): Promise<void> {
   await tx.$executeRaw`SELECT set_config('lock_timeout', ${`${waitSec}s`}, true)`;
+}
+
+/** Lock waits in the rest of this transaction are not limited again (lock_timeout 0). */
+async function clearLockWait(tx: DbClient): Promise<void> {
+  await tx.$executeRaw`SELECT set_config('lock_timeout', '0', true)`;
 }
 
 /** Takes an account's write lock exclusively: waits for its running writes (at most `waitSec`). */

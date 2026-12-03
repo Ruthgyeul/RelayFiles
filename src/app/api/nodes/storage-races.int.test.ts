@@ -6,6 +6,7 @@ import { PATCH as rename } from "@/app/api/nodes/[id]/route";
 import { POST as remove } from "@/app/api/nodes/delete/route";
 import { POST as transfer } from "@/app/api/nodes/transfer/route";
 import type { CreatedFolder, TransferResult } from "@/contracts/nodes";
+import { MS, STORAGE } from "@/config/policy";
 import { newLinkId, newNodeId } from "@/domain/ids";
 import { runDataMigrations, type DataMigrationStep } from "@/server/migrations/data-migrations";
 import { layoutOf } from "@/server/storage/layout";
@@ -93,6 +94,11 @@ describe("writes and volume moves", () => {
     const moving = startAccountMove(m.id).then(() => (started = true));
     await someoneWaitsForALock();
     expect(started).toBe(false);
+    // A new change does not queue behind the waiting move for its whole drain time.
+    const waitedFrom = Date.now();
+    const queued = await callRoute(createFolder, { method: "POST", cookie: m.cookie, body: { parentId: "root", name: "Meanwhile" } });
+    expect([queued.status, queued.json.code]).toEqual([503, "STORAGE_BUSY"]);
+    expect(Date.now() - waitedFrom).toBeLessThan((STORAGE.writeHoldWaitSec + 5) * MS.second);
     paused.release();
     expect((await copying).status).toBe(200);
     await moving;
