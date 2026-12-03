@@ -59,6 +59,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 ### Fixed
 
 - Backup cron examples log to `DATA_DIR/logs` (made by `setup-docker.sh`), which the deploy user can write: logging to `/var/log/relayfiles` kept the daily backup from running at all. Release, rollback, k3s deploy, backup and offsite backup scripts take a lock (`DATA_DIR/locks`) and refuse to run twice at once
+- Dragging a selected item moves only the selected items the list shows: items a search or filter hides no longer move along with it
 - Uploads, moves, copies, renames and deletes read where things are on disk only once the folders above them are locked: renaming a folder while a file was being hashed or copied could leave the file on the disk under the old folder name, out of step with the database
 - Folder auto clean checks each file again once it is locked: a file moved out of the folder or changed after the daily run chose it stays where it is
 - A download interrupted after it used a link's or file's last allowed download can be resumed by the same browser, and share pages no longer offer Download for files under a folder with no downloads left
