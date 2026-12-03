@@ -129,3 +129,19 @@ test("drags items onto a folder to move them", async ({ page }) => {
   await expect(page.getByText("Moved 1 item to Target")).toBeVisible();
   await expect.poll(() => names(page)).toEqual(["Target"]);
 });
+
+test("drags only the selected items a search shows", async ({ page }) => {
+  test.skip(page.viewportSize()!.width < 1024, "Drag and drop is a desktop gesture; touch uses Move.");
+  await openFiles(page);
+  for (const name of ["Target box", "Box move", "Stay put"]) await newFolder(page, name);
+  await page.getByRole("checkbox", { name: "Select Box move" }).click();
+  await page.getByRole("checkbox", { name: "Select Stay put" }).click();
+  // The search hides "Stay put", which stays checked.
+  await page.locator("body").press("/");
+  await page.getByRole("textbox", { name: "Search in this folder" }).fill("box");
+  await expect.poll(() => names(page)).toEqual(["Box move", "Target box"]);
+  await page.locator('[data-item="Box move"]').dragTo(page.locator('[data-item="Target box"]'));
+  await expect(page.getByText("Moved 1 item to Target box")).toBeVisible();
+  await page.getByRole("textbox", { name: "Search in this folder" }).fill("");
+  await expect.poll(() => names(page)).toEqual(["Stay put", "Target box"]);
+});
