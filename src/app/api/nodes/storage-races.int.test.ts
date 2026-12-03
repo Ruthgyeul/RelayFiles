@@ -1,4 +1,4 @@
-import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename as renameOnDisk, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { POST as createFolder } from "@/app/api/folders/route";
@@ -266,6 +266,85 @@ describe("deduplicated uploads", () => {
     expect((await located)?.segments).toEqual(["Photos", "a.jpg"]);
     expect(((await renaming) as { status: number }).status).toBe(200);
     expect(await lockedLocationOf(prisma, m.id, newNodeId())).toBeNull();
+  });
+});
+
+/**
+ * Renames a folder in a transaction that stays open (its row locked, the disk already renamed)
+ * until `commit`: another write that started before it must wait and then use the new path.
+ */
+async function holdFolderRename(m: FixtureMember, folderId: string, from: string, to: string) {
+  const done = gate();
+  const held = gate();
+  const renaming = prisma.$transaction(async (tx) => {
+    await tx.node.update({ where: { id: folderId }, data: { name: to } });
+    await renameOnDisk(join(m.dir, from), join(m.dir, to));
+    held.open();
+    await done.opened;
+  });
+  await held.opened;
+  return {
+    commit: async () => {
+      done.open();
+      await renaming;
+    },
+  };
+}
+
+const fsckIssues = async (m: FixtureMember) => (await runFsck({ fix: false, accountId: m.id })).accounts;
+
+describe("paths read under the folder locks", () => {
+  it("moves a file from its folder's new path when the folder is renamed meanwhile", async () => {
+    const m = await member();
+    const box = await folder(m, "Box");
+    const target = await folder(m, "Target");
+    const file = await addFile(m, box, ["Box"], "a.txt", "hello", "text/plain");
+    const held = await holdFolderRename(m, box, "Box", "Crate");
+    const moving = callRoute(transfer, { method: "POST", cookie: m.cookie, body: { ids: [file], targetId: target, mode: "move" } });
+    await someoneWaitsForALock();
+    await held.commit();
+    expect((await moving).status).toBe(200);
+    expect(await readFile(join(m.dir, "Target", "a.txt"), "utf8")).toBe("hello");
+    expect(await readdir(join(m.dir, "Crate"))).toEqual([]);
+    expect(await fsckIssues(m)).toEqual([]);
+  });
+
+  it("deletes and renames a file at its folder's new path when the folder is renamed meanwhile", async () => {
+    const m = await member();
+    const box = await folder(m, "Box");
+    const a = await addFile(m, box, ["Box"], "a.txt", "hello", "text/plain");
+    const b = await addFile(m, box, ["Box"], "b.txt", "world", "text/plain");
+    let held = await holdFolderRename(m, box, "Box", "Crate");
+    const deleting = callRoute(remove, { method: "POST", cookie: m.cookie, body: { ids: [a] } });
+    await someoneWaitsForALock();
+    await held.commit();
+    expect((await deleting).status).toBe(200);
+    held = await holdFolderRename(m, box, "Crate", "Chest");
+    const renaming = callRoute(rename, { method: "PATCH", cookie: m.cookie, params: { id: b }, body: { name: "c.txt" } });
+    await someoneWaitsForALock();
+    await held.commit();
+    expect((await renaming).status).toBe(200);
+    expect(await readdir(join(m.dir, "Chest"))).toEqual(["c.txt"]);
+    expect(await fsckIssues(m)).toEqual([]);
+  });
+
+  it("refuses a copy whose source folder was renamed while it was staged", async () => {
+    const m = await member();
+    const box = await folder(m, "Box");
+    const trip = (await callRoute<CreatedFolder>(createFolder, { method: "POST", cookie: m.cookie, body: { parentId: box, name: "Trip" } })).json.data.folder.id;
+    await addFile(m, trip, ["Box", "Trip"], "a.txt", "hello", "text/plain");
+    const paused = pauseDriver("stageCopy", "before");
+    const copying = copy(m, [trip]);
+    await paused.reached;
+    // Renamed, and something else now sits where the copy will read from.
+    await (await holdFolderRename(m, box, "Box", "Crate")).commit();
+    await mkdir(join(m.dir, "Box", "Trip"), { recursive: true });
+    await writeFile(join(m.dir, "Box", "Trip", "a.txt"), "other bytes");
+    paused.release();
+    const res = await copying;
+    expect(res.status).toBe(409);
+    expect(await prisma.node.count({ where: { accountId: m.id, name: "Trip (2)" } })).toBe(0);
+    expect((await readdir(m.dir)).sort()).toEqual(["Box", "Crate"]);
   });
 });
 
