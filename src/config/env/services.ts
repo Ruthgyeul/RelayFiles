@@ -17,7 +17,8 @@ export const databaseEnv = z.object({
 export const redisEnv = z.object({
   REDIS_HOST: z.string().default("localhost"),
   REDIS_PORT: port.default(6379),
-  REDIS_PASSWORD: secret(16),
+  /** Read by Redis from a config line (not its command line): no spaces, quotes or backslashes. */
+  REDIS_PASSWORD: secret(16).regex(/^[^\s"'\\]+$/, "must not contain spaces, quotes or backslashes (run npm run env:secrets)"),
   REDIS_DB: z.coerce.number().int().min(0).max(15).default(0),
   REDIS_PUBLISH: z.string().default("127.0.0.1:6379"),
   REDIS_URL: z.string().startsWith("redis://").optional(),

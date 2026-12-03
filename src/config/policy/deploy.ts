@@ -29,6 +29,25 @@ export const RETENTION = {
   images: 3,
 } as const;
 
+/**
+ * PostgreSQL as the deployment files start it (docker compose, k3s) on the N95 (16 GB, shared with
+ * the app, the worker and the page cache of the files): defaults of the POSTGRES_* tuning keys.
+ */
+export const POSTGRES_SERVER = {
+  /** Its own page cache: a quarter of what is left after the app and the worker. */
+  sharedBuffers: "1GB",
+  /** What the planner may assume the OS caches for it (shared buffers plus part of the page cache). */
+  effectiveCacheSize: "4GB",
+  /** Per sort or hash step of a query: the tree walks and searches stay in memory. */
+  workMem: "16MB",
+  /** VACUUM, CREATE INDEX and the restore of a dump. */
+  maintenanceWorkMem: "256MB",
+  /** /dev/shm for parallel queries (Docker's 64 MB fails them with "could not resize shared memory"). */
+  shmSize: "256M",
+  /** Seconds to write its shutdown checkpoint before it is killed (and has to recover on the next start). */
+  stopGraceSec: 60,
+} as const;
+
 /** Redis as the deployment files start it (docker compose, k3s). */
 export const REDIS_SERVER = {
   /** Default for REDIS_MAXMEMORY_MB: queues, limits and reservations take a few MB on this server. */
