@@ -4,12 +4,21 @@ import { itemMenu, names, newFolder, openFiles } from "./helpers";
 
 const file = (name: string, content: string) => ({ name, mimeType: "text/plain", buffer: Buffer.from(content) });
 
-async function upload(page: Page, files: ReturnType<typeof file>[]) {
+/** Uploads one batch; `completed` is how many finished transfers the panel lists afterwards. */
+async function upload(page: Page, files: ReturnType<typeof file>[], completed = 1) {
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Upload", exact: true }).click();
   await (await chooser).setFiles(files);
-  await expect(page.getByRole("region", { name: "Transfers" }).getByText("COMPLETE")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Transfers" }).getByText("COMPLETE")).toHaveCount(completed);
   await page.getByRole("button", { name: "Close transfers" }).click();
+}
+
+/**
+ * One batch per file, in order: a batch sends several files at once and they arrive in any
+ * order, while these tests need a known "date added" order.
+ */
+async function uploadInOrder(page: Page, files: ReturnType<typeof file>[]) {
+  for (const [index, entry] of files.entries()) await upload(page, [entry], index + 1);
 }
 
 async function folderTool(page: Page, entry: string) {
@@ -19,7 +28,7 @@ async function folderTool(page: Page, entry: string) {
 
 test("renumbers the files of a folder in the chosen order", async ({ page }) => {
   await openFiles(page);
-  await upload(page, [file("c.txt", "3"), file("a.txt", "1"), file("b.txt", "2")]);
+  await uploadInOrder(page, [file("c.txt", "3"), file("a.txt", "1"), file("b.txt", "2")]);
   await expect.poll(() => names(page)).toEqual(["a.txt", "b.txt", "c.txt"]);
 
   await folderTool(page, "Renumber files");
@@ -42,7 +51,7 @@ test("renumbers the files of a folder in the chosen order", async ({ page }) => 
 
 test("finds files with the same content and deletes the extra copy", async ({ page }) => {
   await openFiles(page);
-  await upload(page, [file("x.txt", "same"), file("y.txt", "same"), file("z.txt", "different")]);
+  await uploadInOrder(page, [file("x.txt", "same"), file("y.txt", "same"), file("z.txt", "different")]);
 
   await folderTool(page, "Find duplicates");
   const dialog = page.getByRole("dialog", { name: "Find duplicates" });
