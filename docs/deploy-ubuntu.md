@@ -214,6 +214,7 @@ nano .env
 | 키 | 기본 | 언제 바꾸나 |
 |---|---|---|
 | `ANON_TOTAL_QUOTA_GB` | 없음 | 익명 가입을 열어 둘 때. 디스크 크기보다 작게 잡아 낯선 사용자가 디스크를 채우지 못하게 한다. 비어 있으면 운영 `env:check`와 Server 페이지가 경고한다 |
+| `POSTGRES_POOL_MAX` | 10 | 프로세스(앱, WebDAV, 워커, 스크립트)마다 여는 DB 연결 수의 상한. 모두 더해 PostgreSQL `max_connections`(기본 100) 아래여야 한다 |
 | `DEFAULT_QUOTA_GB` / `ACCOUNT_TTL_DAYS` | 5 / 14 | 새 계정의 용량과 자동 삭제일 |
 | `UPLOAD_MAX_FILE_SIZE_GB` | 없음 | 파일 하나의 최대 크기 |
 | `UPLOAD_CHUNK_SIZE_MB` | 50 | Cloudflare를 쓰면 100 미만으로 둔다 (Nginx `client_max_body_size`는 `NGINX_MAX_BODY_MB`, 기본 100) |
