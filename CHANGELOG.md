@@ -42,10 +42,13 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Changed
 
+- PostgreSQL starts with memory sized for the server (1 GB shared buffers instead of the image's 128 MB, `POSTGRES_SHARED_BUFFERS` and three more keys), a 256 MB `/dev/shm` for parallel queries and 60 seconds to finish its shutdown checkpoint (compose and k3s)
+- Redis reads its password from a config line instead of its command line, where every process on the host could see it. `REDIS_PASSWORD` may no longer contain spaces, quotes or backslashes (`npm run env:check` says so; `npm run env:secrets` never makes them)
 - Uploads send up to 3 files of a batch at once (`UPLOAD.parallelFiles`), so folders of many small files finish sooner; pausing, resuming and cancelling work on every file being sent
 - File lists re-render only the rows that change: selecting a file, or an upload making progress, no longer redraws every other row of a large folder
 - The expiry clock of a file list ticks only the tags that show an expiry time, not the whole list; All Files and Photos keep the pages already loaded when the list refreshes after a change, instead of falling back to the first page
 - `BACKUP_KEEP`, `IMAGE_KEEP` and `BUNDLE_KEEP` (backups, release images and systemd bundles kept) can be set in `.env`; a value given on the command line still wins
+- `BACKUP_KEEP` and `IMAGE_KEEP` (backups and release images kept) can be set in `.env`; a value given on the command line still wins
 - A video without a thumbnail loads its first frame only when its row comes near the screen, so a large folder of such videos no longer opens one request per row at once
 - Tagging many items, and "apply to everything inside" in Sharing & access, write in one statement each instead of one per item (500 items: 502 queries → 7)
 - Starting an upload into a large folder checks only the uploaded paths for duplicates instead of reading the folder's whole tree (50,000 files: 300 ms → 1.4 ms)
