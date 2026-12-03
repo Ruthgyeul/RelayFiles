@@ -3,7 +3,7 @@ import { requestRoom } from "@/domain/file-request";
 import { cookieSecrets } from "../auth/keys";
 import { db } from "../db/client";
 import { ApiError } from "../http/api-error";
-import { addReceived, findFileRequest, type FileRequestRow } from "../repositories/file-request.repo";
+import { findFileRequest, type FileRequestRow } from "../repositories/file-request.repo";
 import { assertAccepting, requestStatus, requestUnlockKey } from "../services/file-request.service";
 import { decodeUnlocks, isUnlocked, UNLOCK_COOKIE } from "../share/unlock-cookie";
 import { releaseUpload, reservedBytes, reserveUpload, type ReservationScope } from "./reservations";
@@ -62,12 +62,6 @@ export async function reserveRequestRoom(row: FileRequestRow, uploadId: string, 
     await releaseRequestRoom(row.id, uploadId);
     throw new ApiError("GONE", "This link doesn't take more files.");
   }
-}
-
-/** Counts a placed file against the request, then drops its reservation. */
-export async function recordRequestUpload(requestId: string, uploadId: string, size: number): Promise<void> {
-  await addReceived(db(), requestId, BigInt(size));
-  await releaseRequestRoom(requestId, uploadId);
 }
 
 export async function releaseRequestRoom(requestId: string, uploadId: string): Promise<void> {

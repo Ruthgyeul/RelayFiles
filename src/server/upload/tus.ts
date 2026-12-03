@@ -16,7 +16,7 @@ import { requireApiCaller } from "../services/api-token.service";
 import { releaseSpace } from "../services/space.service";
 import { checkUploadStart, finalizeUpload } from "../services/upload.service";
 import { beginPlacing, claimSlot, forgetUpload, loadBatch, reboundSlot, releaseSlot, setUploadOwner, settleSlot, setUploadRequest, setUploadToken, uploadOwner, uploadRequest, uploadToken, type UploadBatch, type UploadSlot } from "./batches";
-import { recordRequestUpload, releaseRequestRoom, requestFor, reserveRequestRoom } from "./request-uploads";
+import { releaseRequestRoom, requestFor, reserveRequestRoom } from "./request-uploads";
 import { noteRequestArrival } from "../jobs/notify-queue";
 import { publishAccountChange } from "../events/account-events";
 import { markActive } from "../metrics/activity";
@@ -169,9 +169,9 @@ function createServer(volumeId: string, mountPath: string): Server {
         }
         const modifiedAt = clientModifiedAt(upload.metadata?.[UPLOAD_METADATA.lastModified] ?? undefined, new Date());
         const file = await finalizeUpload(owner, batch, slot, upload.id, modifiedAt).catch(rethrow);
+        // placeUpload counted the file against its upload link; the reservation goes below.
         if (requestId) {
           const size = batch.files[slot]?.size ?? 0;
-          await recordRequestUpload(requestId, upload.id, size);
           // The owner hears about it from the worker (grouped, never with the visitor's address).
           await noteRequestArrival({ requestId, owner: owner.name, request: request?.title ?? "", file: { name: file.name, size } });
         }

@@ -10,6 +10,7 @@ import { folderCount, homeUploadPlan, mimeFromName, uploadFallbackName } from "@
 import { db } from "../db/client";
 import { retryOnUniqueViolation } from "../db/errors";
 import { ApiError } from "../http/api-error";
+import { addReceived } from "../repositories/file-request.repo";
 import { carriedSettingsOf, createFileNode, createFolderNode, findChildByName, findFileWithContent, findNode, findRootFolder, listSiblingNames, type NodeRow } from "../repositories/node.repo";
 import { ancestorChain, existingFilePaths } from "../repositories/node-tree.repo";
 import { findVolume } from "../repositories/volume.repo";
@@ -220,7 +221,7 @@ async function placeUpload(owner: Owner, driver: StorageDriver, batch: UploadBat
     const replace = batch.dup === "replace" && existing?.type === "FILE" ? existing : null;
     // Checked when the batch was prepared too; again here, as files of other batches may have
     // arrived since (a replacement adds no item).
-    if (!replace) await assertItemRoom(owner, 1);
+    if (!replace) await assertItemRoom(owner, 1, tx);
     const name = existing && !replace ? uniqName(await listSiblingNames(tx, folderId), fileName, true) : fileName;
     const location = { accountId: owner.id, segments: [...folder.segments, name] };
     // The same bytes already in the account: link to them instead of keeping a second copy.
@@ -250,6 +251,10 @@ async function placeUpload(owner: Owner, driver: StorageDriver, batch: UploadBat
       await aside.recordFor(tx, placed.id);
       await handOver(tx, replace, placed.id);
     }
+    // A file sent through an upload-only link counts against the link with the file itself: a
+    // count recorded after the commit could fail, and the visitor's retry would then place the
+    // file a second time as "name (2)".
+    if (batch.requestId) await addReceived(tx, batch.requestId, BigInt(entry.size));
     // The twin's path is read with it and its folders locked, so a rename or move meanwhile
     // cannot leave the link pointing at another file of the same size.
     const twinLocation = twin ? await lockedLocationOf(tx, owner.id, twin.id) : null;

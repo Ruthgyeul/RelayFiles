@@ -108,6 +108,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 - Uploads: one file per batch slot, hidden characters in names are rejected, a resumable upload is no longer counted twice, share links survive a replace, and chunks are dropped when finalizing fails
 - Storage writes are serialized with volume moves, layout migrations and fsck
 - Viewer: every literal `>` in converted subtitle cues is escaped; a subtitle read is not logged as a view
+- A file sent through an upload link is counted against the link in the same step that places it, so a failed count can no longer make the visitor's retry store the file twice as "name (2)"
 
 ### Security
 
