@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Renders a deploy template (systemd unit, Nginx site) to stdout:
+ * Renders a deploy template (a k3s manifest) to stdout:
  *
  *   node scripts/render-template.mjs <template> KEY [KEY ...]
  *
@@ -31,7 +31,7 @@ if (missing.length > 0) {
 }
 
 /**
- * Characters that could end a value early in an Nginx or systemd file (a new line, ";", braces,
+ * Characters that could end a value early in a manifest or an Nginx file (a new line, ";", braces,
  * quotes, "$" or "\") and so add directives of their own. Hosts, ports, paths and sizes never need them.
  */
 const UNSAFE_VALUE = /[\u0000-\u001f\u007f;{}"'`$\\]/;

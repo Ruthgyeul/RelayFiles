@@ -4,10 +4,16 @@ import type { DbClient } from "../db/client";
 
 // Batches the media and data backfills walk: files in id order, after a keyset cursor (`afterId`).
 
+/**
+ * Files the media steps may decode: not waiting for their virus scan and not found infected
+ * (like queueMediaFor). Their scan queues them once it found them clean.
+ */
+const decodable = () => ({ scanState: { notIn: ["PENDING" as const, "FAILED" as const] } });
+
 /** Images and videos still without a thumbnail, in id order (a keyset cursor), for the backfill script. */
 export function mediaWithoutThumbs(db: DbClient, take: number, afterId: string | null) {
   return db.node.findMany({
-    where: { type: "FILE", kind: { in: [...MEDIA.processedKinds] }, hasThumb: false, missing: false, ...(afterId ? { id: { gt: afterId } } : {}) },
+    where: { type: "FILE", kind: { in: [...MEDIA.processedKinds] }, hasThumb: false, missing: false, ...decodable(), ...(afterId ? { id: { gt: afterId } } : {}) },
     select: { id: true },
     orderBy: { id: "asc" },
     take,
@@ -17,7 +23,7 @@ export function mediaWithoutThumbs(db: DbClient, take: number, afterId: string |
 /** Images large enough for a viewer preview, in id order (a keyset cursor), for `media:backfill -- --previews`. */
 export function imagesForPreview(db: DbClient, take: number, afterId: string | null) {
   return db.node.findMany({
-    where: { type: "FILE", kind: "IMAGE", missing: false, size: { gte: MEDIA.previewMinBytes }, mime: { in: [...MEDIA.previewTypes] }, ...(afterId ? { id: { gt: afterId } } : {}) },
+    where: { type: "FILE", kind: "IMAGE", missing: false, size: { gte: MEDIA.previewMinBytes }, mime: { in: [...MEDIA.previewTypes] }, ...decodable(), ...(afterId ? { id: { gt: afterId } } : {}) },
     select: { id: true },
     orderBy: { id: "asc" },
     take,
@@ -30,11 +36,26 @@ export function imagesForPreview(db: DbClient, take: number, afterId: string | n
  */
 export function mediaWithStaleCopies(db: DbClient, mode: "SENSITIVE" | "ALL", take: number, afterId: string | null) {
   return db.node.findMany({
-    where: { type: "FILE", kind: { in: [...MEDIA.processedKinds] }, missing: false, stripFailed: false, OR: [{ derivedMode: null }, { derivedMode: { not: mode } }], ...(afterId ? { id: { gt: afterId } } : {}) },
+    where: { type: "FILE", kind: { in: [...MEDIA.processedKinds] }, missing: false, stripFailed: false, ...decodable(), OR: [{ derivedMode: null }, { derivedMode: { not: mode } }], ...(afterId ? { id: { gt: afterId } } : {}) },
     select: { id: true },
     orderBy: { id: "asc" },
     take,
   });
+}
+
+/** Photos and videos changed between `from` and `to` that still have no thumbnail, oldest first (the daily sweep). */
+export function mediaMissingThumbs(db: DbClient, from: Date, to: Date, take: number) {
+  return db.node.findMany({
+    where: { type: "FILE", kind: { in: [...MEDIA.processedKinds] }, hasThumb: false, missing: false, ...decodable(), updatedAt: { gte: from, lt: to } },
+    select: { id: true },
+    orderBy: { updatedAt: "asc" },
+    take,
+  });
+}
+
+/** Files whose virus scan was asked for before `before` and has not run yet, oldest first (the daily sweep). */
+export function scansPendingBefore(db: DbClient, before: Date, take: number) {
+  return db.node.findMany({ where: { type: "FILE", scanState: "PENDING", missing: false, updatedAt: { lt: before } }, select: { id: true }, orderBy: { updatedAt: "asc" }, take });
 }
 
 /** Files without a modification time, by id, for the backfill data migration. */
@@ -60,7 +81,7 @@ export function filesWithoutSha256(db: DbClient, take: number, afterId: string |
 /** Photos and videos whose date taken was never read, by id (the release data migration queues them). */
 export function mediaWithoutDateTaken(db: DbClient, take: number, afterId: string | null) {
   return db.node.findMany({
-    where: { type: "FILE", kind: { in: [...MEDIA.processedKinds] }, takenAt: null, missing: false, ...(afterId ? { id: { gt: afterId } } : {}) },
+    where: { type: "FILE", kind: { in: [...MEDIA.processedKinds] }, takenAt: null, missing: false, ...decodable(), ...(afterId ? { id: { gt: afterId } } : {}) },
     select: { id: true },
     orderBy: { id: "asc" },
     take,

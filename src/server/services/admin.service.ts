@@ -8,15 +8,15 @@ import { deleteFinishedInvites } from "../repositories/server-config.repo";
 import { BYTES_PER_GB } from "@/domain/quota";
 import { db, type DbClient } from "../db/client";
 import { ApiError } from "../http/api-error";
-import { logger } from "../logger";
 import { findAccountById, type AccountRow } from "../repositories/account.repo";
 import { deleteExpiredApiTokens } from "../repositories/api-token.repo";
 import { deleteExpiredFileRequests } from "../repositories/file-request.repo";
 import { countAdmins, fileTotalsByAccount, listAccountsForAdmin, lockAdminRoles, updateAccountByAdmin } from "../repositories/admin.repo";
-import { purgeRetiredLinks, retireLinks } from "../repositories/link-tombstone.repo";
+import { linkIdsUnder, purgeRetiredLinks, retireLinkIds } from "../repositories/link-tombstone.repo";
 import { expiredItemIds, findRootFolder } from "../repositories/node.repo";
 import { purgeDeadSessions } from "../repositories/session.repo";
-import { deleteItems } from "./node-ops.service";
+import { StepLog } from "../jobs/step-log";
+import { deleteExpiredItems } from "./expired-items.service";
 import { deleteAccount } from "./profile.service";
 
 /** The Accounts page: every account with usage; `here` = signed in on the requesting device. */
@@ -81,45 +81,46 @@ export async function deleteAccountAsAdmin(targetId: string): Promise<{ name: st
 
 /**
  * The cleanup job (daily, and "Run cleanup now"): deletes accounts past their deletion date
- * with all their files, then items past their own expiry and used delete-after-download items.
+ * with all their files, then items past their own expiry and used delete-after-download items,
+ * then rows that only grow their tables. Each step runs on its own (`steps` collects the ones
+ * that failed), so one failure never skips the rest.
  */
-export async function runCleanup(now: Date): Promise<CleanupResult> {
+export async function runCleanup(now: Date, steps: StepLog = new StepLog()): Promise<CleanupResult> {
   const ttlDays = getEnv("policy").ACCOUNT_TTL_DAYS;
-  const result: CleanupResult = { accounts: 0, items: 0 };
-  for (const account of await listAccountsForAdmin(db())) {
+  const result = { accounts: 0, items: 0 };
+  for (const account of (await steps.run("expired accounts", () => listAccountsForAdmin(db()))) ?? []) {
     if (!isExpired(account, ttlDays, now)) continue;
-    const full = await findAccountById(db(), account.id);
-    if (!full) continue;
     try {
+      const full = await findAccountById(db(), account.id);
+      if (!full) continue;
       const root = await findRootFolder(db(), account.id);
-      if (root) await retireLinks(db(), [root.id], now);
+      const links = root ? await linkIdsUnder(db(), [root.id]) : [];
       await deleteAccount(full);
+      await retireLinkIds(db(), links, now);
       result.accounts++;
     } catch (error) {
-      logger.error("cleanup: account not deleted", { accountId: account.id, error });
+      steps.fail("expired accounts", error, { accountId: account.id });
     }
   }
   const byAccount = new Map<string, string[]>();
-  for (const row of await expiredItemIds(db(), null, now)) byAccount.set(row.accountId, [...(byAccount.get(row.accountId) ?? []), row.id]);
+  for (const row of (await steps.run("expired items", () => expiredItemIds(db(), null, now))) ?? []) byAccount.set(row.accountId, [...(byAccount.get(row.accountId) ?? []), row.id]);
   for (const [accountId, ids] of byAccount) {
-    const owner = await findAccountById(db(), accountId);
-    if (!owner) continue;
     try {
-      await retireLinks(db(), ids, now);
-      // Their links ended: they are not kept under "Recently deleted".
-      result.items += (await deleteItems(owner, ids, { recoverable: false })).deleted;
+      const owner = await findAccountById(db(), accountId);
+      if (!owner) continue;
+      result.items += (await deleteExpiredItems(owner, ids, now)).deleted;
     } catch (error) {
-      logger.error("cleanup: items not deleted", { accountId, error });
+      steps.fail("expired items", error, { accountId });
     }
   }
-  await purgeRetiredLinks(db(), new Date(now.getTime() - SHARE.tombstoneDays * MS.day));
+  await steps.run("ended share links", () => purgeRetiredLinks(db(), new Date(now.getTime() - SHARE.tombstoneDays * MS.day)));
   // Signed out or past the longest session lifetime: those rows only grow the table.
-  await purgeDeadSessions(db(), new Date(now.getTime() - Math.max(AUTH.adminSessionDays, AUTH.memberSessionDays) * MS.day));
+  await steps.run("dead sessions", () => purgeDeadSessions(db(), new Date(now.getTime() - Math.max(AUTH.adminSessionDays, AUTH.memberSessionDays) * MS.day)));
   // Expired API tokens are refused already; the rows only clutter the profile list.
-  await deleteExpiredApiTokens(db(), now);
+  await steps.run("expired API tokens", () => deleteExpiredApiTokens(db(), now));
   // Expired upload links answer "expired" for a while, then go (their files stay).
-  await deleteExpiredFileRequests(db(), new Date(now.getTime() - FILE_REQUEST.expiredKeptDays * MS.day));
+  await steps.run("expired upload links", () => deleteExpiredFileRequests(db(), new Date(now.getTime() - FILE_REQUEST.expiredKeptDays * MS.day)));
   // Expired and used-up invite codes stay listed for a while, then go.
-  await deleteFinishedInvites(db(), new Date(now.getTime() - INVITE.keepFinishedDays * MS.day));
-  return result;
+  await steps.run("finished invites", () => deleteFinishedInvites(db(), new Date(now.getTime() - INVITE.keepFinishedDays * MS.day)));
+  return { ...result, failed: steps.failed };
 }

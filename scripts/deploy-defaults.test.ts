@@ -29,12 +29,6 @@ function mismatches(found: Map<string, string[]>): string[] {
 }
 
 describe("deployment defaults", () => {
-  it("systemd install.sh uses the schema's defaults (env_value KEY default)", () => {
-    const found = defaultsIn(read("deploy/scripts/systemd/install.sh"), /env_value ([A-Z0-9_]+) ([^\s)"]+)/g);
-    expect(found.size).toBeGreaterThan(10);
-    expect(mismatches(found)).toEqual([]);
-  });
-
   it("k3s deploy.sh uses the schema's defaults (KEY:default pairs and env_value)", () => {
     const text = read("deploy/scripts/k3s/deploy.sh");
     const pairs = defaultsIn(text, /\b([A-Z][A-Z0-9_]+):([^\s;"$]+)/g);

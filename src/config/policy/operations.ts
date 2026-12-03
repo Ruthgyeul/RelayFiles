@@ -112,6 +112,15 @@ export const JOBS = {
    */
   trimFinishedAfterSec: 24 * 60 * 60,
   trimBatch: 1_000,
+  /**
+   * The daily cleanup queues lost work again (jobs/sweep.ts): virus scans still pending after
+   * sweepScanAfterHours, and photos and videos changed in the last sweepMediaWithinDays (but at
+   * least sweepMediaAfterHours ago) that have no thumbnail. At most sweepMax of each per run.
+   */
+  sweepScanAfterHours: 1,
+  sweepMediaAfterHours: 1,
+  sweepMediaWithinDays: 2,
+  sweepMax: 5_000,
 } as const;
 
 /**
@@ -174,7 +183,7 @@ export const NOTIFY = {
   stateTtlSec: 24 * 60 * 60,
 } as const;
 
-/** Defaults of the stop grace periods (deploy env *_STOP_GRACE_SEC; compose, systemd and k3s use them). */
+/** Defaults of the stop grace periods (deploy env *_STOP_GRACE_SEC; compose and k3s use them). */
 export const SHUTDOWN = {
   /** A stopping app finishes requests in flight (streams, zips, upload chunks) for this long before it is killed. */
   appStopGraceSec: 30,

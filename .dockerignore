@@ -1,5 +1,5 @@
 # Allowlist: only what the Dockerfile copies. Everything else (secrets such as .env, *.pem or
-# .npmrc, the systemd bundles in .app/, docs, e2e tests) stays out of the build context, so a
+# .npmrc, docs, e2e tests) stays out of the build context, so a
 # new file never enters an image by default. .env is passed at run time by docker compose.
 *
 
