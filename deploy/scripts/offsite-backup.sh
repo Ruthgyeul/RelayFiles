@@ -11,6 +11,7 @@
 set -euo pipefail
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
+with_lock offsite
 
 if ! offsite_env; then
   log "RESTIC_REPOSITORY is empty in $ENV_FILE: no offsite backup is set up."

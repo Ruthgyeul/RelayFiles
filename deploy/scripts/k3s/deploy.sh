@@ -15,6 +15,7 @@
 set -euo pipefail
 # shellcheck source=../lib.sh
 source "$(dirname "$0")/../lib.sh"
+with_lock deploy
 
 command -v kubectl > /dev/null || { echo "kubectl not found (on a k3s server: export KUBECONFIG=/etc/rancher/k3s/k3s.yaml)." >&2; exit 1; }
 TAG="${1:-sha-$(git -C "$ROOT" rev-parse --short=12 HEAD)}"

@@ -28,7 +28,7 @@ Docker Compose([deploy-ubuntu.md](deploy-ubuntu.md))·systemd([deploy-systemd.md
 3. 그 노드에 데이터 디렉터리를 만든다(Compose에서 옮겨 왔다면 이미 있다).
 
    ```bash
-   sudo install -d -m 0700 /srv/relayfiles/pg /srv/relayfiles/redis /srv/relayfiles/backups
+   sudo install -d -m 0700 /srv/relayfiles/pg /srv/relayfiles/redis /srv/relayfiles/backups /srv/relayfiles/logs
    sudo install -d -o 10001 -g 10001 -m 0750 /var/log/relayfiles
    ```
 
@@ -81,7 +81,7 @@ deploy/scripts/k3s/deploy.sh v1.5.0     # 버전 태그
 DB 백업: `deploy/scripts/k3s/backup.sh`가 PostgreSQL Pod 안에서 `pg_dump -Fc`를 실행해, 실행한 컴퓨터의 `DATA_DIR/backups`에 Compose의 `backup.sh`와 같은 이름·형식으로 저장한다(실패하면 덤프를 남기지 않고, 최근 `BACKUP_KEEP`=14개만 둔다). `verify-backup.sh`와 `offsite-backup.sh`가 그 폴더를 읽으므로 저장소 노드(`relayfiles/storage=true`)가 아닌 곳에서는 실행을 거부한다. 다른 곳에 두려면 `BACKUP_DIR=<폴더>`를 준다. `deploy.sh`도 마이그레이션 전에 이 스크립트를 실행하고, 실패하면(저장소 노드가 아닌 곳에서 `BACKUP_DIR` 없이 실행한 경우 포함) 마이그레이션하지 않는다. 그러니 `deploy.sh`는 저장소 노드에서 실행하는 것이 가장 간단하다. 마이그레이션이 한 번도 돌지 않은 빈 DB만 건너뛴다(Compose에서 옮겨 온 DB로 처음 배포할 때도 백업한다). `K3S_SKIP_BACKUP=1`로 끈다. 매일 백업은 저장소 노드의 cron에 둔다:
 
 ```cron
-15 3 * * * cd <checkout> && deploy/scripts/k3s/backup.sh >> /var/log/relayfiles/backup.log 2>&1
+15 3 * * * cd <checkout> && deploy/scripts/k3s/backup.sh >> /srv/relayfiles/logs/backup.log 2>&1
 ```
 
 오프사이트 백업(`deploy/scripts/offsite-backup.sh`)은 호스트에서 덤프와 `STORAGE_ROOT`를 읽으므로 저장소 노드에서 그대로 쓴다([runbook.md "오프사이트 백업"](runbook.md#오프사이트-백업)).
