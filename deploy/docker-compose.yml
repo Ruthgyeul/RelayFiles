@@ -99,6 +99,20 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-relayfiles}
       POSTGRES_USER: ${POSTGRES_USER:-relayfiles}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    # Memory sized for the server (POSTGRES_* in .env) instead of the image's 128MB shared buffers.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${POSTGRES_SHARED_BUFFERS:-1GB}
+      - -c
+      - effective_cache_size=${POSTGRES_EFFECTIVE_CACHE_SIZE:-4GB}
+      - -c
+      - work_mem=${POSTGRES_WORK_MEM:-16MB}
+      - -c
+      - maintenance_work_mem=${POSTGRES_MAINTENANCE_WORK_MEM:-256MB}
+    shm_size: ${POSTGRES_SHM_SIZE:-256M}
+    # Fast shutdown writes a checkpoint of the shared buffers; killed earlier, it recovers from WAL on start.
+    stop_grace_period: ${POSTGRES_STOP_GRACE_SEC:-60}s
     volumes:
       - type: bind
         source: ${DATA_DIR:-/srv/relayfiles}/pg
@@ -116,8 +130,17 @@ services:
     restart: unless-stopped
     logging: *logging
     # noeviction: when REDIS_MAXMEMORY_MB is reached, writes fail instead of silently dropping jobs and limits.
-    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "${REDIS_MAXMEMORY_MB:-256}mb", "--maxmemory-policy", "noeviction"]
+    # The password is a config line on stdin ("-"), not an argument: arguments are readable by every
+    # process on the host (ps, /proc/<pid>/cmdline). The image's entrypoint still hands /data to redis.
+    command:
+      - sh
+      - -c
+      - |
+        exec docker-entrypoint.sh redis-server - --appendonly yes --appendfsync everysec --maxmemory ${REDIS_MAXMEMORY_MB:-256}mb --maxmemory-policy noeviction <<EOF
+        requirepass $$REDIS_PASSWORD
+        EOF
     environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
       REDISCLI_AUTH: ${REDIS_PASSWORD}
     volumes:
       - type: bind

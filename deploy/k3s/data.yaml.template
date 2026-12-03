@@ -60,9 +60,22 @@ spec:
       automountServiceAccountToken: false
       securityContext: { seccompProfile: { type: RuntimeDefault } }
       nodeSelector: { relayfiles/storage: "true" }
+      # Fast shutdown writes a checkpoint of the shared buffers; killed earlier, it recovers from WAL on start.
+      terminationGracePeriodSeconds: ${POSTGRES_STOP_GRACE_SEC}
       containers:
         - name: postgres
           image: ${POSTGRES_IMAGE}
+          # Memory sized for the server (POSTGRES_* in .env) instead of the image's 128MB shared buffers.
+          args:
+            - postgres
+            - -c
+            - shared_buffers=${POSTGRES_SHARED_BUFFERS}
+            - -c
+            - effective_cache_size=${POSTGRES_EFFECTIVE_CACHE_SIZE}
+            - -c
+            - work_mem=${POSTGRES_WORK_MEM}
+            - -c
+            - maintenance_work_mem=${POSTGRES_MAINTENANCE_WORK_MEM}
           # Root only to hand the data directory to its own account and switch to it.
           securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL], add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID] } }
           env:
@@ -77,9 +90,13 @@ spec:
           # not the pod using more than it asked for when the node runs short.
           resources:
             requests: { memory: ${K3S_POSTGRES_MEMORY_REQUEST}, cpu: 250m }
-          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: shm, mountPath: /dev/shm }
       volumes:
         - { name: data, hostPath: { path: ${DATA_DIR}/pg, type: Directory } }
+        # Parallel queries need more than the container runtime's 64 MB /dev/shm.
+        - { name: shm, emptyDir: { medium: Memory, sizeLimit: ${POSTGRES_SHM_SIZE} } }
 ---
 apiVersion: v1
 kind: Service
@@ -116,7 +133,15 @@ spec:
           env:
             - { name: REDIS_PASSWORD, valueFrom: { secretKeyRef: { name: relayfiles-env, key: REDIS_PASSWORD } } }
             - { name: REDISCLI_AUTH, valueFrom: { secretKeyRef: { name: relayfiles-env, key: REDIS_PASSWORD } } }
-          args: ["redis-server", "--requirepass", "$(REDIS_PASSWORD)", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "${REDIS_MAXMEMORY_MB}mb", "--maxmemory-policy", "noeviction"]
+          # The password is a config line on stdin ("-"), not an argument: arguments are readable by
+          # every process on the node (ps, /proc/<pid>/cmdline). The image's entrypoint still hands /data to redis.
+          command:
+            - sh
+            - -c
+            - |
+              exec docker-entrypoint.sh redis-server - --appendonly yes --appendfsync everysec --maxmemory ${REDIS_MAXMEMORY_MB}mb --maxmemory-policy noeviction <<EOF
+              requirepass $REDIS_PASSWORD
+              EOF
           ports: [{ containerPort: 6379 }]
           readinessProbe:
             exec: { command: ["sh", "-c", "redis-cli ping | grep PONG"] }
