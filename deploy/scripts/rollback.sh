@@ -5,6 +5,9 @@
 #   deploy/scripts/rollback.sh <tag>    a tag from releases.log (autoclean keeps the newest IMAGE_KEEP)
 # After a failed release.sh (maintenance stays on) the default is the release that was live before it.
 # Only the images change; the schema stays as it is (expand → contract, docs/runbook.md "롤백").
+# First it checks that the release can run on the database as it is now: no contract migration it
+# does not know about, no storage volume on a newer layout. ROLLBACK_FORCE=1 rolls back anyway (after
+# restoring the backup taken before the newer release).
 set -euo pipefail
 # shellcheck source=lib.sh
 source "$(dirname "$0")/lib.sh"
@@ -37,6 +40,14 @@ mapfile -t IMAGES < <(RELEASE_TAG="$TARGET" "${COMPOSE[@]}" "${PROFILES[@]}" con
 for image in "${IMAGES[@]}"; do
   docker image inspect "$image" > /dev/null 2>&1 || { echo "Image $image is gone (autoclean keeps IMAGE_KEEP releases); pick another tag." >&2; exit 1; }
 done
+
+# db_query QUERY → psql -tA output from the compose PostgreSQL.
+db_query() {
+  # shellcheck disable=SC2016 # expanded by the container's shell, from its own environment
+  "${COMPOSE[@]}" exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tA -c "$1"' sh "$1"
+}
+log "Checking that $TARGET runs on the current schema and storage layout"
+rollback_check "$TARGET" db_query
 
 log "Rolling ${SERVICES[*]} back: ${CURRENT:-not running} → $TARGET"
 RELEASE_TAG="$TARGET" "${COMPOSE[@]}" "${PROFILES[@]}" up -d --no-build "${SERVICES[@]}"

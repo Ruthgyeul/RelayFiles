@@ -142,3 +142,62 @@ compose_image() {
     found && $1 == "image:" { print $2; exit }
   ' "$ROOT/deploy/docker-compose.yml"
 }
+
+# Queries for rollback_check (a command that runs `psql -tA -c QUERY` against the database).
+ROLLBACK_APPLIED_SQL='SELECT migration_name FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY 1'
+ROLLBACK_LAYOUT_SQL='SELECT COALESCE(MAX("layoutVersion"), 0) FROM "StorageVolume"'
+
+# release_rev TAG → the git commit of a release tag: a compose tag is a short commit, a k3s tag
+# sha-<12 hex> or vX.Y.Z. Empty when this checkout does not have it (git fetch --tags).
+release_rev() {
+  git -C "$ROOT" rev-parse --verify --quiet "${1#sha-}^{commit}" || true
+}
+
+# rollback_blockers REV APPLIED DB_LAYOUT → one line per reason the code at git REV cannot run on
+# this database, nothing when it can. APPLIED lists the applied migrations (one per line), DB_LAYOUT
+# is the highest storage layout version of the volumes. Expand migrations newer than REV are fine
+# (the older code ignores what they add); a contract one dropped or retyped what it still reads.
+rollback_blockers() {
+  local rev="$1" applied="$2" db_layout="$3" known name sql target_layout
+  known="$(git -C "$ROOT" ls-tree --name-only "$rev" prisma/migrations/ | sed 's#^prisma/migrations/##')"
+  while IFS= read -r name; do
+    [ -n "$name" ] || continue
+    grep -qxF "$name" <<< "$known" && continue
+    sql="$ROOT/prisma/migrations/$name/migration.sql"
+    if [ ! -f "$sql" ]; then
+      echo "migration $name is applied but not in this checkout (git pull, then run this again)"
+    elif grep -qE '^--[[:space:]]*relayfiles:[[:space:]]*contract' "$sql"; then
+      echo "migration $name is a contract step: it dropped or changed data the release at ${rev:0:12} still reads"
+    fi
+  done <<< "$applied"
+  # The release's STORAGE.layoutVersion; code from before layout versions knew layout 1 only.
+  target_layout="$(git -C "$ROOT" grep -hoE 'layoutVersion: [0-9]+' "$rev" -- src/config | head -n 1 | grep -oE '[0-9]+$' || true)"
+  target_layout="${target_layout:-1}"
+  if [ "$db_layout" -gt "$target_layout" ]; then
+    echo "a storage volume is on layout $db_layout, the release at ${rev:0:12} knows layout $target_layout (npm run storage:migrate moved it)"
+  fi
+}
+
+# rollback_check TAG QUERY_FN → fails, printing the reasons, when the release TAG cannot run on
+# the current database; QUERY_FN QUERY prints psql -tA output. ROLLBACK_FORCE=1 only warns (after
+# restoring the backup taken before the newer release, for example).
+rollback_check() {
+  local tag="$1" query="$2" rev applied db_layout blockers
+  rev="$(release_rev "$tag")"
+  if [ -z "$rev" ]; then
+    blockers="this checkout has no commit for $tag (git fetch origin --tags), so its schema cannot be compared"
+  else
+    applied="$("$query" "$ROLLBACK_APPLIED_SQL")" || { echo "Could not read the applied migrations from PostgreSQL." >&2; return 1; }
+    db_layout="$("$query" "$ROLLBACK_LAYOUT_SQL")" || { echo "Could not read the storage layout from PostgreSQL." >&2; return 1; }
+    blockers="$(rollback_blockers "$rev" "$applied" "${db_layout:-0}")"
+  fi
+  [ -n "$blockers" ] || return 0
+  echo "$tag cannot safely run on this database:" >&2
+  sed 's/^/  - /' <<< "$blockers" >&2
+  if [ "${ROLLBACK_FORCE:-0}" = 1 ]; then
+    echo "ROLLBACK_FORCE=1: rolling back anyway." >&2
+    return 0
+  fi
+  echo "Restore the backup taken before the newer release first (docs/runbook.md \"DB 복구\"), then run this again with ROLLBACK_FORCE=1." >&2
+  return 1
+}
