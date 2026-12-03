@@ -1,12 +1,12 @@
 /** Environment group schemas: deployment files (Nginx, compose, k3s), the offsite backup and owner notifications. Assembled in src/config/env.ts. */
 import { z } from "zod";
-import { K3S, MEDIA, NGINX, OFFSITE, POSTGRES_SERVER, REDIS_SERVER, RETENTION, SHUTDOWN } from "../policy";
+import { CONTAINERS, K3S, MEDIA, NGINX, OFFSITE, POSTGRES_SERVER, REDIS_SERVER, RETENTION, SHUTDOWN } from "../policy";
 import { NOTIFY_FORMATS, bool, cpus, memorySize, port, positiveInt, webhookUrl } from "./fields";
 
-/** An IPv4 address or a host name the cluster nodes resolve (the NFS server of the media workers). */
 /** A memory setting in PostgreSQL's own units, which are case-sensitive: "512MB", "4GB". */
 const postgresSize = z.string().regex(/^\d+(kB|MB|GB)$/, "must be a number with kB, MB or GB, e.g. 512MB");
 
+/** An IPv4 address or a host name the cluster nodes resolve (the NFS server of the media workers). */
 const hostName = z.string().regex(/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)*[a-z0-9]([a-z0-9-]*[a-z0-9])?$/i, "must be an IPv4 address or a host name");
 
 export const deployEnv = z
@@ -68,17 +68,17 @@ export const deployEnv = z
     /** Peer address of a proxy on the host (the DOCKER_SUBNET gateway); Nginx trusts its X-Real-IP. */
     TRUSTED_PROXY_IP: z.string().regex(/^\d{1,3}(\.\d{1,3}){3}$/).optional(),
     /** Container log rotation (docker compose json-file driver): size per file and files kept. */
-    DOCKER_LOG_MAX_SIZE: z.string().regex(/^\d+[kmg]$/).default("10m"),
-    DOCKER_LOG_MAX_FILE: positiveInt.default(5),
+    DOCKER_LOG_MAX_SIZE: z.string().regex(/^\d+[kmg]$/).default(CONTAINERS.logMaxSize),
+    DOCKER_LOG_MAX_FILE: positiveInt.default(CONTAINERS.logMaxFiles),
     /** Memory (K/M/G) and CPU cores the app and the worker may use (compose and k3s limits). */
-    APP_MEMORY_MAX: memorySize.default("2G"),
-    APP_CPUS: cpus.default(3),
-    WORKER_MEMORY_MAX: memorySize.default("2G"),
-    WORKER_CPUS: cpus.default(2),
+    APP_MEMORY_MAX: memorySize.default(CONTAINERS.appMemory),
+    APP_CPUS: cpus.default(CONTAINERS.appCpus),
+    WORKER_MEMORY_MAX: memorySize.default(CONTAINERS.workerMemory),
+    WORKER_CPUS: cpus.default(CONTAINERS.workerCpus),
     /** Memory for clamd (compose profile clamav): the virus signatures take about 1.5 GB. */
-    CLAMAV_MEMORY_MAX: memorySize.default("2G"),
+    CLAMAV_MEMORY_MAX: memorySize.default(CONTAINERS.clamavMemory),
     /** Memory of the optional WebDAV service (compose profile dav). */
-    DAV_MEMORY_MAX: memorySize.default("512M"),
+    DAV_MEMORY_MAX: memorySize.default(CONTAINERS.davMemory),
     /**
      * Seconds a stopping app or worker gets to finish requests or jobs before it is killed (compose
      * stop_grace_period, k3s terminationGracePeriodSeconds).
@@ -107,8 +107,8 @@ export const deployEnv = z
     K3S_MEDIA_NFS_SERVER: hostName.optional(),
     K3S_MEDIA_NFS_PATH: z.string().startsWith("/").optional(),
     K3S_MEDIA_CONCURRENCY: positiveInt.max(MEDIA.maxConcurrency).default(K3S.mediaConcurrency),
-    K3S_MEDIA_MEMORY_MAX: memorySize.default("1G"),
-    K3S_MEDIA_CPUS: cpus.default(2),
+    K3S_MEDIA_MEMORY_MAX: memorySize.default(CONTAINERS.mediaMemory),
+    K3S_MEDIA_CPUS: cpus.default(CONTAINERS.mediaCpus),
     K3S_STORAGE_NODE_MEDIA: bool.default(true),
   })
   .refine((env) => env.K3S_MEDIA_REPLICAS === 0 || env.K3S_MEDIA_NFS_SERVER, { message: "K3S_MEDIA_NFS_SERVER is required with K3S_MEDIA_REPLICAS", path: ["K3S_MEDIA_NFS_SERVER"] })

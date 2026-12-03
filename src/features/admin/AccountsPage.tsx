@@ -1,5 +1,6 @@
 "use client";
 
+import { ADMIN_LISTS } from "@/config/policy";
 import { ERROR_NOTICE, type NoticeOptions } from "@/shared/hooks/useNotice";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -21,9 +22,6 @@ import { AccountRow } from "./AccountRow";
 import { adminApi } from "./api";
 import { ManageDialog } from "./ManageDialog";
 import { UsageReportCard } from "./UsageReportCard";
-
-/** Rows rendered at a time; filters and search still cover every account. */
-const PAGE_SIZE = 50;
 
 
 function StatCard({ icon, box, color, label, value }: { icon: IconName; box: string; color: string; label: string; value: string }) {
@@ -49,7 +47,7 @@ export function AccountsPage({ data }: { data: AdminAccounts }) {
   const mounted = useMounted();
   const [filter, setFilter] = useState<AdminFilter>("all");
   const [search, setSearch] = useState("");
-  const [shown, setShown] = useState(PAGE_SIZE);
+  const [shown, setShown] = useState<number>(ADMIN_LISTS.pageSize);
   const [manageId, setManageId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -121,7 +119,7 @@ export function AccountsPage({ data }: { data: AdminAccounts }) {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {ADMIN_FILTERS.map(({ key, label }) => (
-          <FilterChip key={key} on={filter === key} onClick={() => (setFilter(key), setShown(PAGE_SIZE))}>
+          <FilterChip key={key} on={filter === key} onClick={() => (setFilter(key), setShown(ADMIN_LISTS.pageSize))}>
             {label} {count(key)}
           </FilterChip>
         ))}
@@ -130,7 +128,7 @@ export function AccountsPage({ data }: { data: AdminAccounts }) {
           <Icon name="magnifying-glass" className="text-t4" />
           <input
             value={search}
-            onChange={(event) => (setSearch(event.target.value), setShown(PAGE_SIZE))}
+            onChange={(event) => (setSearch(event.target.value), setShown(ADMIN_LISTS.pageSize))}
             placeholder="Search name or ID"
             aria-label="Search name or ID"
             className="min-w-0 flex-1 border-0 bg-transparent text-[14px] text-t1 outline-none"
@@ -155,7 +153,7 @@ export function AccountsPage({ data }: { data: AdminAccounts }) {
         {visible.length === 0 && <div className="bg-card px-4 py-10 text-center text-[14px] text-t4">No accounts match.</div>}
       </div>
       {visible.length > shown && (
-        <button type="button" onClick={() => setShown((count) => count + PAGE_SIZE)} className="h-9 self-center rounded-[10px] border border-ctrl bg-btn px-4 text-[13px] font-bold text-t1 hover:bg-btn-h">
+        <button type="button" onClick={() => setShown((count) => count + ADMIN_LISTS.pageSize)} className="h-9 self-center rounded-[10px] border border-ctrl bg-btn px-4 text-[13px] font-bold text-t1 hover:bg-btn-h">
           Show more · {visible.length - shown} left
         </button>
       )}

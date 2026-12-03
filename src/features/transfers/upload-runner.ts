@@ -53,8 +53,6 @@ function loadTus(): Promise<typeof import("tus-js-client")> {
   return loading;
 }
 
-/** Waits before retrying a failed chunk (connection drops); 4xx answers are not retried. */
-const RETRY_DELAYS_MS = [0, 1_000, 3_000, 5_000, 10_000];
 const HTTP_CLIENT_ERROR = 400;
 const HTTP_SERVER_ERROR = 500;
 /** Statuses tus treats as temporary (offset conflict, locked), and the proxy's rate limit (Retry-After). */
@@ -202,7 +200,7 @@ export class BatchUploader {
     const upload: Upload = new tus!.Upload(file, {
       endpoint: this.plan.endpoint,
       chunkSize: this.chunkSize,
-      retryDelays: RETRY_DELAYS_MS,
+      retryDelays: [...UPLOAD.retryDelaysMs],
       removeFingerprintOnSuccess: true,
       // Stored in localStorage only where a later batch may continue it.
       storeFingerprintForResuming: this.options.resume !== undefined,

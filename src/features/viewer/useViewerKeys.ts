@@ -1,13 +1,12 @@
 "use client";
 
+import { PERCENT } from "@/config/policy";
 import type { Notify } from "@/shared/hooks/useNotice";
 import { useEffect, useRef } from "react";
 import { isTypingTarget } from "@/features/shortcuts/shortcuts";
 
 const SEEK = { short: 5, long: 10 } as const;
 const VOLUME_STEP = 0.1;
-const PERCENT = 100;
-
 /** A focused control handles Space itself (a button clicks), so the slideshow does not toggle twice. */
 const onControl = (target: EventTarget | null) => target instanceof Element && target.closest("button, a, input, textarea, select, [contenteditable]") !== null;
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { PERCENT } from "@/config/policy";
 import { ERROR_NOTICE } from "@/shared/hooks/useNotice";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,7 +21,6 @@ import { Icon } from "@/shared/ui/icon/Icon";
 import { StorageFileList } from "./StorageFileList";
 import { undoDelete } from "@/features/files/undo-delete";
 
-const PERCENT = 100;
 const card = "flex flex-col gap-3 rounded-2xl border border-card-line bg-card p-5";
 
 function Card({ label, title, note, children }: { label: string; title: string; note?: ReactNode; children: ReactNode }) {

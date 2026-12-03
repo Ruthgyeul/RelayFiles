@@ -47,6 +47,8 @@ export const LIVE = {
 
 /** Status page: browser checks, history ranges and the rating thresholds. */
 export const STATUS = {
+  /** How often the footer's status dot asks /api/health again. */
+  footerPollMs: 60_000,
   /** /api/health gives up on PostgreSQL, Redis or the volume after this long and reports it down. */
   healthCheckTimeoutMs: 2_000,
   /** Requests to /api/health within this long share one check (it costs a DB, Redis and disk round trip). */
@@ -199,4 +201,10 @@ export const ADMIN_REPORT = {
   maxDays: 366,
   /** Ranges the page offers, in days. */
   rangeChoices: [30, 90, 365],
+} as const;
+
+/** Redis locks and semaphore slots held by a lease (tus uploads, media and zip slots). */
+export const LEASES = {
+  /** Times per lease a held lock is renewed, so one missed renewal never loses it. */
+  renewalsPerLease: 3,
 } as const;

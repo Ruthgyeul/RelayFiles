@@ -102,6 +102,8 @@ export const SEARCH = {
 } as const;
 
 export const UPLOAD = {
+  /** Waits before tus-js-client retries a failed chunk (one retry per entry). */
+  retryDelaysMs: [0, 1_000, 3_000, 5_000, 10_000],
   /**
    * Earlier unfinished uploads of the same file (tus fingerprint) a new batch asks the server
    * to continue, newest first, before it sends the file from the start.

@@ -1,11 +1,9 @@
 "use client";
 
+import { QR } from "@/config/policy";
 import { useState } from "react";
 import { Icon } from "@/shared/ui/icon/Icon";
 import { QrCode } from "@/shared/ui/QrCode";
-
-/** Side of the QR code: large enough for a phone camera at arm's length. */
-const QR_SIZE_PX = 176;
 
 const fieldButton = "flex size-9 shrink-0 items-center justify-center rounded-[10px] border border-ctrl bg-btn text-t1";
 
@@ -26,7 +24,7 @@ export function LinkField({ url, visibility, onCopy }: { url: string; visibility
       </div>
       {showQr && (
         <div className="flex flex-col items-center gap-2 pt-2">
-          <QrCode text={url} size={QR_SIZE_PX} label={`QR code for ${url}`} />
+          <QrCode text={url} size={QR.sizePx} label={`QR code for ${url}`} />
           <span className="text-center text-[12px] text-t4">{visibility === "public" ? "Scan to open this link on a phone" : "Private link: it opens only where you are signed in"}</span>
         </div>
       )}

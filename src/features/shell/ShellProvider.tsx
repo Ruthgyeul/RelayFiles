@@ -1,5 +1,6 @@
 "use client";
 
+import { NOTICE } from "@/config/policy";
 import { usePathname, useRouter } from "next/navigation";
 import type { Route } from "next";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -9,9 +10,6 @@ import { useNotice, type Notice, type Notify } from "@/shared/hooks/useNotice";
 import { autoAccountStore } from "./auto-account";
 import { useAccountActions } from "./useAccountActions";
 import { useLiveRefresh } from "./useLiveRefresh";
-
-/** Account switch toast duration from the design. */
-const ACCOUNT_TOAST_MS = 3_200;
 
 export interface AccountToast {
   account: SessionAccount;
@@ -122,7 +120,7 @@ export function ShellProvider({ initialSession, config, children }: { initialSes
         if (changed && account) {
           clearTimeout(toastTimer.current);
           setAccountToast({ account, meta: toastMeta(account, next) });
-          toastTimer.current = setTimeout(() => setAccountToast(null), ACCOUNT_TOAST_MS);
+          toastTimer.current = setTimeout(() => setAccountToast(null), NOTICE.accountMs);
         }
         return next;
       });

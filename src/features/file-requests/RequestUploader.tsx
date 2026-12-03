@@ -1,5 +1,6 @@
 "use client";
 
+import { PERCENT } from "@/config/policy";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type DragEvent } from "react";
 import type { FileRequestView } from "@/contracts/file-requests";
@@ -22,8 +23,6 @@ interface Sending {
   state: "sending" | "done" | "failed";
   message?: string;
 }
-
-const PERCENT = 100;
 
 
 function limitsText(view: FileRequestView): string | null {

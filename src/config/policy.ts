@@ -5,6 +5,7 @@
 
 // Split by area under src/config/policy/; import from "@/config/policy" as before.
 export * from "./policy/time";
+export * from "./policy/units";
 export * from "./policy/accounts";
 export * from "./policy/storage";
 export * from "./policy/files";
