@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 /**
- * Starts the standalone Next.js server (npm run start, and the systemd unit).
+ * Starts the standalone Next.js server (npm run start).
  *
  *   node scripts/start-server.mjs [bundle-dir]     (default: .next/standalone)
  *
  * The standalone server.js only reads PORT/HOSTNAME and changes into its own directory,
- * so it would miss the repository's .env. This loads .env here (with ${VAR} expansion,
- * which systemd's EnvironmentFile does not do), maps APP_PORT/APP_HOST onto PORT/HOSTNAME
+ * so it would miss the repository's .env. This loads .env here (with ${VAR} expansion), maps APP_PORT/APP_HOST onto PORT/HOSTNAME
  * unless they are already set, and makes a relative STORAGE_ROOT absolute.
  */
 import { existsSync } from "node:fs";

@@ -144,7 +144,7 @@ db_initialized() {
   [ "$answer" != f ]
 }
 
-# A dump of the database before the new release migrates it, like the Compose and systemd
+# A dump of the database before the new release migrates it, like the Compose
 # releases take (also on a first k3s deploy onto a database moved from Compose). Only a new,
 # empty database is not backed up. K3S_SKIP_BACKUP=1 skips it (e.g. a backup was just taken).
 if [ "${K3S_SKIP_BACKUP:-0}" != 1 ] && db_initialized; then

@@ -31,9 +31,6 @@ compose_images() { RELEASE_TAG="$RELEASE_PROBE" "${COMPOSE[@]}" --profile "*" co
 # than the schema it reads.
 dav_container() { [ -n "$("${COMPOSE[@]}" --profile dav ps -q dav 2> /dev/null)" ]; }
 
-# dav_unit → true when the optional relayfiles-dav unit is enabled or running (systemd deployment).
-dav_unit() { systemctl is-enabled --quiet relayfiles-dav 2> /dev/null || systemctl is-active --quiet relayfiles-dav 2> /dev/null; }
-
 # status_ok BODY → true only when a /api/health body says the overall status is "ok". A degraded
 # app (storage or Redis missing) still answers 200, so the HTTP status alone is not enough. The
 # flat "components" object is dropped first: its entries carry their own "status"-like values.
@@ -61,12 +58,6 @@ wait_healthy() {
 
 log() { printf '\033[1m==> %s\033[0m\n' "$*"; }
 
-# systemd deployment (docs/deploy-systemd.md): the account that owns the SSD files and runs
-# the services (created by setup-ssd.sh), and its home (npm cache for one-off commands).
-STORAGE_USER="relayfiles"
-STORAGE_HOME="/var/lib/relayfiles"
-APP_BUNDLES="$ROOT/.app"
-
 # newest_first PATH... → the PATHs that exist, newest modification time first, one per line.
 newest_first() {
   local path
@@ -77,7 +68,7 @@ newest_first() {
 
 # keep_count KEY DEFAULT → how many of something to keep: KEY from the environment, else from .env,
 # else DEFAULT. Anything but a whole number of at least 1 stops the script, so a typo such as
-# BUNDLE_KEEP=0 never prunes the release that is running (or every backup).
+# BACKUP_KEEP=0 never prunes every backup.
 keep_count() {
   local value="${!1:-$(env_value "$1" "$2")}"
   if ! [[ "$value" =~ ^[1-9][0-9]*$ ]]; then

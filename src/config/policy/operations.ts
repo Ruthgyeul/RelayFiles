@@ -174,7 +174,7 @@ export const NOTIFY = {
   stateTtlSec: 24 * 60 * 60,
 } as const;
 
-/** Defaults of the stop grace periods (deploy env *_STOP_GRACE_SEC; compose, systemd and k3s use them). */
+/** Defaults of the stop grace periods (deploy env *_STOP_GRACE_SEC; compose and k3s use them). */
 export const SHUTDOWN = {
   /** A stopping app finishes requests in flight (streams, zips, upload chunks) for this long before it is killed. */
   appStopGraceSec: 30,

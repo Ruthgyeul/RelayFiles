@@ -1,4 +1,4 @@
-/** Environment group schemas: deployment files (Nginx, compose, systemd, k3s), the offsite backup and owner notifications. Assembled in src/config/env.ts. */
+/** Environment group schemas: deployment files (Nginx, compose, k3s), the offsite backup and owner notifications. Assembled in src/config/env.ts. */
 import { z } from "zod";
 import { K3S, MEDIA, NGINX, OFFSITE, REDIS_SERVER, RETENTION, SHUTDOWN } from "../policy";
 import { NOTIFY_FORMATS, bool, cpus, memorySize, port, positiveInt, webhookUrl } from "./fields";
@@ -39,8 +39,6 @@ export const deployEnv = z
     BACKUP_KEEP: positiveInt.default(RETENTION.backups),
     /** Release image tags deploy/scripts/autoclean.sh keeps: how far back rollback.sh can go. */
     IMAGE_KEEP: positiveInt.default(RETENTION.images),
-    /** Release bundles deploy/scripts/systemd/release.sh keeps. */
-    BUNDLE_KEEP: positiveInt.default(RETENTION.bundles),
     /** Docker's data-root (images, containers, build cache); set by deploy/scripts/setup-docker.sh. */
     DOCKER_DATA_ROOT: z.string().startsWith("/").default("/var/lib/docker"),
     /** Private network of the compose services; cloudflared gets a fixed address in it. */
@@ -51,18 +49,18 @@ export const deployEnv = z
     /** Container log rotation (docker compose json-file driver): size per file and files kept. */
     DOCKER_LOG_MAX_SIZE: z.string().regex(/^\d+[kmg]$/).default("10m"),
     DOCKER_LOG_MAX_FILE: positiveInt.default(5),
-    /** Memory (K/M/G) and CPU cores the app and the worker may use (compose limits, systemd MemoryMax/CPUQuota). */
+    /** Memory (K/M/G) and CPU cores the app and the worker may use (compose and k3s limits). */
     APP_MEMORY_MAX: memorySize.default("2G"),
     APP_CPUS: cpus.default(3),
     WORKER_MEMORY_MAX: memorySize.default("2G"),
     WORKER_CPUS: cpus.default(2),
     /** Memory for clamd (compose profile clamav): the virus signatures take about 1.5 GB. */
     CLAMAV_MEMORY_MAX: memorySize.default("2G"),
-    /** Memory of the optional WebDAV service (compose dav, systemd relayfiles-dav). */
+    /** Memory of the optional WebDAV service (compose profile dav). */
     DAV_MEMORY_MAX: memorySize.default("512M"),
     /**
      * Seconds a stopping app or worker gets to finish requests or jobs before it is killed (compose
-     * stop_grace_period, systemd TimeoutStopSec, k3s terminationGracePeriodSeconds).
+     * stop_grace_period, k3s terminationGracePeriodSeconds).
      */
     APP_STOP_GRACE_SEC: positiveInt.default(SHUTDOWN.appStopGraceSec),
     WORKER_STOP_GRACE_SEC: positiveInt.default(SHUTDOWN.workerStopGraceSec),
