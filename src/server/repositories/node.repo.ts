@@ -49,7 +49,7 @@ export function findNode(db: DbClient, accountId: string, nodeId: string) {
 
 /** A node by id for background jobs (no account scope: the caller is the server itself). */
 export function findNodeForJob(db: DbClient, nodeId: string) {
-  return db.node.findUnique({ where: { id: nodeId }, select: NODE_SELECT });
+  return db.node.findUnique({ where: { id: nodeId }, select: { ...NODE_SELECT, updatedAt: true } });
 }
 
 export function findRootFolder(db: DbClient, accountId: string) {

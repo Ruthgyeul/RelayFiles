@@ -25,6 +25,12 @@ import { imagePreview, imageThumbnail, videoThumbnail, wantsPreview } from "./th
 /** Image types sharp can rewrite in the same format (metadata is dropped on output). */
 const REENCODE: Readonly<Record<string, "gif" | "avif" | "tiff">> = { "image/gif": "gif", "image/avif": "avif", "image/tiff": "tiff" };
 
+/**
+ * Files no media step decodes: still waiting for their virus scan, or found infected. A clean
+ * scan queues the file again (scan.service.ts).
+ */
+const awaitsScan = (row: { scanState: string }) => row.scanState === "PENDING" || row.scanState === "FAILED";
+
 /** Whether a photo or video of this type can get a shared copy without its metadata. */
 export const canStripType = (mime: string, kind: "IMAGE" | "VIDEO" = "IMAGE") =>
   kind === "VIDEO" ? canStripVideo(mime) : LOSSLESS_STRIP_TYPES.has(mime) || Object.hasOwn(REENCODE, mime) || isHeicType(mime);
@@ -96,7 +102,7 @@ async function attempt<T>(step: string, nodeId: string, run: () => Promise<T>, s
  */
 export async function processMedia(nodeId: string, signal?: AbortSignal): Promise<MediaResult | null> {
   const row = await findNodeForJob(db(), nodeId);
-  if (!row || row.type !== "FILE" || (row.kind !== "IMAGE" && row.kind !== "VIDEO")) return null;
+  if (!row || row.type !== "FILE" || (row.kind !== "IMAGE" && row.kind !== "VIDEO") || awaitsScan(row)) return null;
   const account = await findAccountById(db(), row.accountId);
   if (!account) return null;
   const driver = await driverForAccount(account, "write");
@@ -161,6 +167,9 @@ export async function processMedia(nodeId: string, signal?: AbortSignal): Promis
     derivedMode: derivedMode ? storedStripMode(derivedMode) : null,
     stripFailed,
     ...(takenAt ? { takenAt } : {}),
+    // No thumbnail came out (a file the decoders reject): the change time stays, so the file
+    // leaves the daily sweep's window (requeueLostWork) instead of being tried every day.
+    ...(result.thumb ? {} : { updatedAt: current.updatedAt }),
   });
   // Open pages of the owner show the new thumbnail.
   publishAccountChange(row.accountId);
@@ -173,7 +182,7 @@ export async function processMedia(nodeId: string, signal?: AbortSignal): Promis
  */
 export async function recordDateTaken(nodeId: string): Promise<boolean> {
   const row = await findNodeForJob(db(), nodeId);
-  if (!row || row.type !== "FILE" || (row.kind !== "IMAGE" && row.kind !== "VIDEO")) return false;
+  if (!row || row.type !== "FILE" || (row.kind !== "IMAGE" && row.kind !== "VIDEO") || awaitsScan(row)) return false;
   const account = await findAccountById(db(), row.accountId);
   if (!account) return false;
   const driver = await driverForAccount(account);

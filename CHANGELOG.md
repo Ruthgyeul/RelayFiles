@@ -59,11 +59,13 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Removed
 
+- The systemd deployment (`deploy/systemd`, `deploy/scripts/systemd`, the host Nginx templates, `docs/deploy-systemd.md`) and `BUNDLE_KEEP`: Docker Compose is the main deployment and k3s stays; `docs/upgrade/v1.6.0.md` moves a systemd server to Compose (`npm run env:check` warns if `BUNDLE_KEEP` is still set)
 - The server color theme picker: every page uses Slate Sky, and `DEFAULT_THEME` is no longer read (`npm run env:check` warns if it is still set)
 
 ### Fixed
 
 - Backup cron examples log to `DATA_DIR/logs` (made by `setup-docker.sh`), which the deploy user can write: logging to `/var/log/relayfiles` kept the daily backup from running at all. Release, rollback, k3s deploy, backup and offsite backup scripts take a lock (`DATA_DIR/locks`) and refuse to run twice at once
+- The daily cleanup queues virus scans and thumbnails again when their job was lost (Redis down, attempts used up), runs each step on its own so one failure no longer skips the rest, and names failed steps on the Server page and after "Run cleanup now"; files still waiting for their scan or found infected are never decoded for thumbnails
 - Changes no longer hang while a volume move or `storage:fsck --fix` waits for running writes: after 5 seconds they get "Changes are paused" (503 `STORAGE_BUSY`). App and WebDAV queries stop after 30 seconds, idle transactions end after 2 minutes, raw SQL timestamps are UTC whatever the database time zone, and `POSTGRES_POOL_MAX` sets the connections per process
 - WebDAV: a request whose target is not a URL gets 400 instead of stopping the server, a PUT that takes longer than 5 minutes is no longer cut off (a silent connection closes after an hour instead), bodies the server throws away (PROPFIND, LOCK, PROPPATCH) are capped with 413, and an answer that leaves a body unread closes the connection
 - k3s: every container asks the scheduler for CPU and memory (`K3S_*_REQUEST`), so the app, the worker and a rolling update fit on the storage node together, PostgreSQL and Redis get a priority class that keeps them from being evicted first, and Nginx runs with a read-only root, a memory limit and a liveness probe

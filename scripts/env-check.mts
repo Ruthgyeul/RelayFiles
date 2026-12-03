@@ -16,7 +16,10 @@ const unknown = Object.keys(process.env).filter(
 );
 if (unknown.length) console.warn(`Unknown keys (typo?): ${unknown.join(", ")}`);
 /** Keys earlier releases read, which a kept .env may still hold: harmless, and safe to delete. */
-const RETIRED: Record<string, string> = { DEFAULT_THEME: "the app has one color theme (Slate Sky) since v1.6.0" };
+const RETIRED: Record<string, string> = {
+  DEFAULT_THEME: "the app has one color theme (Slate Sky) since v1.6.0",
+  BUNDLE_KEEP: "the systemd deployment was removed in v1.6.0 (docs/upgrade/v1.6.0.md)",
+};
 const retired = Object.keys(RETIRED).filter((key) => key in process.env);
 for (const key of retired) console.warn(`${key} is no longer used and can be removed: ${RETIRED[key]}`);
 
@@ -37,7 +40,7 @@ if (isProduction && process.env.CSP_MODE?.trim() === "report-only") {
   console.warn('\nWarning: CSP_MODE is report-only, so the Content-Security-Policy blocks nothing. Once the logs show no "csp violation" from your own pages, set CSP_MODE=enforce (docs/runbook.md "CSP 강제 적용").');
 }
 // Without it, a process that reaches the app port directly (another container on its network, a
-// local user on a systemd host) can name any visitor address.
+// local process on the host) can name any visitor address.
 if (isProduction && !process.env.PROXY_SHARED_SECRET?.trim()) {
   console.warn("\nWarning: PROXY_SHARED_SECRET is empty, so the app believes X-Real-IP from anything that reaches its port. Set it (npm run env:secrets) and re-create Nginx.");
 }

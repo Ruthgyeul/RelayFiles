@@ -9,7 +9,6 @@ import { ApiError } from "../http/api-error";
 import { logger } from "../logger";
 import { deleteAccountRow, findLinkNotifyOwner, lastLoginOf, updatePreferences, type AccountRow } from "../repositories/account.repo";
 import { countAdmins, lockAdminRoles } from "../repositories/admin.repo";
-import { retireLinks } from "../repositories/link-tombstone.repo";
 import { expiredItemIds } from "../repositories/node.repo";
 import { accountUsage, contentCounts } from "../repositories/node-usage.repo";
 import { listAccountSessions, revokeAccountSession, revokeOtherSessions } from "../repositories/session.repo";
@@ -17,7 +16,7 @@ import { trafficSince } from "../repositories/traffic.repo";
 import { withStorageTransaction } from "../storage/storage-transaction";
 import { listApiTokens } from "./api-token.service";
 import { revealToken } from "./auth.service";
-import { deleteItems } from "./node-ops.service";
+import { deleteExpiredItems } from "./expired-items.service";
 import { driverForAccount, lockAccountForWrite } from "./volume.service";
 import { notifyEnabled } from "../jobs/notify-queue";
 
@@ -98,8 +97,7 @@ export async function savePreferences(accountId: string, preferences: Preference
 export async function purgeExpired(owner: AccountRow, now: Date): Promise<{ deleted: number }> {
   const ids = (await expiredItemIds(db(), owner.id, now)).map((row) => row.id);
   if (ids.length === 0) return { deleted: 0 };
-  await retireLinks(db(), ids, now);
-  return deleteItems(owner, ids, { recoverable: false });
+  return deleteExpiredItems(owner, ids, now);
 }
 
 /**

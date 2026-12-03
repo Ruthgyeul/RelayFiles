@@ -1,6 +1,6 @@
 # k3s 배포 (Raspberry Pi 클러스터)
 
-Docker Compose([deploy-ubuntu.md](deploy-ubuntu.md))·systemd([deploy-systemd.md](deploy-systemd.md))와 같은 앱을 k3s 클러스터에서 돌린다. 이미지는 GitHub Actions가 빌드해 GHCR에 올린 멀티 아키텍처 이미지(amd64 + arm64)를 쓰므로 Pi에서 빌드하지 않는다.
+Docker Compose([deploy-ubuntu.md](deploy-ubuntu.md))와 같은 앱을 k3s 클러스터에서 돌린다. 이미지는 GitHub Actions가 빌드해 GHCR에 올린 멀티 아키텍처 이미지(amd64 + arm64)를 쓰므로 Pi에서 빌드하지 않는다.
 
 ## 1. 구성
 
@@ -205,4 +205,4 @@ kubectl -n relayfiles logs deployment/relayfiles-worker | grep '"worker started"
 
 ## WebDAV
 
-k3s 템플릿에는 아직 WebDAV 배포가 없다. Nginx는 `/dav/`를 `relayfiles-dav` 서비스로 넘기도록 렌더링되지만 그 이름이 없으므로 502를 준다. 필요하면 Docker Compose나 systemd 배포에서 쓴다.
+k3s 템플릿에는 아직 WebDAV 배포가 없다. Nginx는 `/dav/`를 `relayfiles-dav` 서비스로 넘기도록 렌더링되지만 그 이름이 없으므로 502를 준다. 필요하면 Docker Compose 배포에서 쓴다.

@@ -1,6 +1,6 @@
 # 운영 절차 (runbook)
 
-배포 방법은 [deploy-ubuntu.md](deploy-ubuntu.md)(Docker Compose) 또는 [deploy-systemd.md](deploy-systemd.md)(systemd). 아래 명령은 저장소 루트에서 실행하며 Docker 기준이다. systemd 배포에서는 `$C run --rm tools npm run <명령>` 대신 `deploy/scripts/systemd/rf.sh <명령>`, `$C restart app worker` 대신 `sudo systemctl restart relayfiles-app relayfiles-worker`를 쓴다(백업·롤백은 [deploy-systemd.md §8–9](deploy-systemd.md#8-운영-명령)).
+배포 방법은 [deploy-ubuntu.md](deploy-ubuntu.md)(Docker Compose) 또는 [deploy-k3s.md](deploy-k3s.md)(k3s). 아래 명령은 저장소 루트에서 실행하며 Docker 기준이다.
 
 ```bash
 C="docker compose --env-file .env -f deploy/docker-compose.yml"
@@ -62,7 +62,7 @@ rm deploy/maintenance/on       # 해제
 
 ## 오프사이트 백업
 
-같은 서버나 같은 집의 백업 디스크는 화재·도난·랜섬웨어에 함께 잃는다. `offsite-backup.sh`가 [restic](https://restic.net)으로 DB 덤프(`DATA_DIR/backups`)와 원본 파일(`STORAGE_ROOT/users`, 추가 볼륨은 `OFFSITE_EXTRA_PATHS`)을 서버 밖 저장소에 보낸다. Docker·systemd 배포 모두 같은 스크립트다(호스트의 `restic`을 쓴다).
+같은 서버나 같은 집의 백업 디스크는 화재·도난·랜섬웨어에 함께 잃는다. `offsite-backup.sh`가 [restic](https://restic.net)으로 DB 덤프(`DATA_DIR/backups`)와 원본 파일(`STORAGE_ROOT/users`, 추가 볼륨은 `OFFSITE_EXTRA_PATHS`)을 서버 밖 저장소에 보낸다. 호스트에서 실행하는 스크립트다(호스트의 `restic`을 쓴다).
 
 - restic이 보내기 전에 암호화하므로(`RESTIC_PASSWORD`) 저장소 운영자도 내용을 볼 수 없다. 같은 내용은 한 번만 저장되고(중복 제거) 매일 바뀐 부분만 올라간다.
 - 썸네일·미리보기·휴지통·업로드 조각(`system/`)은 보내지 않는다. 복원한 뒤 `npm run media:backfill`로 다시 만든다.
@@ -88,10 +88,7 @@ rm deploy/maintenance/on       # 해제
 5. root crontab(`sudo crontab -e`)에 DB 백업(03:15) 뒤로 건다. 모든 계정의 파일을 읽어야 하므로 root로 실행한다.
 
    ```cron
-   # Docker
    45 3 * * * cd <checkout> && deploy/scripts/offsite-backup.sh >> /srv/relayfiles/logs/offsite-backup.log 2>&1
-   # systemd
-   45 3 * * * /opt/relayfiles/deploy/scripts/offsite-backup.sh >> /srv/relayfiles/logs/offsite-backup.log 2>&1
    ```
 
 복원(새 서버나 디스크 교체 뒤): `.env`의 restic 값 네 개를 셸에 내보낸 뒤(`export RESTIC_REPOSITORY=… RESTIC_PASSWORD=… AWS_ACCESS_KEY_ID=… AWS_SECRET_ACCESS_KEY=…`)
@@ -116,17 +113,14 @@ sudo rsync -aHAX /tmp/rf-restore/<STORAGE_ROOT>/users/ <STORAGE_ROOT>/users/
 | 디스크 | `storage:fsck`(보고만, `--fix` 없음)가 찾은 차이(디스크에만 있는 항목, 없어진 파일, 크기 다른 파일)가 1개 이상 |
 | 오프사이트 | `RESTIC_REPOSITORY`가 있으면 `restic check --read-data-subset=OFFSITE_CHECK_PERCENT%`가 실패 |
 
-- 복원할 곳: Docker는 운영과 같은 `postgres` 이미지의 임시 컨테이너(데이터 볼륨 없음, 끝나면 지움). systemd는 로컬 PostgreSQL의 임시 DB `relayfiles_verify`(`VERIFY_DB`, 끝나면 지움).
+- 복원할 곳: 운영과 같은 `postgres` 이미지의 임시 컨테이너(데이터 볼륨 없음, 끝나면 지움).
 - 결과는 `DATA_DIR/backup-verify.log`에 한 줄 JSON으로 쌓이고, DB(`BackupCheck`, 최근 52개)에 저장돼 Server 페이지 Services의 **Backup check** 행에 보인다. 실패하면 `tools-error.log`에 `backup check failed`가 남고 스크립트가 1로 끝난다(cron 메일로 받을 수 있다).
 - fsck 차이는 백업이 아니라 운영 디스크의 문제일 수 있다. ["DB와 디스크 대조"](#db와-디스크-대조-storagefsck)로 확인한다.
 
 매주 일요일 05:15, 그날 DB 백업과 rsync가 끝난 뒤 (crontab -e):
 
 ```cron
-# Docker
 15 5 * * 0 cd <checkout> && deploy/scripts/verify-backup.sh >> /srv/relayfiles/logs/backup-verify.log 2>&1
-# systemd (root crontab: 임시 DB를 postgres 계정으로 만들고 지운다)
-15 5 * * 0 cd /opt/relayfiles && deploy/scripts/systemd/verify-backup.sh >> /srv/relayfiles/logs/backup-verify.log 2>&1
 ```
 
 ## 알림 설정
@@ -223,7 +217,7 @@ $C up -d app worker
 rm deploy/maintenance/on
 ```
 
-복구한 DB가 SSD의 파일보다 오래됐으면, 그 사이에 올린 파일은 디스크에만 있고 목록에는 없다. 반대로 지운 파일은 목록에 남고, 열거나 내려받으면 실패한다(Docker는 Nginx 404, systemd는 500). 복구한 뒤에는 아래 ["DB와 디스크 대조"](#db와-디스크-대조-storagefsck)로 차이를 보고(`storage:fsck`), 필요하면 `--fix`로 정리한다.
+복구한 DB가 SSD의 파일보다 오래됐으면, 그 사이에 올린 파일은 디스크에만 있고 목록에는 없다. 반대로 지운 파일은 목록에 남고, 열거나 내려받으면 실패한다(Nginx 404). 복구한 뒤에는 아래 ["DB와 디스크 대조"](#db와-디스크-대조-storagefsck)로 차이를 보고(`storage:fsck`), 필요하면 `--fix`로 정리한다.
 
 ## 롤백
 
@@ -235,7 +229,7 @@ deploy/scripts/rollback.sh                     # 지금 돌고 있지 않은 가
 deploy/scripts/rollback.sh <이전 태그>          # 특정 릴리스로
 ```
 
-`rollback.sh`는 `RELEASE_TAG=<태그> $C up -d --no-build app worker`로 다시 띄우고, `/api/health`가 `ok`가 되면 점검 모드를 끄고 `latest` 태그를 그 릴리스로 옮긴다(`RELEASE_TAG` 없이 실행하는 `$C run --rm tools …`가 그 이미지를 쓴다). 헬스 체크를 통과하지 못하면 점검 모드는 그대로 둔다. systemd는 `deploy/scripts/systemd/rollback.sh`(앱 번들), k3s는 `deploy/scripts/k3s/deploy.sh <이전 태그>`(롤아웃이나 헬스 체크가 실패하면 스크립트가 직접 `kubectl rollout undo`를 한다).
+`rollback.sh`는 `RELEASE_TAG=<태그> $C up -d --no-build app worker`로 다시 띄우고, `/api/health`가 `ok`가 되면 점검 모드를 끄고 `latest` 태그를 그 릴리스로 옮긴다(`RELEASE_TAG` 없이 실행하는 `$C run --rm tools …`가 그 이미지를 쓴다). 헬스 체크를 통과하지 못하면 점검 모드는 그대로 둔다. k3s는 `deploy/scripts/k3s/deploy.sh <이전 태그>`(롤아웃이나 헬스 체크가 실패하면 스크립트가 직접 `kubectl rollout undo`를 한다).
 
 이전 버전으로 되돌릴 때 DB 스키마는 그대로 둔다. 스키마 변경은 expand → migrate → contract 순서로 나눠서 넣기 때문에(CLAUDE.md), 바로 이전 릴리스는 새 스키마에서도 동작한다. 파괴적 변경이 들어간 릴리스를 되돌려야 하면 그 릴리스 직전의 DB 백업을 복구한다(위 "DB 복구").
 
@@ -373,7 +367,7 @@ $C run --rm tools npm run storage:migrate
 - **Compose**: `.env`에 `CLAMAV_HOST=clamav`를 넣는다. `sudo install -d -m 0755 $DATA_DIR/clamav`로 폴더를 만들고(`setup-docker.sh`가 만든다), `docker compose --profile clamav up -d`로 띄운다.
   - 첫 시작은 서명을 받느라 몇 분 걸린다(healthcheck `start_period` 300초). 메모리는 약 1.5GB를 쓴다(`CLAMAV_MEMORY_MAX`, N95 16GB 기준 여유 있음).
   - 이미지는 x86-64 전용이다.
-- **systemd·Pi**: `sudo apt install clamav-daemon clamav-freshclam`으로 설치하고, `/etc/clamav/clamd.conf`에 `TCPSocket 3310`, `TCPAddr 127.0.0.1`, `StreamMaxLength 2000M`, `MaxFileSize 2000M`, `MaxScanSize 2000M`을 넣는다. 그 뒤 `CLAMAV_HOST=127.0.0.1`로 둔다.
+- **Pi**: `sudo apt install clamav-daemon clamav-freshclam`으로 설치하고, `/etc/clamav/clamd.conf`에 `TCPSocket 3310`, `TCPAddr 127.0.0.1`, `StreamMaxLength 2000M`, `MaxFileSize 2000M`, `MaxScanSize 2000M`을 넣는다. 그 뒤 `CLAMAV_HOST=127.0.0.1`로 둔다.
 - **확인**
   - `curl -s localhost:<APP_PORT>/api/health | jq .data.components.scanner`가 `"ok"`인지 본다.
   - EICAR 테스트 문자열을 업로드 링크로 보내면 Recently deleted에 "Malware found"로 들어가고 알림이 와야 한다.
@@ -395,7 +389,7 @@ litmus https://<도메인>/dav/ relayfiles rfp_...
 ## 썸네일·미리보기 다시 만들기
 
 ```bash
-$C run --rm tools npm run media:backfill               # 썸네일이 없는 이미지·영상 (워커·Redis 장애 뒤)
+$C run --rm tools npm run media:backfill               # 썸네일이 없는 이미지·영상 (오래된 파일까지; 최근 2일 것은 매일 정리가 다시 넣는다)
 $C run --rm tools npm run media:backfill -- --previews # 뷰어 미리보기 도입 전에 올린 큰 이미지 (한 번)
 $C run --rm tools npm run media:backfill -- --derived  # 공유 제거본이 SHARE_METADATA_STRIP와 다른 사진·영상 (업그레이드 뒤, 모드를 바꾼 뒤)
 ```
@@ -562,7 +556,6 @@ $C up -d app worker
 
    ```bash
    $C up -d app                                         # Docker (env_file이 바뀌면 컨테이너를 다시 만든다)
-   sudo systemctl restart relayfiles-app                # systemd
    deploy/scripts/k3s/deploy.sh <지금 태그> && kubectl -n relayfiles rollout restart deployment/relayfiles-app   # k3s
    ```
 
@@ -586,7 +579,7 @@ $C up -d app worker
    ```
 
 6. `Images` 워크플로가 태그가 `package.json` 버전과 같은지 확인한 뒤 `vX.Y.Z`와 `latest` 이미지를 GHCR에 올린다. 태그와 버전이 다르면 이미지를 올리지 않고 실패한다.
-7. 서버에서 평소대로 올린다: `git pull && deploy/scripts/release.sh`(Docker), `deploy/scripts/systemd/release.sh`(systemd), `deploy/scripts/k3s/deploy.sh vX.Y.Z`(k3s).
+7. 서버에서 평소대로 올린다: `git pull && deploy/scripts/release.sh`(Docker), `deploy/scripts/k3s/deploy.sh vX.Y.Z`(k3s).
 
 ## 의존성 업데이트
 

@@ -3,6 +3,7 @@ import { Queue, Worker } from "bullmq";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { AUTH, JOBS, MS } from "@/config/policy";
 import { db } from "../db/client";
+import { lastCleanup } from "../metrics/history";
 import { LocalVolumeDriver } from "../storage/local-volume";
 import { KEEP_HISTORY, MAINTENANCE_QUEUE, PROBES_QUEUE, runMaintenance, scheduleMaintenance, trimFinishedJobs } from "./maintenance";
 import { queueConnection } from "./queue";
@@ -93,6 +94,9 @@ describe("daily cleanup", () => {
       // Nothing was purged on the failing volume, and the rest of the job still ran.
       expect([result.trash, result.uploads]).toEqual([0, 0]);
       expect(await prisma.auditEvent.findUnique({ where: { id } })).toBeNull();
+      // The Services card names the step that failed.
+      expect(result.failed).toContain("volume purge");
+      expect((await lastCleanup())?.failed).toContain("volume purge");
     } finally {
       purge.mockRestore();
       await prisma.auditEvent.deleteMany({ where: { id } });

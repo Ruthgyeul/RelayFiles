@@ -1,21 +1,14 @@
 # Ubuntu 서버 배포 (Docker Compose)
 
-RelayFiles를 Ubuntu 서버(현재 N95, `192.168.0.100`)에 Docker Compose로 올리는 절차다. Docker 없이 systemd 서비스와 호스트 Nginx로 운영하려면 [deploy-systemd.md](deploy-systemd.md)를 본다. 구조는 [architecture.md](architecture.md), 보안 모델은 [security.md](security.md). 운영 중 작업(백업, 복구, 롤백, 점검 모드, 볼륨)은 [runbook.md](runbook.md)를 본다.
+RelayFiles를 Ubuntu 서버(현재 N95, `192.168.0.100`)에 Docker Compose로 올리는 절차다. 구조는 [architecture.md](architecture.md), 보안 모델은 [security.md](security.md). 운영 중 작업(백업, 복구, 롤백, 점검 모드, 볼륨)은 [runbook.md](runbook.md)를 본다.
 
 이 문서는 처음 배포하는 사람이 위에서 아래로 그대로 따라 하면 되도록 썼다. 각 단계는 **무엇을 하는지 → 명령 → 결과 확인 → 자주 나는 문제** 순서다. 막히면 [§11 문제 해결](#11-문제-해결)을 먼저 본다.
 
 ## 한눈에 보기
 
-### 어떤 배포 방식을 고를까
+### 배포 방식
 
-| | Docker Compose (이 문서) | systemd + 호스트 Nginx ([deploy-systemd.md](deploy-systemd.md)) |
-|---|---|---|
-| 설치할 것 | Docker만 (Node, PostgreSQL, Redis, Nginx, ffmpeg는 이미지 안) | Node 24, PostgreSQL 16, Redis, Nginx, ffmpeg를 apt로 |
-| 파일 전송 | Nginx가 X-Accel로 직접 보낸다 (앱 부하가 적다) | 앱이 직접 보낸다 |
-| 격리 | 컨테이너마다 읽기 전용 루트, capability 없음, 메모리·CPU 상한 | systemd 샌드박스(`ProtectSystem`, `ProtectHome`) + 메모리·CPU 상한 |
-| 디스크 이전 | 디스크 하나에 DB·이미지·파일이 다 있어서 옮기기 쉽다 | 호스트 패키지 데이터(`/var/lib/postgresql`)가 시스템 디스크에 있다 |
-| 업데이트 | `git pull && deploy/scripts/release.sh` (이미지 빌드) | `git pull && deploy/scripts/systemd/release.sh` (번들 빌드) |
-| 맞는 경우 | 서버를 RelayFiles 전용으로 쓰거나, 디스크째 다른 서버로 옮길 계획이 있을 때 | 이미 호스트 Nginx·PostgreSQL을 쓰고 있거나 Docker를 쓰고 싶지 않을 때 |
+Docker Compose(이 문서)가 주력이다. Node, PostgreSQL, Redis, Nginx, ffmpeg가 모두 이미지 안에 있어 호스트에는 Docker만 설치하고, 디스크 하나에 DB·이미지·파일이 다 있어 디스크째 옮기기 쉽다. Raspberry Pi 클러스터에 올리려면 [deploy-k3s.md](deploy-k3s.md)를 본다.
 
 ### 전체 순서 (체크리스트)
 
@@ -218,11 +211,11 @@ nano .env
 | `DEFAULT_QUOTA_GB` / `ACCOUNT_TTL_DAYS` | 5 / 14 | 새 계정의 용량과 자동 삭제일 |
 | `UPLOAD_MAX_FILE_SIZE_GB` | 없음 | 파일 하나의 최대 크기 |
 | `UPLOAD_CHUNK_SIZE_MB` | 50 | Cloudflare를 쓰면 100 미만으로 둔다 (Nginx `client_max_body_size`는 `NGINX_MAX_BODY_MB`, 기본 100) |
-| `NGINX_MAX_BODY_MB`, `NGINX_AUTH_RATE_PER_MIN`, `NGINX_AUTH_BURST`, `NGINX_UPLOAD_RATE_PER_MIN`, `NGINX_UPLOAD_BURST`, `NGINX_TUS_RATE_PER_MIN`, `NGINX_TUS_BURST` | 100, 20, 20, 60, 30, 600, 120 | 두 Nginx 템플릿(compose·호스트)의 요청 크기와 주소별 요청 수 제한(TUS는 파일 하나의 새 업로드). 바꾸면 nginx를 다시 만든다(`docker compose up -d nginx`, systemd는 `install.sh`) |
+| `NGINX_MAX_BODY_MB`, `NGINX_AUTH_RATE_PER_MIN`, `NGINX_AUTH_BURST`, `NGINX_UPLOAD_RATE_PER_MIN`, `NGINX_UPLOAD_BURST`, `NGINX_TUS_RATE_PER_MIN`, `NGINX_TUS_BURST` | 100, 20, 20, 60, 30, 600, 120 | Nginx 템플릿의 요청 크기와 주소별 요청 수 제한(TUS는 파일 하나의 새 업로드). 바꾸면 nginx를 다시 만든다(`docker compose up -d nginx`) |
 | `REDIS_MAXMEMORY_MB` | 256 | Redis 메모리 상한(`noeviction`: 가득 차면 쓰기를 거부한다. 작업 큐·업로드 예약·로그인 잠금을 조용히 지우지 않는다). 바꾸면 `docker compose up -d redis` |
 | `NGINX_DAV_RATE_PER_MIN`, `NGINX_DAV_BURST` | 600, 300 | WebDAV(`/dav/`) 요청의 주소별 분당 수와 버스트. DAV 서버가 매 요청마다 토큰을 argon2로 확인하기 전에 Nginx가 먼저 막는다. 드라이브를 열 때 파일 관리자가 폴더를 한꺼번에 읽으므로 API보다 넉넉하다 |
 | `NGINX_API_RATE_PER_MIN`, `NGINX_API_BURST` | 120, 60 | 개인 API 토큰 요청(`/api/v1/`, `/metrics`)의 주소별 분당 수와 버스트. 앱이 토큰을 argon2로 확인하기 전에 Nginx가 먼저 막는다. 스크립트가 한 주소에서 더 많이 보내면 올린다 |
-| `APP_STOP_GRACE_SEC`·`WORKER_STOP_GRACE_SEC` | 30·90 | 멈출 때(릴리스, 재시작) 앱이 진행 중인 요청(스트리밍, zip, 업로드 조각)을, 워커가 실행 중인 작업을 끝낼 시간(초). 지나면 강제 종료한다. compose `stop_grace_period`, systemd `TimeoutStopSec`, k3s `terminationGracePeriodSeconds` |
+| `APP_STOP_GRACE_SEC`·`WORKER_STOP_GRACE_SEC` | 30·90 | 멈출 때(릴리스, 재시작) 앱이 진행 중인 요청(스트리밍, zip, 업로드 조각)을, 워커가 실행 중인 작업을 끝낼 시간(초). 지나면 강제 종료한다. compose `stop_grace_period`, k3s `terminationGracePeriodSeconds` |
 | `APP_MEMORY_MAX`·`APP_CPUS`·`WORKER_MEMORY_MAX`·`WORKER_CPUS` | 2G·3·2G·2 | 서버 사양에 맞춰. 둘의 합이 전체 메모리의 절반 정도면 PostgreSQL이 여유 있다 |
 | `VIDEO_TRANSCODE_MAX` | 2 | 동시 영상 변환 수. CPU가 약하면 1, 끄려면 0 |
 | `JOBS_TIMEZONE`·`CLEANUP_CRON` | `Asia/Seoul`·`0 4 * * *` | 매일 정리 작업 시각 |
@@ -530,6 +523,8 @@ deploy/scripts/rollback.sh <태그>    # 특정 릴리스 (tail /srv/relayfiles/
 이전 이미지 태그로 `app`·`worker`를 다시 띄우고, `/api/health`가 `ok`가 되면 점검 모드를 끄고 `latest` 태그를 그 릴리스로 옮긴다. 헬스 체크를 통과하지 못하면 점검 모드는 그대로 두고 실패한다. `release.sh`가 헬스 체크에서 실패했을 때 기본값은 그 직전에 살아 있던 릴리스다. DB 스키마 규칙은 [runbook.md "롤백"](runbook.md#롤백).
 
 ### 특정 릴리스에서 한 번만 할 일
+
+systemd 배포로 운영하던 서버는 v1.6.0으로 올리기 전에 이 문서의 Compose 배포로 옮긴다(SSD·`.env`·DB 데이터 유지, 절차는 [upgrade/v1.6.0.md](upgrade/v1.6.0.md)).
 
 순번 정리·중복 찾기·파일별 전송 진행률 릴리스는 추가 작업이 없다(`release.sh`가 컬럼 추가와 기존 파일 백필까지 한다). 단계별 설명과 확인 방법은 [upgrade/v1.5.0.md](upgrade/v1.5.0.md).
 

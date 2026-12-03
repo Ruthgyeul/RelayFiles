@@ -41,6 +41,8 @@ export type ManageInput = z.infer<typeof manageSchema>;
 export interface CleanupResult {
   accounts: number;
   items: number;
+  /** Steps that failed (see the worker or app log); the others still ran. */
+  failed: string[];
 }
 
 export type { AuditAction } from "@/domain/audit";

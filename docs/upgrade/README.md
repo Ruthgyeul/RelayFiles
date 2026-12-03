@@ -1,9 +1,10 @@
 # 업그레이드 노트
 
-운영 중인 서버를 새 릴리스로 올릴 때 **운영자가 알아야 하거나 직접 해야 하는 일**을 릴리스별로 적는다. 무엇이 바뀌었는지는 [CHANGELOG.md](../../CHANGELOG.md), 평소 업데이트 절차는 [deploy-ubuntu.md](../deploy-ubuntu.md)·[deploy-systemd.md](../deploy-systemd.md)·[deploy-k3s.md](../deploy-k3s.md), 릴리스를 만드는 절차는 [runbook.md "릴리스 만들기"](../runbook.md#릴리스-만들기)에 있다.
+운영 중인 서버를 새 릴리스로 올릴 때 **운영자가 알아야 하거나 직접 해야 하는 일**을 릴리스별로 적는다. 무엇이 바뀌었는지는 [CHANGELOG.md](../../CHANGELOG.md), 평소 업데이트 절차는 [deploy-ubuntu.md](../deploy-ubuntu.md)·[deploy-k3s.md](../deploy-k3s.md), 릴리스를 만드는 절차는 [runbook.md "릴리스 만들기"](../runbook.md#릴리스-만들기)에 있다.
 
 | 릴리스 | 노트 | 내용 |
 |---|---|---|
+| 1.6.0 | [v1.6.0.md](v1.6.0.md) | systemd 배포 제거. systemd로 운영하던 서버는 Docker Compose로 옮긴다(SSD·`.env`·DB 데이터 유지). Compose·k3s는 할 일 없음 |
 | 1.5.0 | [v1.5.0.md](v1.5.0.md) | 순번 정리·중복 찾기·파일별 전송 진행률. `Node.modifiedAt`·`takenAt` 컬럼 추가와 기존 파일 백필(자동) |
 
 노트가 없는 릴리스는 `git pull` 뒤 릴리스 스크립트만 실행하면 된다.
@@ -24,7 +25,7 @@ expand 단계를 마치고 다음 릴리스에서 지울 것. 지우는 마이�
 - DB 스키마나 데이터 마이그레이션이 오래 걸리거나, 끝났는지 확인이 필요하다.
 - SSD의 디렉터리 레이아웃이 바뀐다(`storage:migrate`).
 - `.env`에 새 값이 필요하거나 기본값의 의미가 바뀐다.
-- Nginx·systemd·k3s 템플릿을 다시 적용해야 한다.
+- Nginx·k3s 템플릿을 다시 적용해야 한다.
 - 릴리스 뒤에 한 번 실행할 명령이 있다(백필, 다시 만들기 등).
 - 이전 릴리스로 되돌릴 때 주의할 점이 있다.
 
@@ -40,4 +41,4 @@ expand 단계를 마치고 다음 릴리스에서 지울 것. 지우는 마이�
 5. **새 기능 사용법과 주의점** — 한도와 그것을 바꾸는 env.
 6. **문제가 생겼을 때**
 7. **롤백** — 스키마가 expand 단계라 이전 릴리스가 그대로 동작하는지, 아니면 백업 복구가 필요한지.
-8. **systemd / k3s** — Docker와 다른 점.
+8. **k3s** — Docker와 다른 점.

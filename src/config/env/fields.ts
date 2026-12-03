@@ -6,7 +6,7 @@ export type Source = Record<string, string | undefined>;
 export const port = z.coerce.number().int().min(1).max(65_535);
 export const positiveInt = z.coerce.number().int().positive();
 export const bool = z.stringbool();
-/** A memory size Docker and systemd both read: "512M", "2G". */
+/** A memory size Docker and Kubernetes both read: "512M", "2G". */
 export const memorySize = z.string().regex(/^\d+[KMG]$/);
 export const cpus = z.coerce.number().positive().max(256);
 const CIDR = /^(\d{1,3})(\.\d{1,3}){3}\/(\d|[12]\d|3[0-2])$/;
