@@ -4,8 +4,14 @@
 server_tokens off;
 access_log /dev/stdout relayfiles;
 
-# Uploads arrive in tus chunks of UPLOAD_CHUNK_SIZE_MB (at most 95 MB), below this.
-client_max_body_size ${NGINX_MAX_BODY_MB}m;
+# Request bodies are JSON and forms (NGINX_REQUEST_BODY_MB). Only the locations that take a file
+# raise it: tus chunks and the API's whole-file upload to NGINX_MAX_BODY_MB (above
+# UPLOAD_CHUNK_SIZE_MB, at most 95 MB), WebDAV without a limit (its server checks the quota).
+client_max_body_size ${NGINX_REQUEST_BODY_MB}m;
+
+# Open connections per client address; over it, the same 429 as the request limits.
+limit_conn relay_conn ${NGINX_CONN_PER_ADDRESS};
+limit_conn_status 429;
 
 sendfile on;
 tcp_nopush on;
@@ -42,6 +48,12 @@ location ~ ^${STORAGE_ACCEL_PREFIX}[a-z0-9-]+/(.+)$ {
     # Cache-Control comes from the app (kept by X-Accel-Redirect): playback is cacheable,
     # downloads are not. Adding one here would send two and disable the browser cache.
     add_header X-Content-Type-Options nosniff always;
+    # A stored file is never a page of this site: opened on its own (an image or a video in a
+    # tab) it runs nothing, loads nothing and cannot be framed. Headers the app set on its
+    # answer are not kept by X-Accel-Redirect (only the content ones are), hence here.
+    add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; sandbox" always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy no-referrer always;
     # The app's ETag (the file's SHA-256), not Nginx's mtime-size one: resumed downloads send
     # it back in If-Range, and the app decides what to count by the same validator.
     etag off;
@@ -76,21 +88,32 @@ location ^~ /api/uploads/tus {
     if (-f /etc/nginx/maintenance/on) { return 503; }
     # New uploads (POST) per address; the chunks of a running upload are not counted.
     limit_req zone=relay_tus burst=${NGINX_TUS_BURST} nodelay;
-    proxy_pass http://relayfiles_app;
-    proxy_http_version 1.1;
+    client_max_body_size ${NGINX_MAX_BODY_MB}m;
+    include /etc/nginx/conf.d/relayfiles-proxy.inc;
     proxy_request_buffering off;
     proxy_buffering off;
-    proxy_set_header Host $http_host;
-    proxy_set_header X-Real-IP $relay_client_ip;
-    proxy_set_header CF-Connecting-IP "";
-    # Lets the app believe X-Real-IP from this proxy only (PROXY_SHARED_SECRET).
-    proxy_set_header X-Relay-Proxy "${PROXY_SHARED_SECRET}";
-    proxy_set_header X-Forwarded-For $relay_client_ip;
-    proxy_set_header X-Forwarded-Proto $relay_proto;
-    proxy_set_header X-Forwarded-Host $host;
-    proxy_set_header Connection "";
     proxy_read_timeout 1h;
     proxy_send_timeout 1h;
+}
+
+# Personal API tokens upload one file as the whole body (POST /api/v1/files), streamed through.
+location = /api/v1/files {
+    if (-f /etc/nginx/maintenance/on) { return 503; }
+    limit_req zone=relay_api burst=${NGINX_API_BURST} nodelay;
+    client_max_body_size ${NGINX_MAX_BODY_MB}m;
+    include /etc/nginx/conf.d/relayfiles-proxy.inc;
+    proxy_request_buffering off;
+    proxy_read_timeout 1h;
+    proxy_send_timeout 1h;
+}
+
+# The share sheet posts files here when no service worker took them; the app answers with a
+# redirect without reading the body, so it streams through instead of a 413.
+location = /share-target/receive {
+    if (-f /etc/nginx/maintenance/on) { return 503; }
+    client_max_body_size ${NGINX_MAX_BODY_MB}m;
+    include /etc/nginx/conf.d/relayfiles-proxy.inc;
+    proxy_request_buffering off;
 }
 
 location / {
@@ -103,19 +126,9 @@ location / {
     limit_req zone=relay_auth burst=${NGINX_AUTH_BURST} nodelay;
     limit_req zone=relay_uploads burst=${NGINX_UPLOAD_BURST} nodelay;
     limit_req zone=relay_api burst=${NGINX_API_BURST} nodelay;
-    proxy_pass http://relayfiles_app;
+    include /etc/nginx/conf.d/relayfiles-proxy.inc;
     # Next.js internals the browser never needs (a proxy rewrite names the upstream address).
     proxy_hide_header X-Middleware-Rewrite;
-    proxy_http_version 1.1;
-    proxy_set_header Host $http_host;
-    proxy_set_header X-Real-IP $relay_client_ip;
-    proxy_set_header CF-Connecting-IP "";
-    # Lets the app believe X-Real-IP from this proxy only (PROXY_SHARED_SECRET).
-    proxy_set_header X-Relay-Proxy "${PROXY_SHARED_SECRET}";
-    proxy_set_header X-Forwarded-For $relay_client_ip;
-    proxy_set_header X-Forwarded-Proto $relay_proto;
-    proxy_set_header X-Forwarded-Host $host;
-    proxy_set_header Connection "";
     # Files go out through X-Accel-Redirect, but zips and account exports stream from the app:
     # pass them through instead of spooling up to 1 GB each into /var/cache/nginx (a tmpfs
     # in docker compose, so memory).
