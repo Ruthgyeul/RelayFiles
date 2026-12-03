@@ -127,6 +127,7 @@ render() {
 apply() { kubectl apply -f - > /dev/null; }
 
 # db_query QUERY → psql -tA output from the cluster's PostgreSQL.
+# shellcheck disable=SC2329 # called by rollback_check, by name
 db_query() {
   # shellcheck disable=SC2016 # expanded by the pod's shell, from its own environment
   kubectl -n "$NS" exec statefulset/relayfiles-postgres -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tA -c "$1"' sh "$1"

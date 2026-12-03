@@ -209,7 +209,7 @@ rollback_blockers() {
 # the current database; QUERY_FN QUERY prints psql -tA output. ROLLBACK_FORCE=1 only warns (after
 # restoring the backup taken before the newer release, for example).
 rollback_check() {
-  local tag="$1" query="$2" rev applied db_layout blockers
+  local tag="$1" query="$2" rev applied db_layout blockers line
   rev="$(release_rev "$tag")"
   if [ -z "$rev" ]; then
     blockers="this checkout has no commit for $tag (git fetch origin --tags), so its schema cannot be compared"
@@ -220,7 +220,7 @@ rollback_check() {
   fi
   [ -n "$blockers" ] || return 0
   echo "$tag cannot safely run on this database:" >&2
-  sed 's/^/  - /' <<< "$blockers" >&2
+  while IFS= read -r line; do echo "  - $line" >&2; done <<< "$blockers"
   if [ "${ROLLBACK_FORCE:-0}" = 1 ]; then
     echo "ROLLBACK_FORCE=1: rolling back anyway." >&2
     return 0
