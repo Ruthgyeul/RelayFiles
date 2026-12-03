@@ -38,7 +38,7 @@ export const GET = apiHandler<Response>({ auth: "admin" }, async ({ req, active:
     sessionCheckMs: METRICS.streamSessionCheckMs,
     stillAllowed: () => stillAdmin(req),
     start: (channel) => {
-      // One snapshot at a time: a slow one (smartctl, a busy disk) skips ticks instead of piling up.
+      // One snapshot at a time: a slow one (a busy disk) skips ticks instead of piling up.
       let sending = false;
       const send = async () => {
         if (channel.closed || sending) return;

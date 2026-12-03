@@ -19,9 +19,7 @@ export const METRICS = {
   activeWindowSec: 60,
   /** The worker heartbeat expires after this many missed samples. */
   heartbeatMisses: 3,
-  /** smartctl gives up after this long. */
-  smartTimeoutSec: 10,
-  /** Service checks (SMART, volumes) are slower than the stream, so they are reused this long. */
+  /** Service checks (volumes, the backup check) are slower than the stream, so they are reused this long. */
   servicesCacheSec: 30,
   /** The network link speed rarely changes; it is read again after this long. */
   linkCacheSec: 300,

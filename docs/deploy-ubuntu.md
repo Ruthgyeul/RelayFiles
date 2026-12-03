@@ -197,7 +197,6 @@ nano .env
 | `NGINX_LISTEN_PORT` | 컨테이너 Nginx를 여는 포트 (기본 80. 호스트 Nginx가 80을 쓰면 다른 포트) |
 | `ADMIN_ALLOWED_CIDRS` | 관리자 페이지를 LAN에서만 열려면 `192.168.0.0/24` (아래 주의 참고) |
 | `CLOUDFLARE_TUNNEL_TOKEN` | 터널을 쓸 때만 |
-| `DISK_DEVICE` | Server 페이지 Disk health 대상 (예: `/dev/sda`) |
 | `TRUSTED_PROXY_IP` | 호스트 Nginx가 앞에 있을 때만 Docker 게이트웨이(기본 `172.28.0.1`, §6) |
 | `PROXY_SHARED_SECRET` | `env:secrets` 출력. Nginx가 모든 요청에 `X-Relay-Proxy`로 붙이고, 앱은 이 값이 맞는 요청의 `X-Real-IP`만 방문자 주소로 믿는다. 같은 Docker 네트워크의 다른 컨테이너(cloudflared 등)가 앱 포트로 바로 와서 주소를 꾸미지 못한다. 바꾸면 `$C up -d app nginx` |
 | `DOCKER_LOG_MAX_SIZE`, `DOCKER_LOG_MAX_FILE` | 컨테이너 로그 회전 (기본 `10m`, `5`) |
@@ -479,24 +478,26 @@ git pull
 deploy/scripts/release.sh
 ```
 
-`release.sh`는 순서대로 다음을 한다. 하나라도 실패하면 멈추고, 점검 모드를 켠 뒤(3단계부터)에 실패하면 **점검 모드를 켠 채로** 끝나며 다음에 할 일(상태 확인 명령, 로그, 롤백)을 출력한다. 아무도 확인하지 않은 릴리스가 방문자에게 열리지 않게 하기 위해서다.
+`release.sh`는 순서대로 다음을 한다. 하나라도 실패하면 멈추고, 3단계부터 실패하면 **점검 모드를 켠 채로** 끝나며 다음에 할 일(상태 확인 명령, 로그, 롤백)을 출력한다. 아무도 확인하지 않은 릴리스가 방문자에게 열리지 않게 하기 위해서다.
 
+0. 작업 트리에 커밋하지 않은 변경이 있으면 시작하지 않는다. 이미지 태그가 커밋 이름이라 그 변경이 다른 이름으로 배포되기 때문이다(`RELEASE_ALLOW_DIRTY=1`이면 그대로 진행)
 1. DB 백업 (`DATA_DIR/backups`, 최근 14개 유지)
 2. 이미지 빌드 (태그 = git 커밋)
-3. 점검 모드 켜기 (Nginx가 503 점검 페이지를 보여 준다)
+3. 새 이미지로 `npm run migrate:pending`을 실행해 할 마이그레이션(스키마, 데이터, 스토리지 레이아웃)이 있는지 본다. 없으면 4단계를 건너뛰고 점검 모드 없이 5단계로 간다. 있거나 확인하지 못하면 점검 모드를 켠다(Nginx가 503 점검 페이지를 보여 준다)
 4. `prisma migrate deploy`, 데이터 마이그레이션(`data:migrate`), 스토리지 레이아웃(`storage:migrate`)
 5. app·worker·nginx(dav 컨테이너가 있으면 dav도) 재시작. 멈추는 컨테이너는 진행 중인 요청·작업을 `APP_STOP_GRACE_SEC`(30초)·`WORKER_STOP_GRACE_SEC`(90초) 동안 마무리한다(tini가 Node에 SIGTERM을 넘기고, Next.js 서버는 새 연결을 받지 않고 남은 응답을 끝낸 뒤 종료한다. 워커는 실행 중인 작업이 끝나면 종료한다)
-6. `/api/health`의 `status`가 `ok`가 될 때까지 확인한 뒤(`degraded`는 실패로 본다) 점검 모드를 끄고 `DATA_DIR/releases.log`에 기록. 점검 중에도 Nginx는 `/api/health`만 앱으로 넘긴다
+6. `/api/health`의 `status`가 `ok`가 될 때까지 확인한 뒤(`degraded`는 실패로 본다) 점검 모드를 끄고 `DATA_DIR/releases.log`에 기록. 점검 중에도 Nginx는 `/api/health`만 앱으로 넘긴다. 확인 주소는 compose가 Nginx를 연 곳(`NGINX_LISTEN_HOST`, `0.0.0.0`이면 `127.0.0.1`)이다
 7. 새 이미지에 `latest` 태그도 붙인다. `RELEASE_TAG` 없이 실행하는 `$C run --rm tools …`가 지금 릴리스 이미지를 쓴다.
 8. `deploy/scripts/autoclean.sh`로 옛 이미지·빌드 캐시를 정리한다([runbook.md](runbook.md#디스크-정리-autoclean)). 정리가 실패해도 릴리스는 그대로 살아 있다. 건너뛰려면 `AUTOCLEAN=0 deploy/scripts/release.sh`.
 
-방문자가 점검 페이지를 보는 시간은 3–6단계뿐이다. 빌드(2단계) 동안에는 이전 버전이 그대로 응답한다.
+방문자가 점검 페이지를 보는 시간은 마이그레이션이 있을 때의 3–6단계뿐이다. 빌드(2단계) 동안에는 이전 버전이 그대로 응답하고, 마이그레이션이 없으면 컨테이너가 바뀌는 몇 초만 끊긴다.
 
 환경 변수로 동작을 바꿀 수 있다.
 
 | 변수 | 기본 | 의미 |
 |---|---|---|
 | `RELEASE_TAG` | 현재 커밋 짧은 해시 | 이미지 태그 |
+| `RELEASE_ALLOW_DIRTY` | 0 | 1이면 커밋하지 않은 변경이 있어도 진행한다 |
 | `HEALTH_TRIES` | 30 | 헬스 체크 시도 횟수 (2초 간격, 기본 최대 1분) |
 | `AUTOCLEAN` | 1 | 0이면 옛 이미지 정리를 건너뛴다 |
 | `BACKUP_KEEP` | 14 | 남길 DB 백업 수 |
@@ -511,7 +512,7 @@ deploy/scripts/release.sh
 | 1 백업 | 아무것도 바뀌지 않았다 | `DATA_DIR/backups` 권한·디스크 여유를 확인하고 다시 실행 |
 | 2 빌드 | 이전 컨테이너가 그대로 돈다 | 빌드 로그를 확인한다. 디스크 부족이면 `deploy/scripts/autoclean.sh` |
 | 4 마이그레이션 | **점검 모드가 켜진 채로** 끝난다. 이전 앱이 그대로 돌고, 스키마는 실패한 마이그레이션 직전까지 적용됐을 수 있다 | `$C run --rm tools npx prisma migrate status`로 상태를 본다. 원인을 고친 뒤 다시 `release.sh`. 실패로 표시된 마이그레이션은 `npx prisma migrate resolve --rolled-back <이름>`으로 정리한 뒤 다시 적용한다. 데이터·스토리지 마이그레이션은 저장된 커서·저널에서 이어서 실행된다. 이전 릴리스를 그대로 다시 열어도 되면(스키마 변경은 expand라 이전 앱이 동작한다) `rm deploy/maintenance/on` |
-| 5–6 재시작·헬스 체크 | 새 컨테이너가 떠 있지만 응답이 없거나 `degraded`다. **점검 모드가 켜진 채로** 끝난다(`releases.log`에 기록하지 않고 `latest` 태그도 옮기지 않는다) | `$C logs --tail 200 app worker`로 원인을 본다. 되돌리려면 `deploy/scripts/rollback.sh`(아래). 고쳐서 다시 `release.sh`를 실행해도 된다 |
+| 5–6 재시작·헬스 체크 | 새 컨테이너가 떠 있지만 응답이 없거나 `degraded`다. **점검 모드를 켜고**(마이그레이션이 없어 꺼져 있었어도) 끝난다(`releases.log`에 기록하지 않고 `latest` 태그도 옮기지 않는다) | `$C logs --tail 200 app worker`로 원인을 본다. 되돌리려면 `deploy/scripts/rollback.sh`(아래). 고쳐서 다시 `release.sh`를 실행해도 된다 |
 
 ### 롤백
 
@@ -582,7 +583,7 @@ My Profile에서 API 토큰을 만들고(읽기만: `files:read`, 쓰기까지: 
 ## 9. 참고
 
 - **Server 페이지 지표**: app이 컨테이너 안에서 잰다. CPU 사용률과 메모리는 컨테이너도 호스트의 `/proc` 값을 보므로 호스트와 거의 같다. 네트워크는 컨테이너 인터페이스 기준이라 RelayFiles 트래픽만 잡힌다(대역폭 그래프의 목적에 맞다). 대역폭과 디스크 read/write 그래프는 worker가 `METRICS_SAMPLE_INTERVAL_SEC`마다 기록한 최근 48시간을 시간당 막대로 보여준다. 디스크 값은 `/proc/diskstats`(네임스페이스가 없어 컨테이너에서도 호스트 값)에서 `/sys/block/<이름>/device`가 있는 물리 디스크만 잡으므로 다른 프로그램의 I/O도 포함된다.
-- **Disk health**: `smartctl`은 장치 접근과 root 권한이 필요해서 컨테이너에서는 기본으로 "Unavailable"이 표시된다. SMART 상태는 호스트에서 `sudo smartctl -d sat -H /dev/sdX`로 확인한다. 앱에 보여야 한다면 app 서비스에 `devices`, `cap_add: [SYS_RAWIO]`, root 실행이 필요하므로 권장하지 않는다.
+- **디스크 SMART**: Server 페이지는 SMART를 읽지 않는다(컨테이너에서 장치 접근과 root 권한이 필요하다). 호스트에서 `sudo smartctl -d sat -H /dev/sdX`로 확인한다.
 - **두 번째 SSD**: `volume:init -- <경로>`가 Nginx location(`deploy/nginx/volumes/`)을 만들고, 마운트는 `deploy/docker-compose.volumes.yml` 오버레이로 추가한다. 절차와 계정 이동은 [runbook.md](runbook.md#볼륨-추가교체).
 - **디스크 이전**: §1의 폴더 하나가 서비스 전체다. 새 서버에서 디스크를 옛 서버와 같은 경로(예: `/mnt/RuthVault2T`)에 마운트하고, 저장소와 `.env`를 옮긴 뒤 `sudo deploy/scripts/setup-docker.sh` → `deploy/scripts/release.sh`를 실행한다. DB에는 볼륨의 절대경로(`StorageVolume.mountPath`)가 저장되므로 경로가 바뀌면 안 된다. 옮기기 전에 `deploy/scripts/backup.sh`로 덤프를 남기고 `$C stop`으로 멈춘다. PostgreSQL 데이터 폴더는 같은 메이저 버전(16)과 같은 CPU 아키텍처에서만 그대로 열린다. 아키텍처가 다르면(예: Raspberry Pi arm64 → x86_64) `DATA_DIR/pg`를 비우고 `pg_restore`로 덤프를 복원한다([runbook.md](runbook.md)).
 - **TLS 인증서 만료일**: Cloudflare를 쓰면 앞단 인증서는 Cloudflare가 관리한다. 서버에서 직접 TLS를 쓰는 경우에만 `TLS_CERT_PATH`를 지정한다.

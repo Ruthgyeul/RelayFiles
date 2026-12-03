@@ -31,6 +31,13 @@ export async function backupCounts(db: DbClient): Promise<BackupCounts> {
   return { accounts, nodes, publicLinks };
 }
 
+/** Names of the finished SQL migrations; throws when the database has no migrations table yet. */
+export async function appliedMigrations(db: DbClient): Promise<string[]> {
+  const rows = await db.$queryRaw<{ name: string }[]>`
+    SELECT migration_name AS name FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`;
+  return rows.map((row) => row.name);
+}
+
 /** Name of the newest finished migration in a database, or null when it has none (an empty restore). */
 export async function lastAppliedMigration(db: DbClient): Promise<string | null> {
   try {

@@ -39,18 +39,30 @@ status_ok() {
   sed 's/"components":{[^}]*}//' <<< "$1" | grep -q '"status":"ok"'
 }
 
-# health_ok URL → status_ok for the health endpoint at URL.
+# health_curl → curl arguments (one per line) for /api/health through Nginx where compose publishes
+# it: NGINX_LISTEN_HOST, or loopback when that is 0.0.0.0 (every address). The request names the
+# host 127.0.0.1, which Nginx serves whatever SERVER_NAME is, while it connects to that address.
+health_curl() {
+  local host port
+  host="$(env_value NGINX_LISTEN_HOST 0.0.0.0)"
+  port="$(env_value NGINX_LISTEN_PORT 80)"
+  [ "$host" != 0.0.0.0 ] || host=127.0.0.1
+  printf '%s\n' --connect-to "127.0.0.1:$port:$host:$port" "http://127.0.0.1:$port/api/health"
+}
+
+# health_ok → status_ok for /api/health (health_curl).
 health_ok() {
-  local body
-  body="$(curl -fsS "$1")" || return 1
+  local body args
+  mapfile -t args < <(health_curl)
+  body="$(curl -fsS "${args[@]}")" || return 1
   status_ok "$body"
 }
 
-# wait_healthy URL → health_ok every 2 s until it passes (true) or HEALTH_TRIES (default 30) run out.
+# wait_healthy → health_ok every 2 s until it passes (true) or HEALTH_TRIES (default 30) run out.
 wait_healthy() {
   local _
   for _ in $(seq 1 "${HEALTH_TRIES:-30}"); do
-    if health_ok "$1"; then return 0; fi
+    if health_ok; then return 0; fi
     sleep 2
   done
   return 1

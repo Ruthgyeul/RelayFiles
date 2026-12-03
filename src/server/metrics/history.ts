@@ -8,7 +8,8 @@ import { redis } from "../redis";
 /** Written by the worker; read by the Server page. Redis holds only what can be measured again. */
 const HISTORY_KEY = "metrics:net-out";
 const DISK_KEY = "metrics:disk-io";
-const HEARTBEAT_KEY = "jobs:heartbeat";
+/** Refreshed by the maintenance worker; scripts/worker-health.mjs reads it by this name. */
+export const HEARTBEAT_KEY = "jobs:heartbeat";
 const CLEANUP_KEY = "jobs:cleanup:last";
 
 const sampleSchema = z.object({ at: z.string(), outPerSec: z.number() });

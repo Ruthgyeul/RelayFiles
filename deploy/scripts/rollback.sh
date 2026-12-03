@@ -10,7 +10,6 @@ set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 
 FLAG="$ROOT/deploy/maintenance/on"
-PORT="$(env_value NGINX_LISTEN_PORT 80)"
 RELEASES="$(env_value DATA_DIR /srv/relayfiles)/releases.log"
 
 # The tag the app container runs now (empty when it is not running).
@@ -42,7 +41,7 @@ log "Rolling ${SERVICES[*]} back: ${CURRENT:-not running} → $TARGET"
 RELEASE_TAG="$TARGET" "${COMPOSE[@]}" "${PROFILES[@]}" up -d --no-build "${SERVICES[@]}"
 
 log "Health check"
-if ! wait_healthy "http://127.0.0.1:$PORT/api/health"; then
+if ! wait_healthy; then
   echo "$TARGET did not become healthy either; maintenance mode is left as it is." >&2
   echo "Logs: ${COMPOSE[*]} logs --tail 200 ${SERVICES[*]}" >&2
   exit 1

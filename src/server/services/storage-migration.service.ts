@@ -18,6 +18,9 @@ import { endMaintenanceHold, finishAccountMove, startAccountMove, startMaintenan
 import { trashRetentionHours } from "../storage/trash-retention";
 
 type Log = (message: string) => void;
+
+/** Volumes storage:migrate brings to the current layout (an OFFLINE one is migrated once it is back). */
+export const MIGRATED_VOLUME_STATES = ["ACTIVE", "READONLY", "DRAINING"] as const;
 const exists = (path: string) => stat(path).then(() => true, () => false);
 
 /** Files of an account's folder that differ from `hashed` now: added, removed or resized since it was hashed. */

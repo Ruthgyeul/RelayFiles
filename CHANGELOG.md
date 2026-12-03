@@ -42,6 +42,9 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Changed
 
+- `release.sh` shows the maintenance page only when the new code has something to migrate (`npm run migrate:pending`: schema, data or storage layout). Otherwise the old containers keep serving until the new ones replace them
+- `release.sh` refuses a checkout with uncommitted changes (`RELEASE_ALLOW_DIRTY=1` to go ahead), and `release.sh`/`rollback.sh` check health on the address compose publishes Nginx on (`NGINX_LISTEN_HOST`)
+- The worker health check (`npm run worker:health`, compose healthcheck, k3s livenessProbe) is plain Node reading one Redis key instead of loading the app's code through tsx every minute
 - Uploads send up to 3 files of a batch at once (`UPLOAD.parallelFiles`), so folders of many small files finish sooner; pausing, resuming and cancelling work on every file being sent
 - File lists re-render only the rows that change: selecting a file, or an upload making progress, no longer redraws every other row of a large folder
 - `BACKUP_KEEP`, `IMAGE_KEEP` and `BUNDLE_KEEP` (backups, release images and systemd bundles kept) can be set in `.env`; a value given on the command line still wins
@@ -59,6 +62,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Removed
 
+- The "Disk health" row of the Server page and `DISK_DEVICE`: the app containers cannot read SMART data, so it always said "unavailable". `smartmontools` is no longer in the app image; check SMART on the host (`sudo smartctl -H <disk>`)
 - The systemd deployment (`deploy/systemd`, `deploy/scripts/systemd`, the host Nginx templates, `docs/deploy-systemd.md`) and `BUNDLE_KEEP`: Docker Compose is the main deployment and k3s stays; `docs/upgrade/v1.6.0.md` moves a systemd server to Compose (`npm run env:check` warns if `BUNDLE_KEEP` is still set)
 - The server color theme picker: every page uses Slate Sky, and `DEFAULT_THEME` is no longer read (`npm run env:check` warns if it is still set)
 
