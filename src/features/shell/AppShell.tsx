@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE } from "@/shared/hooks/useNotice";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { NewTokenDialog } from "@/features/account/NewTokenDialog";
@@ -101,7 +102,7 @@ export function AppShell({ announcement, children }: { announcement: Announcemen
         }}
         onCreated={shell.accountCreated}
       />
-      <NewTokenDialog account={shell.tokenToSave} onDone={shell.finishSaveToken} onCopied={(copied) => shell.notify(copied ? "Token copied" : COPY_FAILED)} />
+      <NewTokenDialog account={shell.tokenToSave} onDone={shell.finishSaveToken} onCopied={(copied) => (copied ? shell.notify("Token copied") : shell.notify(COPY_FAILED, ERROR_NOTICE))} />
       <ReauthGate />
       <Toasts />
     </PageTitleContext>

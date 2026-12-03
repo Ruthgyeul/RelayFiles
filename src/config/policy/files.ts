@@ -107,6 +107,12 @@ export const UPLOAD = {
    * to continue, newest first, before it sends the file from the start.
    */
   resumeCandidates: 3,
+  /**
+   * Files of one batch a browser sends at the same time. Small files finish faster this way (each
+   * waits on round trips, not bandwidth); keep it low enough that NGINX_TUS_RATE_PER_MIN still
+   * fits a batch of small files.
+   */
+  parallelFiles: 3,
   /** tus chunk size; stays below Cloudflare's 100 MB request limit. */
   chunkSizeMb: 50,
   /** Upper bound of UPLOAD_CHUNK_SIZE_MB: a chunk plus tus headers must fit NGINX.maxBodyMb. */

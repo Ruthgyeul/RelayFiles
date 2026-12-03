@@ -42,6 +42,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Changed
 
+- Uploads send up to 3 files of a batch at once (`UPLOAD.parallelFiles`), so folders of many small files finish sooner; pausing, resuming and cancelling work on every file being sent
 - File lists re-render only the rows that change: selecting a file, or an upload making progress, no longer redraws every other row of a large folder
 - `BACKUP_KEEP`, `IMAGE_KEEP` and `BUNDLE_KEEP` (backups, release images and systemd bundles kept) can be set in `.env`; a value given on the command line still wins
 - A video without a thumbnail loads its first frame only when its row comes near the screen, so a large folder of such videos no longer opens one request per row at once
@@ -63,7 +64,9 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 ### Fixed
 
 - The daily cleanup queues virus scans and thumbnails again when their job was lost (Redis down, attempts used up), runs each step on its own so one failure no longer skips the rest, and names failed steps on the Server page; files still waiting for their scan or found infected are never decoded for thumbnails
+- WebDAV: a request whose target is not a URL gets 400 instead of stopping the server, a PUT that takes longer than 5 minutes is no longer cut off (a silent connection closes after an hour instead), bodies the server throws away (PROPFIND, LOCK, PROPPATCH) are capped with 413, and an answer that leaves a body unread closes the connection
 - k3s: every container asks the scheduler for CPU and memory (`K3S_*_REQUEST`), so the app, the worker and a rolling update fit on the storage node together, PostgreSQL and Redis get a priority class that keeps them from being evicted first, and Nginx runs with a read-only root, a memory limit and a liveness probe
+- Error notices look like errors (warning mark instead of a check), stay longer, can be closed, wrap on narrow screens and are read out by screen readers; an error in an app page shows inside the app instead of replacing it with the uploads panel
 - Dragging a selected item moves only the selected items the list shows: items a search or filter hides no longer move along with it
 - Uploads, moves, copies, renames and deletes read where things are on disk only once the folders above them are locked: renaming a folder while a file was being hashed or copied could leave the file on the disk under the old folder name, out of step with the database
 - Folder auto clean checks each file again once it is locked: a file moved out of the folder or changed after the daily run chose it stays where it is
@@ -108,9 +111,13 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 - Uploads: one file per batch slot, hidden characters in names are rejected, a resumable upload is no longer counted twice, share links survive a replace, and chunks are dropped when finalizing fails
 - Storage writes are serialized with volume moves, layout migrations and fsck
 - Viewer: every literal `>` in converted subtitle cues is escaped; a subtitle read is not logged as a view
+- A file sent through an upload link is counted against the link in the same step that places it, so a failed count can no longer make the visitor's retry store the file twice as "name (2)"
 
 ### Security
 
+- Sign-ups are also limited per network (IPv4 /24, IPv6 /48, `SIGNUPS_PER_NETWORK_HOUR`, default 30 an hour), so changing addresses inside one range no longer gets around the per-address limit
+- New share and upload link passwords need at least 8 characters; passwords set earlier keep working
+- `npm run env:check` in production and the Server page's sign-up card warn when sign-ups are open and `ANON_TOTAL_QUOTA_GB` is empty
 - Nginx access logs (all three deployments) no longer record share and upload link ids, WebDAV paths or query strings: those parts are logged as `:id` and `/dav/:path`
 - `minimatch` under `archiver` (zip downloads) is held at 11.0.9 or later, past its pattern denial-of-service advisory
 - Next.js 16.4.6: fixes the advisories for 16.4.4 and earlier (cache disclosure across root params and `use cache` arguments, the image optimizer's SVG check, response injection in self-hosted apps that forward fetched responses)

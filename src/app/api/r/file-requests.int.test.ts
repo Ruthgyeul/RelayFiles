@@ -113,12 +113,12 @@ describe("upload-only links", () => {
 
   it("asks for the password before showing the form or taking files", async () => {
     const m = await member();
-    const request = await requestFor(m, { password: "hunter2" });
+    const request = await requestFor(m, { password: "hunter22" });
     const visitor: Visitor = { ip: randomTestIp() };
     expect((await visit<FileRequestView>(view, request.id, visitor)).json.data.status).toBe("locked");
     expect((await visit(prepare, request.id, visitor, { files: [{ name: "a.txt", size: 1 }] })).status).toBe(401);
     expect((await visit(unlock, request.id, visitor, { password: "wrong" })).status).toBe(403);
-    expect((await visit(unlock, request.id, visitor, { password: "hunter2" })).status).toBe(200);
+    expect((await visit(unlock, request.id, visitor, { password: "hunter22" })).status).toBe(200);
     expect((await visit<FileRequestView>(view, request.id, visitor)).json.data.status).toBe("open");
 
     const plan = (await visit<RequestUploadPlan>(prepare, request.id, visitor, { files: [{ name: "a.txt", size: 1 }] })).json.data;
@@ -130,13 +130,13 @@ describe("upload-only links", () => {
 
   it("shares the password guess budget across the addresses of a network", async () => {
     const m = await member();
-    const request = await requestFor(m, { password: "letmein" });
+    const request = await requestFor(m, { password: "let me in" });
     const net = `203.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}`;
     for (let attempt = 0; attempt < SHARE.unlockNetworkMaxAttempts; attempt++) {
       expect((await visit(unlock, request.id, { ip: `${net}.${attempt % 250}` }, { password: "wrong" })).status).toBe(403);
     }
-    expect((await visit(unlock, request.id, { ip: `${net}.251` }, { password: "letmein" })).status).toBe(429);
-    expect((await visit(unlock, request.id, { ip: randomTestIp() }, { password: "letmein" })).status).toBe(200);
+    expect((await visit(unlock, request.id, { ip: `${net}.251` }, { password: "let me in" })).status).toBe(429);
+    expect((await visit(unlock, request.id, { ip: randomTestIp() }, { password: "let me in" })).status).toBe(200);
   });
 
   it("keeps to its file count even when uploads start together", async () => {

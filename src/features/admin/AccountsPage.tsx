@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE } from "@/shared/hooks/useNotice";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { AdminAccounts, ManageInput } from "@/contracts/admin";
@@ -72,7 +73,7 @@ export function AccountsPage({ data }: { data: AdminAccounts }) {
       notify(await action());
       router.refresh();
     } catch (caught) {
-      notify(errorMessage(caught));
+      notify(errorMessage(caught), ERROR_NOTICE);
     } finally {
       setBusy(false);
     }
@@ -140,7 +141,7 @@ export function AccountsPage({ data }: { data: AdminAccounts }) {
             now={now}
             mounted={mounted}
             onCopyId={() => {
-              void copyText(account.id).then((copied) => notify(copied ? "ID copied" : COPY_FAILED));
+              void copyText(account.id).then((copied) => (copied ? notify("ID copied") : notify(COPY_FAILED, ERROR_NOTICE)));
             }}
             onManage={() => setManageId(account.id)}
             onDelete={() => setDeleteId(account.id)}

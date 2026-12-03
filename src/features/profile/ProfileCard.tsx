@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE } from "@/shared/hooks/useNotice";
 import type { ProfileData } from "@/contracts/profile";
 import { daysLeftUntil, retentionText } from "@/domain/account";
 import { formatLongDate } from "@/domain/format";
@@ -35,7 +36,7 @@ export function ProfileCard({ account }: { account: ProfileData["account"] }) {
               type="button"
               title="Copy ID"
               onClick={() => {
-                void copyText(account.id).then((copied) => notify(copied ? "ID copied" : COPY_FAILED));
+                void copyText(account.id).then((copied) => (copied ? notify("ID copied") : notify(COPY_FAILED, ERROR_NOTICE)));
               }}
               className="flex items-center gap-1.5 border-0 bg-transparent p-0 font-mono text-[13px] text-t3"
             >

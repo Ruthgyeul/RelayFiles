@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE } from "@/shared/hooks/useNotice";
 import { useRouter } from "next/navigation";
 import { useApiQuery } from "@/shared/hooks/useApiQuery";
 import { COPY_FAILED, copyText } from "@/shared/lib/clipboard";
@@ -29,7 +30,7 @@ export function LastUploadCard() {
         <button
           type="button"
           onClick={() => {
-            void copyText(url).then((copied) => notify(copied ? "Link copied · private, only you can open it" : COPY_FAILED));
+            void copyText(url).then((copied) => (copied ? notify("Link copied · private, only you can open it") : notify(COPY_FAILED, ERROR_NOTICE)));
           }}
           className="flex h-10 items-center gap-1.5 rounded-[10px] border border-accent bg-accent px-4 text-[14px] font-bold text-on-accent"
         >

@@ -33,6 +33,16 @@ export function nextExpiry(previous: { expiry: string; expAt: number | null }, c
 
 /** Longest share password accepted (argon2 hashes any length; this bounds request size). */
 export const MAX_SHARE_PASSWORD_LENGTH = 128;
+/**
+ * Shortest new password for a share or upload link: the unlock limits slow guessing, a short
+ * password still falls to a patient one. Passwords set before this rule keep working.
+ */
+export const MIN_SHARE_PASSWORD_LENGTH = 8;
+
+/** A password being typed that cannot be saved yet ("" means none, which is allowed). */
+export function isShortSharePassword(password: string): boolean {
+  return password.length > 0 && password.length < MIN_SHARE_PASSWORD_LENGTH;
+}
 /** Longest note shown on a share page. */
 export const MAX_SHARE_NOTE_LENGTH = 2_000;
 /** Most downloads a link can be limited to. */

@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE } from "@/shared/hooks/useNotice";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import type { FavoriteFolderDto, FavoritesView } from "@/contracts/favorites";
@@ -44,12 +45,12 @@ export function useFavoriteDialogs({ view, onChanged }: Options) {
       const done = await action();
       close();
       if (typeof done === "string") notify(done);
-      else notify(done.message, done.undo);
+      else notify(done.message, { action: done.undo });
       onChanged();
       router.refresh();
     } catch (caught) {
       if (onError) onError(errorMessage(caught));
-      else notify(errorMessage(caught));
+      else notify(errorMessage(caught), ERROR_NOTICE);
     } finally {
       setBusy(false);
     }
@@ -64,7 +65,7 @@ export function useFavoriteDialogs({ view, onChanged }: Options) {
       try {
         setDeleting({ folder, inside: (await favoritesApi.favoritesInside(folder.id)).favorites });
       } catch (caught) {
-        notify(errorMessage(caught));
+        notify(errorMessage(caught), ERROR_NOTICE);
       }
     },
   };

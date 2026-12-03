@@ -1,5 +1,6 @@
 "use client";
 
+import type { Notify } from "@/shared/hooks/useNotice";
 import { useEffect, useRef } from "react";
 import { isTypingTarget } from "@/features/shortcuts/shortcuts";
 
@@ -16,7 +17,7 @@ export interface ViewerKeyActions {
   close: () => void;
   /** The full-screen mobile viewer is not a Modal, so it closes itself on Escape. */
   small: boolean;
-  notify: (message: string) => void;
+  notify: Notify;
   slideshow: { available: boolean; toggle: () => void };
 }
 

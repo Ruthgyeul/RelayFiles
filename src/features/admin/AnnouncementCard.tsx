@@ -1,5 +1,6 @@
 "use client";
 
+import type { Notify } from "@/shared/hooks/useNotice";
 import { useState } from "react";
 import { ANNOUNCEMENT_LEVELS, MAX_ANNOUNCEMENT_LENGTH, type AnnouncementDto, type AnnouncementLevel } from "@/contracts/server-settings";
 import { formatDateTime } from "@/domain/format";
@@ -14,7 +15,7 @@ interface AnnouncementCardProps {
   busy: boolean;
   onPublish: (text: string, level: AnnouncementLevel) => void;
   onTakeDown: () => void;
-  notify: (message: string) => void;
+  notify: Notify;
 }
 
 /** Announcement editor (design Server page): text, level, Publish and Take down. */

@@ -59,7 +59,8 @@ location ^~ /dav/ {
     # A PUT is a whole file in one request: the server checks the size limit and quota.
     client_max_body_size 0;
     proxy_buffering off;
-    proxy_set_header Host $http_host;
+    # $host, not $http_host: the name Nginx matched (lowercase, without a port), never what the client typed.
+    proxy_set_header Host $host;
     proxy_set_header X-Real-IP $relay_client_ip;
     proxy_set_header CF-Connecting-IP "";
     proxy_set_header X-Relay-Proxy "${PROXY_SHARED_SECRET}";

@@ -1,5 +1,6 @@
 "use client";
 
+import { ERROR_NOTICE, type Notify } from "@/shared/hooks/useNotice";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { cn } from "@/shared/lib/cn";
@@ -28,7 +29,7 @@ export function ExpiredCard() {
 }
 
 /** Private link; the owner previewing it can make it public right here. */
-export function PrivateCard({ ownerNodeId, notify }: { ownerNodeId: string | null; notify: (message: string) => void }) {
+export function PrivateCard({ ownerNodeId, notify }: { ownerNodeId: string | null; notify: Notify }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const makePublic = async (nodeId: string) => {
@@ -38,7 +39,7 @@ export function PrivateCard({ ownerNodeId, notify }: { ownerNodeId: string | nul
       notify("Now public");
       router.refresh();
     } catch (caught) {
-      notify(errorMessage(caught));
+      notify(errorMessage(caught), ERROR_NOTICE);
     } finally {
       setBusy(false);
     }
