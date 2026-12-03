@@ -63,6 +63,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 ### Fixed
 
 - WebDAV: a request whose target is not a URL gets 400 instead of stopping the server, a PUT that takes longer than 5 minutes is no longer cut off (a silent connection closes after an hour instead), bodies the server throws away (PROPFIND, LOCK, PROPPATCH) are capped with 413, and an answer that leaves a body unread closes the connection
+- k3s: every container asks the scheduler for CPU and memory (`K3S_*_REQUEST`), so the app, the worker and a rolling update fit on the storage node together, PostgreSQL and Redis get a priority class that keeps them from being evicted first, and Nginx runs with a read-only root, a memory limit and a liveness probe
 - Dragging a selected item moves only the selected items the list shows: items a search or filter hides no longer move along with it
 - Uploads, moves, copies, renames and deletes read where things are on disk only once the folders above them are locked: renaming a folder while a file was being hashed or copied could leave the file on the disk under the old folder name, out of step with the database
 - Folder auto clean checks each file again once it is locked: a file moved out of the folder or changed after the daily run chose it stays where it is
