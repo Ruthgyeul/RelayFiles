@@ -2,11 +2,12 @@
 
 import { memo, type ReactNode } from "react";
 import { cn } from "@/shared/lib/cn";
+import { fileUrls } from "@/shared/lib/files-api";
 import { BusyPill } from "@/shared/ui/BusyPill";
+import { FolderCover } from "@/shared/ui/FolderCover";
 import { Pill } from "@/shared/ui/Pill";
 import { Icon } from "@/shared/ui/icon/Icon";
 import { kindOf } from "@/shared/ui/node-kind";
-import { FolderCover } from "./FolderCover";
 import { MediaThumb, ResumeBar } from "./MediaThumb";
 import { MenuButton } from "./ItemButtons";
 import { itemMeta, NAME_BUTTON, type CardProps } from "./item-props";
@@ -33,7 +34,7 @@ export const NodeCard = memo(function NodeCard({ item, parentPath, selected, onT
         {media ? (
           <MediaThumb item={item} onOpen={onPreview} />
         ) : item.cover ? (
-          <FolderCover key={item.cover} cover={item.cover} fallback={icon} />
+          <FolderCover key={item.cover} src={fileUrls.thumb(item.cover)} fallback={icon} />
         ) : (
           <>
             {icon}

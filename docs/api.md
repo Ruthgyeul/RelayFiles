@@ -62,7 +62,7 @@
 | `POST` | `/api/auth/switch` | `{ accountId }` → `SessionState`. 이 기기에 로그인한 다른 계정을 활성화 |
 | `POST` | `/api/auth/signout` | `{ accountId? }`(기본: 활성 계정) → `SessionState`. 세션을 DB에서 폐기 |
 | `GET` | `/api/me/token?accountId=` | 이 기기에 로그인한 계정(기본: 활성 계정)의 전체 토큰(`cache-control: no-store`). 다른 기기의 계정은 404. 최근 로그인·재인증이 필요하다(`REAUTH_REQUIRED`). 관리자 계정 토큰 보기는 감사 로그에 남는다 |
-| `GET` | `/api/folders/:id` | `id` = `root` 또는 폴더 id. `FolderView { folder, isRoot, path, effectiveVisibility, children, favoriteCount?, allFileCount? }`. 폴더 항목은 하위 전체 크기(`size`)와 직계 항목 수(`itemCount`)를 담는다. 하위 폴더 항목은 Grid 뷰 표지로 쓸 사진·영상 id(`cover`, 썸네일이 있는 파일 중 가장 먼저 업로드된 것, `FOLDER_COVER.maxDepth`(3)단계까지, 디스크에 없는 파일·검사 전·실패한 방문자 업로드 제외)를 담는다(없으면 생략). 썸네일은 `/api/files/:cover/thumb`. 각 항목의 `busy`는 공유 링크 다운로드 혼잡도 배지(`Busy`/`Server busy`/`Downloads paused`, 없으면 null), 즐겨찾기에 있으면 `favorite: true`. 루트만 `favoriteCount`(Favorites 항목 수)와 `allFileCount`(All Files에 나오는 파일 수)를 담는다. 다른 계정 폴더는 404 |
+| `GET` | `/api/folders/:id` | `id` = `root` 또는 폴더 id. `FolderView { folder, isRoot, path, effectiveVisibility, children, favoriteCount?, allFileCount? }`. 폴더 항목은 하위 전체 크기(`size`)와 직계 항목 수(`itemCount`)를 담는다. 하위 폴더 항목은 Grid 뷰 표지로 쓸 사진·영상 id(`cover`)와 표지 방식(`coverMode: auto\|file\|icon`)을 담는다. `auto`는 썸네일이 있는 파일 중 가장 먼저 업로드된 것(`FOLDER_COVER.maxDepth`(3)단계까지, 디스크에 없는 파일·검사 전·실패한 방문자 업로드 제외), `file`은 지정한 파일(그 파일이 더 이상 조건에 맞지 않거나 폴더 밖으로 옮겨졌으면 `auto`처럼 고른다), `icon`은 표지 없음. 표지가 없으면 `cover`를 생략한다. 썸네일은 `/api/files/:cover/thumb`. 검색·Favorites·Shared by me 등 폴더 경로가 붙는 목록의 폴더 항목도 같은 `cover`를 담는다. 각 항목의 `busy`는 공유 링크 다운로드 혼잡도 배지(`Busy`/`Server busy`/`Downloads paused`, 없으면 null), 즐겨찾기에 있으면 `favorite: true`. 루트만 `favoriteCount`(Favorites 항목 수)와 `allFileCount`(All Files에 나오는 파일 수)를 담는다. 다른 계정 폴더는 404 |
 | `POST` | `/api/folders` | `{ parentId, name }` → 201 `{ folder, requestedName, renamed }`. DB와 볼륨에 함께 만든다. 이름이 겹치면 `Name (2)`로 만들고 `renamed: true` |
 | `GET` | `/api/nodes/:id` | Properties 대화상자 정보: 항목, 위치(루트→부모 이름), 실제 공개 범위, 폴더면 하위 파일·폴더 수 |
 | `GET` | `/api/folders/tree` | 계정의 모든 폴더 `{ id, name, parentId }`(이동·복사 대상 선택) |
@@ -79,6 +79,7 @@
 | `GET` | `/api/nodes/:id/auto-clean[?days=1–3650&basis=created\|modified]` | 폴더 자동 정리 규칙 → `AutoCleanView { rule: { olderThanDays, basis } \| null, due }`. `due`는 쿼리로 준 규칙(없으면 저장된 규칙)이 지금 옮길 파일 수(폴더 바로 아래 파일만). 루트는 400, 다른 계정의 폴더는 404 |
 | `PUT` | `/api/nodes/:id/auto-clean` | `{ olderThanDays, basis }` 저장 → `AutoCleanView`. 매일 정리 작업이 다음 실행부터 오래된 파일을 Recently deleted로 옮긴다 |
 | `DELETE` | `/api/nodes/:id/auto-clean` | 규칙 끄기 → `{ removed: true }`(이미 옮겨진 파일은 Recently deleted에 그대로) |
+| `PUT` | `/api/nodes/:id/cover` | 폴더 표지 지정 `{ mode: "auto" }` · `{ mode: "icon" }` · `{ mode: "file", fileId }` → `NodeItem`. `file`은 그 폴더 아래 `FOLDER_COVER.maxDepth`(3)단계 안의 사진·영상만(아니면 400). `id` = `root`는 400, 다른 계정의 폴더·파일은 404. 설정은 복사본(지정 파일은 그 복사본으로)과 Recently deleted 복원에도 이어진다 |
 | `GET` | `/api/nodes/:id/versions` | 파일의 이전 버전, 최신순 `FileVersionDto[] { id, size, mime, modifiedAt, replacedAt, expiresAt }`. 덮어쓰기 업로드가 만든다(`FILE_VERSIONS_DAYS` 동안 보관, 용량에 포함). 폴더나 다른 계정의 파일은 404 |
 | `GET` | `/api/nodes/:id/versions/:vid/content` | 이전 버전 다운로드(첨부, 파일 이름 그대로, Range·ETag 지원) |
 | `POST` | `/api/nodes/:id/versions/:vid/restore` | 이전 버전을 현재 파일로 되돌린다 → `{ nodeId }`. 현재 내용은 버전이 되고, 덮어쓰기처럼 새 node id가 공유 링크·설정·태그·즐겨찾기·버전을 이어받는다. 그사이 파일이 바뀌었으면 409 |
@@ -247,7 +248,7 @@ ShareX 예: Request URL `https://<도메인>/api/v1/files?name={filename}`, Meth
 | `GET`·`HEAD` | `/api/share/:linkId/files/:id/stream` | 방문자 재생·보기. 처음 요청만 "Played/Viewed"로 기록(30분 중복 제거). 다운로드 한도나 첫 다운로드 후 삭제가 걸린 파일은 브라우저마다 한 번 다운로드로 센다(`rf_dv` 쿠키). `?transcode=1`은 소유자 `stream`과 같은 변환 |
 | `GET`·`HEAD` | `/api/share/:linkId/files/:id/preview` | 뷰어용 이미지(WebP 미리보기, 메타데이터 없음, 없으면 `stream`과 같은 응답). "Viewed" 기록, 다음 사진 미리 받기(`x-relayfiles-prefetch` 헤더)는 세지 않는다 |
 | — | 만료로 지워진 링크 | 만료(자체 만료일, 첫 다운로드 후 삭제, 계정 삭제일)로 항목이 정리되면 그 링크와 하위 항목의 링크를 `LinkTombstone`에 `SHARE.tombstoneDays`(90일) 동안 남긴다. 그동안 `/d/<linkId>`는 "This link has expired" 카드, 파일 요청은 410. 존재한 적 없는 링크나 새 링크로 바뀐 옛 링크는 계속 404 |
-| `GET` | `/api/share/:linkId/files/:id/thumb` | 목록 미리보기(WebP, 메타데이터 없음). 재생과 같은 접근 검사(만료 410, 잠김 401, 비공개 404)이고 Stream only 링크에서도 허용. 세거나 기록하지 않는다. 썸네일이 아직 없으면 404 |
+| `GET` | `/api/share/:linkId/files/:id/thumb` | 목록 미리보기(WebP, 메타데이터 없음). 공유 페이지의 폴더 항목 `cover`(표지 파일 id)도 이 주소로 보인다. 표지는 방문자가 볼 수 있는 파일(비공개·비밀번호·만료된 하위 항목 제외)에서만 고른다. 재생과 같은 접근 검사(만료 410, 잠김 401, 비공개 404)이고 Stream only 링크에서도 허용. 세거나 기록하지 않는다. 썸네일이 아직 없으면 404 |
 | `GET`·`HEAD` | `/api/share/:linkId/files/:id/download` | 방문자 다운로드. 파일, 링크, 경로 위의 한도·첫 다운로드 후 삭제 항목의 다운로드 수 +1(이어받기 허가는 `rf_dv` 쿠키, `If-Range`가 ETag와 다르면 파일 전체로 판단), "Downloaded" 기록, 10분 창 혼잡도에 반영. 5회 이상이면 속도 제한(`X-Accel-Limit-Rate` 또는 앱 스로틀), 10회 이상이면 429 + `Retry-After`. 경로 위 항목(링크의 항목과 그 위 폴더, 파일 자신)의 일일 트래픽 한도나 계정의 `SHARE_DAILY_BYTES_CAP_GB`를 다 쓰면 429 + `Retry-After`(UTC 자정까지, `stream`·`zip`도 같다). Stream only 링크는 403. HEAD는 확인만 하고 세지 않는다 |
 | `GET`·`HEAD` | `/api/share/:linkId/zip?folder=id` | "Download all": 방문자가 볼 수 있는 내용만 zip으로. HEAD는 확인만(세지 않음, 주소당 1분에 30회). 항목이 `SHARE.zipMaxItems`(100,000)를 넘으면 413 |
 

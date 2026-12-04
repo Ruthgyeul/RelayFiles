@@ -1,6 +1,6 @@
 import "server-only";
 import { MEDIA } from "@/config/policy";
-import type { NodeItem, Visibility } from "@/contracts/nodes";
+import type { CoverMode, NodeItem, Visibility } from "@/contracts/nodes";
 import { bytesToGb } from "@/domain/traffic";
 import { kindFromMime } from "@/domain/upload";
 import type { NodeRow } from "../repositories/node.repo";
@@ -8,6 +8,11 @@ import type { NodeRow } from "../repositories/node.repo";
 /** A row's visibility as the API names it, and back. */
 export const VISIBILITY: Record<NodeRow["visibility"], Visibility> = { INHERIT: "inherit", PRIVATE: "private", PUBLIC: "public" };
 export const VISIBILITY_TO_DB = { inherit: "INHERIT", private: "PRIVATE", public: "PUBLIC" } as const satisfies Record<Visibility, NodeRow["visibility"]>;
+
+/** A folder's cover mode as the API names it, and back. */
+export const COVER_MODE: Record<NonNullable<NodeRow["coverMode"]>, CoverMode> = { FILE: "file", ICON: "icon" };
+/** The stored choice of each cover mode (automatic: none). */
+export const COVER_MODE_TO_DB = { auto: null, file: "FILE", icon: "ICON" } as const satisfies Record<CoverMode, NodeRow["coverMode"]>;
 
 /** The stored kind of a file of this MIME type ("video/mp4" → "VIDEO"). */
 export function dbKindOfMime(mime: string): NonNullable<NodeRow["kind"]> {
@@ -38,6 +43,7 @@ export function toNodeItem(row: NodeRow, extra: { size?: bigint; itemCount?: num
     tags: row.tags,
     linkId: row.linkId,
     hasThumb: row.hasThumb,
+    ...(row.type === "FOLDER" ? { coverMode: row.coverMode ? COVER_MODE[row.coverMode] : "auto" } : {}),
     settings: {
       visibility: VISIBILITY[row.visibility],
       expiry: row.expiryLabel,

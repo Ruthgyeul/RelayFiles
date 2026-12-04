@@ -6,6 +6,7 @@ import type { ShareItem } from "@/contracts/share";
 import { formatSize } from "@/domain/format";
 import { itemCount } from "@/domain/tree";
 import { BusyPill } from "@/shared/ui/BusyPill";
+import { FolderCover } from "@/shared/ui/FolderCover";
 import { Icon } from "@/shared/ui/icon/Icon";
 import { kindOf } from "@/shared/ui/node-kind";
 
@@ -25,14 +26,17 @@ export function ShareGrid({ items, thumbUrl, folderHref, onOpen, onDownload }: S
       {items.map((item) => {
         const kind = kindOf(item);
         const folder = item.type === "folder";
+        const icon = <Icon name={kind.icon} weight={folder ? "fill" : "regular"} size={48} style={{ color: kind.color }} />;
         const body = (
           <>
             <span className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-bg">
               {item.hasThumb ? (
                 // eslint-disable-next-line @next/next/no-img-element -- a thumbnail served by the share API, sized by the card
                 <img src={thumbUrl(item.id)} alt="" loading="lazy" className="size-full object-cover" />
+              ) : item.cover ? (
+                <FolderCover key={item.cover} src={thumbUrl(item.cover)} fallback={icon} />
               ) : (
-                <Icon name={kind.icon} weight={folder ? "fill" : "regular"} size={48} style={{ color: kind.color }} />
+                icon
               )}
               {item.hasThumb && item.kind === "video" && (
                 <span className="absolute flex size-10 items-center justify-center rounded-full bg-overlay-dark">

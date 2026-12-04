@@ -13,7 +13,7 @@ import { ApiError } from "../http/api-error";
 import { countFavorites, favoriteFoldersOf } from "../repositories/favorite.repo";
 import { childCounts, countFiles, createFolderNode, findByTags, listChildren, listFolders, listSiblingNames, recentFiles, searchNodes, NO_FILTER, type NodeRow } from "../repositories/node.repo";
 import { tagUsage } from "../repositories/node-usage.repo";
-import { ancestorChain, ancestorChains, childStats, descendantCounts, folderCovers, folderSizes, type AncestorRow, type ChildStats } from "../repositories/node-tree.repo";
+import { ancestorChain, ancestorChains, childStats, childFolderCovers, descendantCounts, folderCovers, folderSizes, type AncestorRow, type ChildStats } from "../repositories/node-tree.repo";
 import { busyLevels } from "../share/busy";
 import { withStorageTransaction } from "../storage/storage-transaction";
 import { assertItemRoom } from "./item-limit.service";
@@ -47,13 +47,13 @@ function withCover(item: NodeItem, cover: string | undefined): NodeItem {
   return cover ? { ...item, cover } : item;
 }
 
-/** Adds folder sizes and child counts to rows from anywhere in the account (search hits, one item). */
+/** Adds folder sizes, child counts and covers to rows from anywhere in the account (search hits, one item). */
 async function withFolderStats(rows: NodeRow[]): Promise<NodeItem[]> {
   const folderIds = rows.filter((row) => row.type === "FOLDER").map((row) => row.id);
-  const [counts, sizes, context] = await Promise.all([childCounts(db(), folderIds), folderSizes(db(), folderIds), listContext(rows)]);
+  const [counts, sizes, covers, context] = await Promise.all([childCounts(db(), folderIds), folderSizes(db(), folderIds), folderCovers(db(), folderIds, FOLDER_COVER.maxDepth), listContext(rows)]);
   return rows.map((row) => {
     const size = sizes.get(row.id);
-    return listedItem(row, { size: size?.size ?? 0n, files: size?.files ?? 0, items: counts.get(row.id) ?? 0 }, context);
+    return withCover(listedItem(row, { size: size?.size ?? 0n, files: size?.files ?? 0, items: counts.get(row.id) ?? 0 }, context), covers.get(row.id));
   });
 }
 
@@ -69,7 +69,7 @@ export async function getFolderView(accountId: string, ref: string): Promise<Fol
     ancestorChain(db(), folder.id),
     listChildren(db(), folder.id),
     childStats(db(), folder.id),
-    folderCovers(db(), folder.id, FOLDER_COVER.maxDepth),
+    childFolderCovers(db(), folder.id, FOLDER_COVER.maxDepth),
     isRoot ? countFavorites(db(), accountId) : Promise.resolve(null),
     isRoot ? countFiles(db(), accountId, NO_FILTER) : Promise.resolve(null),
   ]);

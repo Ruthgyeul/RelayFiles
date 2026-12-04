@@ -128,6 +128,28 @@ describe("move and copy", () => {
     expect(await readFile(join(s.root, "Src (2)", "Sub", "x.txt"), "utf8")).toBe("copy me");
   });
 
+  it("keeps a copied folder's cover choice, pointing at the copied file", async () => {
+    const s = await member();
+    const src = await folder(s, "root", "Src");
+    const sub = await folder(s, src.id, "Sub");
+    const elsewhere = await folder(s, "root", "Elsewhere");
+    const photo = await file(s, sub.id, ["Src", "Sub"], "x.jpg");
+    const outside = await file(s, elsewhere.id, ["Elsewhere"], "y.jpg");
+    await prisma.node.update({ where: { id: src.id }, data: { coverMode: "FILE", coverId: photo } });
+    await prisma.node.update({ where: { id: sub.id }, data: { coverMode: "ICON" } });
+    // A choice that no longer points inside the folder is not carried over.
+    await prisma.node.update({ where: { id: elsewhere.id }, data: { coverMode: "FILE", coverId: photo } });
+    expect(outside).toBeTruthy();
+
+    const copied = await callRoute<TransferResult>(transfer, { method: "POST", cookie: s.cookie, body: { ids: [src.id, elsewhere.id], targetId: "root", mode: "copy" } });
+    expect(copied.status).toBe(200);
+    const copies = await prisma.node.findMany({ where: { accountId: s.id, name: { in: ["Src (2)", "Sub", "x.jpg", "Elsewhere (2)"] }, id: { notIn: [src.id, sub.id, photo, elsewhere.id] } } });
+    const named = (name: string) => copies.find((row) => row.name === name)!;
+    expect(named("Src (2)")).toMatchObject({ coverMode: "FILE", coverId: named("x.jpg").id });
+    expect(named("Sub")).toMatchObject({ coverMode: "ICON", coverId: null });
+    expect(named("Elsewhere (2)")).toMatchObject({ coverMode: null, coverId: null });
+  });
+
   it("refuses copies over the quota", async () => {
     const s = await member();
     const big = await file(s, (await list(s)).folder.id, [], "big.bin", "x".repeat(10));
