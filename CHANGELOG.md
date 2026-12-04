@@ -45,6 +45,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Changed
 
+- A version tag no longer rebuilds the images: it gives the `sha-<commit>` images CI built, tested and attested for that commit their `vX.Y.Z` and `latest` tags. CI also starts the compose stack from its images (migrations, `volume:init`, `nginx -t`, `/api/health` through Nginx), caches image layers, and audits the CLI's dependencies
 - PostgreSQL starts with memory sized for the server (1 GB shared buffers instead of the image's 128 MB, `POSTGRES_SHARED_BUFFERS` and three more keys), a 256 MB `/dev/shm` for parallel queries and 60 seconds to finish its shutdown checkpoint (compose and k3s)
 - Redis reads its password from a config line instead of its command line, where every process on the host could see it. `REDIS_PASSWORD` may no longer contain spaces, quotes or backslashes (`npm run env:check` says so; `npm run env:secrets` never makes them)
 - Uploads send up to 3 files of a batch at once (`UPLOAD.parallelFiles`), so folders of many small files finish sooner; pausing, resuming and cancelling work on every file being sent
