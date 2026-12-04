@@ -1,4 +1,4 @@
-import { MS } from "@/config/policy";
+import { MS, PERCENT } from "@/config/policy";
 
 /** Row counts compared between the restored dump and production. */
 export interface BackupCounts {
@@ -28,8 +28,6 @@ export interface BackupLimits {
 }
 
 const COUNT_LABEL: Record<keyof BackupCounts, string> = { accounts: "accounts", nodes: "files and folders", publicLinks: "public links" };
-const PERCENT = 100;
-
 /**
  * What is wrong with a restored backup, in words for the Server page; empty when it is
  * usable. The dump may lag production by up to a day, so counts may be lower than live by

@@ -1,5 +1,6 @@
 "use client";
 
+import { QR } from "@/config/policy";
 import { ERROR_NOTICE, type Notify } from "@/shared/hooks/useNotice";
 import { useState } from "react";
 import type { CreateFileRequestInput, FileRequestDto } from "@/contracts/file-requests";
@@ -15,9 +16,6 @@ import { Pill } from "@/shared/ui/Pill";
 import { QrCode } from "@/shared/ui/QrCode";
 import { fileRequestsApi } from "./file-requests-api";
 import { NewFileRequestForm } from "./NewFileRequestForm";
-
-/** Side of the QR code, as in the Properties dialog. */
-const QR_SIZE_PX = 176;
 
 export interface FileRequestsRequest {
   folderId: string;
@@ -53,7 +51,7 @@ function RequestRow({ request, onCopy, onDelete }: { request: FileRequestDto; on
       <span className="truncate font-mono text-[12px] text-accent-text">{request.url}</span>
       {showQr && (
         <div className="flex justify-center pt-1">
-          <QrCode text={request.url} size={QR_SIZE_PX} label={`QR code for ${request.url}`} />
+          <QrCode text={request.url} size={QR.sizePx} label={`QR code for ${request.url}`} />
         </div>
       )}
     </div>

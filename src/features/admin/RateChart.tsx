@@ -1,8 +1,8 @@
+import { PERCENT } from "@/config/policy";
 import { formatMetricSize } from "@/domain/format";
 import type { RateSeries } from "@/domain/server";
 import { LineChart } from "@/shared/ui/LineChart";
 
-const PERCENT = 100;
 const HALF = 2;
 
 /** Hourly rate line, oldest first with the current hour marked, and the time axis. */

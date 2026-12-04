@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { FILES } from "@/config/policy";
+import { FILES, PERCENT } from "@/config/policy";
 import { useInView } from "@/shared/hooks/useInView";
 import { cn } from "@/shared/lib/cn";
 import { Icon } from "@/shared/ui/icon/Icon";
@@ -9,8 +9,6 @@ import { playbackProps } from "./playback";
 import { resumeStore } from "./resume";
 import { useResume } from "./useResume";
 import { useVideoSource } from "./useVideoSource";
-
-const PERCENT = 100;
 
 /**
  * A video's first frame as its picture (no thumbnail yet). The file is asked for only once the

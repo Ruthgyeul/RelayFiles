@@ -1,5 +1,6 @@
 "use client";
 
+import { PERCENT, QUOTA } from "@/config/policy";
 import type { AdminAccount } from "@/contracts/admin";
 import { accountStatus, scheduledDeletion, type AccountStatus } from "@/domain/admin";
 import { formatLongDate, formatSize } from "@/domain/format";
@@ -15,9 +16,6 @@ const BADGE: Record<AccountStatus, { label: string; look: string }> = {
   soon: { label: "EXPIRING", look: "bg-warn-bg-soft text-warn-text" },
   expired: { label: "PENDING DELETE", look: "bg-danger-bg text-danger-text" },
 };
-
-/** Storage shown red at 90% of the limit. */
-const STORAGE_WARN_RATIO = 0.9;
 
 function Info({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
@@ -74,7 +72,7 @@ export function AccountRow({ account, ttlDays, now, mounted, onCopyId, onManage,
           {exempt ? "Never" : left <= 0 ? "Next cleanup" : `${date(scheduledDeletion(lifecycle, ttlDays))} · ${left}d`}
         </Info>
         <Info label="FILES">{account.files}</Info>
-        <Info label="STORAGE" className={quota !== null && used >= quota * STORAGE_WARN_RATIO ? "text-danger-text" : undefined}>
+        <Info label="STORAGE" className={quota !== null && used * PERCENT >= quota * QUOTA.meterDangerPercent ? "text-danger-text" : undefined}>
           {formatSize(used)} / {quota === null ? "∞" : `${quota / BYTES_PER_GB} GB`}
         </Info>
       </div>
