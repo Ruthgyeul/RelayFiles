@@ -62,7 +62,7 @@
 | `POST` | `/api/auth/switch` | `{ accountId }` → `SessionState`. 이 기기에 로그인한 다른 계정을 활성화 |
 | `POST` | `/api/auth/signout` | `{ accountId? }`(기본: 활성 계정) → `SessionState`. 세션을 DB에서 폐기 |
 | `GET` | `/api/me/token?accountId=` | 이 기기에 로그인한 계정(기본: 활성 계정)의 전체 토큰(`cache-control: no-store`). 다른 기기의 계정은 404. 최근 로그인·재인증이 필요하다(`REAUTH_REQUIRED`). 관리자 계정 토큰 보기는 감사 로그에 남는다 |
-| `GET` | `/api/folders/:id` | `id` = `root` 또는 폴더 id. `FolderView { folder, isRoot, path, effectiveVisibility, children, favoriteCount?, allFileCount? }`. 폴더 항목은 하위 전체 크기(`size`)와 직계 항목 수(`itemCount`)를 담는다. 각 항목의 `busy`는 공유 링크 다운로드 혼잡도 배지(`Busy`/`Server busy`/`Downloads paused`, 없으면 null), 즐겨찾기에 있으면 `favorite: true`. 루트만 `favoriteCount`(Favorites 항목 수)와 `allFileCount`(All Files에 나오는 파일 수)를 담는다. 다른 계정 폴더는 404 |
+| `GET` | `/api/folders/:id` | `id` = `root` 또는 폴더 id. `FolderView { folder, isRoot, path, effectiveVisibility, children, favoriteCount?, allFileCount? }`. 폴더 항목은 하위 전체 크기(`size`)와 직계 항목 수(`itemCount`)를 담는다. 하위 폴더 항목은 Grid 뷰 표지로 쓸 사진·영상 id(`cover`, 썸네일이 있는 파일 중 가장 먼저 업로드된 것, `FOLDER_COVER.maxDepth`(3)단계까지, 디스크에 없는 파일·검사 전·실패한 방문자 업로드 제외)를 담는다(없으면 생략). 썸네일은 `/api/files/:cover/thumb`. 각 항목의 `busy`는 공유 링크 다운로드 혼잡도 배지(`Busy`/`Server busy`/`Downloads paused`, 없으면 null), 즐겨찾기에 있으면 `favorite: true`. 루트만 `favoriteCount`(Favorites 항목 수)와 `allFileCount`(All Files에 나오는 파일 수)를 담는다. 다른 계정 폴더는 404 |
 | `POST` | `/api/folders` | `{ parentId, name }` → 201 `{ folder, requestedName, renamed }`. DB와 볼륨에 함께 만든다. 이름이 겹치면 `Name (2)`로 만들고 `renamed: true` |
 | `GET` | `/api/nodes/:id` | Properties 대화상자 정보: 항목, 위치(루트→부모 이름), 실제 공개 범위, 폴더면 하위 파일·폴더 수 |
 | `GET` | `/api/folders/tree` | 계정의 모든 폴더 `{ id, name, parentId }`(이동·복사 대상 선택) |

@@ -42,6 +42,7 @@ export const nodeItemSchema = z.object({
   tags: z.array(z.string()),
   linkId: z.string(),
   hasThumb: z.boolean(),
+  cover: z.string().optional().describe("Folders in a folder listing: id of a photo or video inside whose thumbnail stands for the folder"),
   settings: nodeSettingsSchema,
   busy: busyBadgeSchema.nullable(),
   favorite: z.literal(true).optional().describe("Listed in Favorites"),

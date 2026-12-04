@@ -42,6 +42,8 @@ export interface NodeItem {
   tags: string[];
   linkId: string;
   hasThumb: boolean;
+  /** Folders in a folder listing: the id of a photo or video inside whose thumbnail stands for the folder in grid view (absent: none). */
+  cover?: string;
   settings: NodeSettingsDto;
   /** Share-link download congestion: "Busy", "Server busy" or paused. */
   busy: BusyBadge | null;

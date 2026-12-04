@@ -325,6 +325,10 @@
                             "hasThumb": {
                               "type": "boolean"
                             },
+                            "cover": {
+                              "description": "Folders in a folder listing: id of a photo or video inside whose thumbnail stands for the folder",
+                              "type": "string"
+                            },
                             "settings": {
                               "type": "object",
                               "properties": {
@@ -585,6 +589,10 @@
                               },
                               "hasThumb": {
                                 "type": "boolean"
+                              },
+                              "cover": {
+                                "description": "Folders in a folder listing: id of a photo or video inside whose thumbnail stands for the folder",
+                                "type": "string"
                               },
                               "settings": {
                                 "type": "object",
@@ -951,6 +959,10 @@
                             },
                             "hasThumb": {
                               "type": "boolean"
+                            },
+                            "cover": {
+                              "description": "Folders in a folder listing: id of a photo or video inside whose thumbnail stands for the folder",
+                              "type": "string"
                             },
                             "settings": {
                               "type": "object",
@@ -2017,6 +2029,10 @@
                         },
                         "hasThumb": {
                           "type": "boolean"
+                        },
+                        "cover": {
+                          "description": "Folders in a folder listing: id of a photo or video inside whose thumbnail stands for the folder",
+                          "type": "string"
                         },
                         "settings": {
                           "type": "object",
@@ -3210,6 +3226,10 @@
                               "hasThumb": {
                                 "type": "boolean"
                               },
+                              "cover": {
+                                "description": "Folders in a folder listing: id of a photo or video inside whose thumbnail stands for the folder",
+                                "type": "string"
+                              },
                               "settings": {
                                 "type": "object",
                                 "properties": {
@@ -3581,6 +3601,10 @@
                               },
                               "hasThumb": {
                                 "type": "boolean"
+                              },
+                              "cover": {
+                                "description": "Folders in a folder listing: id of a photo or video inside whose thumbnail stands for the folder",
+                                "type": "string"
                               },
                               "settings": {
                                 "type": "object",
@@ -4450,6 +4474,10 @@
                           },
                           "hasThumb": {
                             "type": "boolean"
+                          },
+                          "cover": {
+                            "description": "Folders in a folder listing: id of a photo or video inside whose thumbnail stands for the folder",
+                            "type": "string"
                           },
                           "settings": {
                             "type": "object",

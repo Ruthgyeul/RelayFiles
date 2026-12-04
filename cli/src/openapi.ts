@@ -148,6 +148,8 @@ export interface paths {
                                     tags: string[];
                                     linkId: string;
                                     hasThumb: boolean;
+                                    /** @description Folders in a folder listing: id of a photo or video inside whose thumbnail stands for the folder */
+                                    cover?: string;
                                     settings: {
                                         /** @enum {string} */
                                         visibility: "inherit" | "private" | "public";
@@ -211,6 +213,8 @@ export interface paths {
                                     tags: string[];
                                     linkId: string;
                                     hasThumb: boolean;
+                                    /** @description Folders in a folder listing: id of a photo or video inside whose thumbnail stands for the folder */
+                                    cover?: string;
                                     settings: {
                                         /** @enum {string} */
                                         visibility: "inherit" | "private" | "public";
@@ -366,6 +370,8 @@ export interface paths {
                                     tags: string[];
                                     linkId: string;
                                     hasThumb: boolean;
+                                    /** @description Folders in a folder listing: id of a photo or video inside whose thumbnail stands for the folder */
+                                    cover?: string;
                                     settings: {
                                         /** @enum {string} */
                                         visibility: "inherit" | "private" | "public";
@@ -1076,6 +1082,8 @@ export interface paths {
                                 tags: string[];
                                 linkId: string;
                                 hasThumb: boolean;
+                                /** @description Folders in a folder listing: id of a photo or video inside whose thumbnail stands for the folder */
+                                cover?: string;
                                 settings: {
                                     /** @enum {string} */
                                     visibility: "inherit" | "private" | "public";
@@ -1561,6 +1569,8 @@ export interface paths {
                                     tags: string[];
                                     linkId: string;
                                     hasThumb: boolean;
+                                    /** @description Folders in a folder listing: id of a photo or video inside whose thumbnail stands for the folder */
+                                    cover?: string;
                                     settings: {
                                         /** @enum {string} */
                                         visibility: "inherit" | "private" | "public";
@@ -1717,6 +1727,8 @@ export interface paths {
                                     tags: string[];
                                     linkId: string;
                                     hasThumb: boolean;
+                                    /** @description Folders in a folder listing: id of a photo or video inside whose thumbnail stands for the folder */
+                                    cover?: string;
                                     settings: {
                                         /** @enum {string} */
                                         visibility: "inherit" | "private" | "public";
@@ -2102,6 +2114,8 @@ export interface paths {
                                 tags: string[];
                                 linkId: string;
                                 hasThumb: boolean;
+                                /** @description Folders in a folder listing: id of a photo or video inside whose thumbnail stands for the folder */
+                                cover?: string;
                                 settings: {
                                     /** @enum {string} */
                                     visibility: "inherit" | "private" | "public";

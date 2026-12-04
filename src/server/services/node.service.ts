@@ -1,5 +1,5 @@
 import "server-only";
-import { MS, SEARCH, STORAGE } from "@/config/policy";
+import { FOLDER_COVER, MS, SEARCH, STORAGE } from "@/config/policy";
 import type { CreatedFolder, FolderNode, FolderView, NodeItem, NodeProperties, TaggedItem } from "@/contracts/nodes";
 import { newLinkId, newNodeId } from "@/domain/ids";
 import { nameError, uniqName } from "@/domain/names";
@@ -13,7 +13,7 @@ import { ApiError } from "../http/api-error";
 import { countFavorites, favoriteFoldersOf } from "../repositories/favorite.repo";
 import { childCounts, countFiles, createFolderNode, findByTags, listChildren, listFolders, listSiblingNames, recentFiles, searchNodes, NO_FILTER, type NodeRow } from "../repositories/node.repo";
 import { tagUsage } from "../repositories/node-usage.repo";
-import { ancestorChain, ancestorChains, childStats, descendantCounts, folderSizes, type AncestorRow, type ChildStats } from "../repositories/node-tree.repo";
+import { ancestorChain, ancestorChains, childStats, descendantCounts, folderCovers, folderSizes, type AncestorRow, type ChildStats } from "../repositories/node-tree.repo";
 import { busyLevels } from "../share/busy";
 import { withStorageTransaction } from "../storage/storage-transaction";
 import { assertItemRoom } from "./item-limit.service";
@@ -42,6 +42,11 @@ function listedItem(row: NodeRow, stats: ChildStats | undefined, { busy, favorit
   return { ...item, ...(level ? { busy: busyBadge(level, now, "app") } : {}), ...(favorites.has(row.id) ? { favorite: true as const } : {}) };
 }
 
+/** A listed folder with the photo or video that stands for it in grid view, if it has one. */
+function withCover(item: NodeItem, cover: string | undefined): NodeItem {
+  return cover ? { ...item, cover } : item;
+}
+
 /** Adds folder sizes and child counts to rows from anywhere in the account (search hits, one item). */
 async function withFolderStats(rows: NodeRow[]): Promise<NodeItem[]> {
   const folderIds = rows.filter((row) => row.type === "FOLDER").map((row) => row.id);
@@ -60,10 +65,11 @@ async function withFolderStats(rows: NodeRow[]): Promise<NodeItem[]> {
 export async function getFolderView(accountId: string, ref: string): Promise<FolderView> {
   const folder = await requireFolder(accountId, ref);
   const isRoot = folder.parentId === null;
-  const [chain, children, stats, favoriteCount, fileCount] = await Promise.all([
+  const [chain, children, stats, covers, favoriteCount, fileCount] = await Promise.all([
     ancestorChain(db(), folder.id),
     listChildren(db(), folder.id),
     childStats(db(), folder.id),
+    folderCovers(db(), folder.id, FOLDER_COVER.maxDepth),
     isRoot ? countFavorites(db(), accountId) : Promise.resolve(null),
     isRoot ? countFiles(db(), accountId, NO_FILTER) : Promise.resolve(null),
   ]);
@@ -76,7 +82,7 @@ export async function getFolderView(accountId: string, ref: string): Promise<Fol
     path: chain.map(({ id, name }) => ({ id, name })),
     effectiveVisibility: effectiveVisibility(chain.map((row) => VISIBILITY[row.visibility]).reverse()),
     parentVisibility: effectiveVisibility(chain.slice(0, -1).map((row) => VISIBILITY[row.visibility]).reverse()),
-    children: children.map((row) => listedItem(row, stats.get(row.id), context)),
+    children: children.map((row) => withCover(listedItem(row, stats.get(row.id), context), covers.get(row.id))),
     ...(favoriteCount !== null ? { favoriteCount } : {}),
     ...(fileCount !== null ? { allFileCount: fileCount } : {}),
   };

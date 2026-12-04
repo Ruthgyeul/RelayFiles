@@ -108,6 +108,29 @@ export async function itemStats(db: DbClient, ids: readonly string[], open: Pris
   return new Map(rows.map((row) => [row.id, { size: BigInt(row.size), files: Number(row.files), items: Number(row.items) }]));
 }
 
+/**
+ * The cover of each folder directly inside `folderId`: a photo or video with a thumbnail, at most
+ * `maxDepth` levels below that folder (1 = directly inside it). The first one uploaded wins, then
+ * the id (stable). Left out as in the timeline: files missing on the disk,
+ * rows a replaced file stepped aside as (a "/" in the name), and visitor uploads not yet found
+ * clean. Folders without one are missing from the map.
+ */
+export async function folderCovers(db: DbClient, folderId: string, maxDepth: number): Promise<Map<string, string>> {
+  const rows = await db.$queryRaw<{ id: string; cover: string }[]>`
+    WITH RECURSIVE sub AS (
+      SELECT n.id AS top, n.id, n.type, 0 AS depth FROM "Node" n WHERE n."parentId" = ${folderId} AND n.type = 'FOLDER'
+      UNION ALL
+      SELECT s.top, n.id, n.type, s.depth + 1 FROM "Node" n JOIN sub s ON n."parentId" = s.id
+      WHERE s.type = 'FOLDER' AND s.depth < ${maxDepth}
+    )
+    SELECT DISTINCT ON (s.top) s.top AS id, n.id AS cover
+    FROM sub s JOIN "Node" n ON n.id = s.id
+    WHERE n.type = 'FILE' AND n.kind IN ('IMAGE', 'VIDEO') AND n."hasThumb"
+      AND NOT n.missing AND strpos(n.name, '/') = 0 AND n."scanState" NOT IN ('PENDING', 'FAILED')
+    ORDER BY s.top, n."createdAt", n.id`;
+  return new Map(rows.map((row) => [row.id, row.cover]));
+}
+
 /** Files and folders anywhere below a folder. */
 export async function descendantCounts(db: DbClient, folderId: string): Promise<{ files: number; folders: number }> {
   const [row] = await db.$queryRaw<{ files: bigint; folders: bigint }[]>`
