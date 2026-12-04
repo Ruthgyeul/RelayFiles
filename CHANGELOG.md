@@ -45,6 +45,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Changed
 
+- `docs/openapi.json` takes the query parameters of `/api/v1` from the schemas the routes parse, so it now shows their real rules (folder ids, `"root"`); the enums of the contracts come from one list each in `src/domain/tree.ts`
 - PostgreSQL starts with memory sized for the server (1 GB shared buffers instead of the image's 128 MB, `POSTGRES_SHARED_BUFFERS` and three more keys), a 256 MB `/dev/shm` for parallel queries and 60 seconds to finish its shutdown checkpoint (compose and k3s)
 - Redis reads its password from a config line instead of its command line, where every process on the host could see it. `REDIS_PASSWORD` may no longer contain spaces, quotes or backslashes (`npm run env:check` says so; `npm run env:secrets` never makes them)
 - Uploads send up to 3 files of a batch at once (`UPLOAD.parallelFiles`), so folders of many small files finish sooner; pausing, resuming and cancelling work on every file being sent

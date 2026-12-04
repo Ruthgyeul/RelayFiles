@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SHARE_ACCESS, VISIBILITIES } from "@/domain/tree";
 import { MAX_DOWNLOAD_LIMIT, MAX_SHARE_NOTE_LENGTH, MAX_SHARE_PASSWORD_LENGTH, MIN_SHARE_PASSWORD_LENGTH, type BusyBadge } from "@/domain/share";
 import { FILES, SEARCH, SHARE } from "@/config/policy";
 import { RENUMBER_ORDERS, RENUMBER_SORTS, type RenumberEntry, type RenumberSkipReason } from "@/domain/renumber";
@@ -122,6 +123,9 @@ export const tagSearchSchema = z.object({
 /** Global search query (empty = recent files). */
 export const globalSearchSchema = z.object({ q: z.string().max(SEARCH.maxQueryLength) });
 
+/** GET /api/v1/search: `q` searches like the web app; without it, `tags` (tagSearchSchema) lists items with all of them. */
+export const apiV1SearchQuerySchema = z.object({ q: globalSearchSchema.shape.q.optional(), tags: z.string().optional().describe("Comma-separated tags") });
+
 export const createFolderSchema = z.object({
   parentId: folderRefSchema,
   name: z.string().max(1024),
@@ -164,7 +168,7 @@ export const tagsSchema = z.object({
 });
 
 export const settingsSchema = z.object({
-  visibility: z.enum(["inherit", "private", "public"]),
+  visibility: z.enum(VISIBILITIES),
   /** Admins only; ignored for members (their items are deleted with the account). */
   expiry: z.string().max(16),
   burn: z.boolean(),
@@ -173,7 +177,7 @@ export const settingsSchema = z.object({
   dailyCapGb: z.number().positive().max(SHARE.dailyCapMaxGb).nullable().optional(),
   /** undefined = keep, "" = remove, otherwise the new password. */
   password: z.union([z.literal(""), z.string().min(MIN_SHARE_PASSWORD_LENGTH).max(MAX_SHARE_PASSWORD_LENGTH)]).optional(),
-  access: z.enum(["both", "stream"]),
+  access: z.enum(SHARE_ACCESS),
   note: z.string().max(MAX_SHARE_NOTE_LENGTH),
   /** Folders: reset the visibility of everything inside to "inherit". */
   applyDown: z.boolean().default(false),

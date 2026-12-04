@@ -4,9 +4,20 @@
  */
 import { formatLeft } from "./format";
 
-export type NodeKind = "video" | "audio" | "image" | "other";
-export type NodeType = "folder" | "file";
-export type Visibility = "inherit" | "private" | "public";
+/** Kinds of file (a folder has none). The API contracts take their enums from these lists. */
+export const NODE_KINDS = ["video", "audio", "image", "other"] as const;
+export type NodeKind = (typeof NODE_KINDS)[number];
+export const NODE_TYPES = ["file", "folder"] as const;
+export type NodeType = (typeof NODE_TYPES)[number];
+/** An item's own visibility setting: "inherit" follows the folder above. */
+export const VISIBILITIES = ["inherit", "private", "public"] as const;
+export type Visibility = (typeof VISIBILITIES)[number];
+/** What a visibility comes to once "inherit" is resolved. */
+export const EFFECTIVE_VISIBILITIES = ["private", "public"] as const;
+export type EffectiveVisibility = (typeof EFFECTIVE_VISIBILITIES)[number];
+/** What a share link allows: downloads and playback, or playback only. */
+export const SHARE_ACCESS = ["both", "stream"] as const;
+export type ShareAccess = (typeof SHARE_ACCESS)[number];
 
 /** The fields these rules need; API items satisfy it structurally. */
 export interface SortableNode {
@@ -113,7 +124,7 @@ export interface ShareSettings {
   burn: boolean;
   downloadLimit: number | null;
   hasPassword: boolean;
-  access: "both" | "stream";
+  access: ShareAccess;
 }
 
 export type SettingTagIcon = "timer" | "fire" | "prohibit" | "download-simple" | "lock-simple" | "play-circle" | "globe-simple" | "lock-key";

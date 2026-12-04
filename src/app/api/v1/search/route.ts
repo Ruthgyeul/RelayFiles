@@ -1,4 +1,4 @@
-import { globalSearchSchema, tagSearchSchema } from "@/contracts/nodes";
+import { apiV1SearchQuerySchema, tagSearchSchema } from "@/contracts/nodes";
 import { apiV1Handler } from "@/server/http/api-v1-handler";
 import { searchByTags, searchItems } from "@/server/services/node.service";
 
@@ -8,8 +8,8 @@ import { searchByTags, searchItems } from "@/server/services/node.service";
  * - `?tags=a,b` every item carrying all the tags.
  */
 export const GET = apiV1Handler("files:read", async ({ req, caller }) => {
-  const params = req.nextUrl.searchParams;
-  if (params.has("q")) return searchItems(caller.account.id, globalSearchSchema.parse({ q: params.get("q") }).q);
-  const { tags } = tagSearchSchema.parse({ tags: params.get("tags") ?? "" });
+  const query = apiV1SearchQuerySchema.parse(Object.fromEntries(req.nextUrl.searchParams));
+  if (query.q !== undefined) return searchItems(caller.account.id, query.q);
+  const { tags } = tagSearchSchema.parse({ tags: query.tags ?? "" });
   return searchByTags(caller.account.id, tags);
 });
