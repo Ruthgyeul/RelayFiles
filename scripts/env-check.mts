@@ -19,6 +19,7 @@ if (unknown.length) console.warn(`Unknown keys (typo?): ${unknown.join(", ")}`);
 const RETIRED: Record<string, string> = {
   DEFAULT_THEME: "the app has one color theme (Slate Sky) since v1.6.0",
   BUNDLE_KEEP: "the systemd deployment was removed in v1.6.0 (docs/upgrade/v1.6.0.md)",
+  DISK_DEVICE: "the Server page no longer reads SMART data (check it on the host: sudo smartctl -H <disk>)",
 };
 const retired = Object.keys(RETIRED).filter((key) => key in process.env);
 for (const key of retired) console.warn(`${key} is no longer used and can be removed: ${RETIRED[key]}`);
