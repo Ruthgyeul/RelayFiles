@@ -17,6 +17,8 @@ export interface ShareItem {
   canDownload: boolean;
   /** A generated preview exists (`/api/share/<link>/files/<id>/thumb`). */
   hasThumb: boolean;
+  /** Folders: a photo or video inside that visitors may see, whose thumbnail stands for the folder in grid view (absent: none). */
+  cover?: string;
   /** When it was added (ISO): the share page's date sort. */
   createdAt: string;
 }

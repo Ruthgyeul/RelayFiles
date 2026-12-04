@@ -48,9 +48,9 @@ async function counted(m: FixtureMember): Promise<bigint> {
 }
 
 /** The columns a restore must bring back as they were. */
-const kept = (rows: { id: string; parentId: string | null; name: string; linkId: string; tags: string[]; visibility: string; note: string; downloads: number; passwordHash: string | null; size: bigint; createdAt: Date; modifiedAt: Date | null }[]) =>
+const kept = (rows: { id: string; parentId: string | null; name: string; linkId: string; tags: string[]; visibility: string; note: string; downloads: number; passwordHash: string | null; size: bigint; createdAt: Date; modifiedAt: Date | null; coverMode: string | null; coverId: string | null }[]) =>
   rows
-    .map(({ id, parentId, name, linkId, tags, visibility, note, downloads, passwordHash, size, createdAt, modifiedAt }) => ({ id, parentId, name, linkId, tags, visibility, note, downloads, passwordHash, size, createdAt, modifiedAt }))
+    .map(({ id, parentId, name, linkId, tags, visibility, note, downloads, passwordHash, size, createdAt, modifiedAt, coverMode, coverId }) => ({ id, parentId, name, linkId, tags, visibility, note, downloads, passwordHash, size, createdAt, modifiedAt, coverMode, coverId }))
     .sort((a, b) => a.id.localeCompare(b.id));
 
 const bulkAction = (m: FixtureMember, action: "restore" | "delete", ids: string[]) => callRoute<TrashBulkResult>(bulk, { method: "POST", cookie: m.cookie, body: { action, ids } });
@@ -60,9 +60,10 @@ describe("recently deleted", () => {
     const m = await member();
     const trip = await folder(m, "root", "Trip");
     const sub = await folder(m, trip, "Sub");
-    await addFile(m, trip, ["Trip"], "a.txt", "hello", "text/plain");
+    const a = await addFile(m, trip, ["Trip"], "a.txt", "hello", "text/plain");
     await addFile(m, sub, ["Trip", "Sub"], "b.bin", "x".repeat(7), "application/octet-stream");
-    await prisma.node.update({ where: { id: trip }, data: { tags: ["holiday"], visibility: "PUBLIC", note: "See you", downloads: 3, passwordHash: "hash", hasThumb: true } });
+    await prisma.node.update({ where: { id: trip }, data: { tags: ["holiday"], visibility: "PUBLIC", note: "See you", downloads: 3, passwordHash: "hash", hasThumb: true, coverMode: "FILE", coverId: a } });
+    await prisma.node.update({ where: { id: sub }, data: { coverMode: "ICON" } });
     const before = kept(await prisma.node.findMany({ where: { accountId: m.id, parentId: { not: null } } }));
     const quota = await counted(m);
 

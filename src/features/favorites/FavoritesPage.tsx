@@ -80,6 +80,7 @@ export function FavoritesPage({ view, isAdmin, initialView }: Props) {
       rename: files.open.rename,
       remove: (target) => favorites.open.remove([target]),
       properties: (target) => setPropertiesFor(target.id),
+      cover: (folderId, setting, done) => void files.open.setCover(folderId, setting, done),
     });
   const menuItem = menu?.kind === "item" ? byId.get(menu.id) : undefined;
   const menuFolder = menu?.kind === "folder" ? view.folders.find((folder) => folder.id === menu.id) : undefined;

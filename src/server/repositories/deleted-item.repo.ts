@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { DbClient, Prisma } from "../db/client";
 import type { CollectionPlace } from "./collection.repo";
 import type { Node } from "../db/generated/client";
-import { Access, FileKind, NodeType, ScanState, Visibility } from "../db/generated/enums";
+import { Access, CoverMode, FileKind, NodeType, ScanState, Visibility } from "../db/generated/enums";
 
 // "Recently deleted" (docs/architecture.md "휴지통"): deleted items with the Node rows to put back.
 
@@ -44,6 +44,8 @@ const snapshotRowSchema = z.object({
   takenAt: z.iso.datetime().nullable(),
   /** A file still being scanned, or that could not be scanned, stays so after a restore; absent in older snapshots (NONE). */
   scanState: z.enum(ScanState).optional(),
+  /** A folder's cover choice (with the chosen file); absent: automatic, or a snapshot from before covers. */
+  cover: z.object({ mode: z.enum(CoverMode), fileId: z.string().nullable() }).optional(),
   /** Where the item was listed in Favorites (organizing folder, null: the top); absent: not a favorite. */
   favorite: z.object({ folderId: z.string().nullable() }).optional(),
   /** The collections the item was in and its place there; absent: none. */
@@ -84,6 +86,7 @@ export function toSnapshot(rows: readonly Node[], favorites: ReadonlyMap<string,
       modifiedAt: iso(row.modifiedAt),
       takenAt: iso(row.takenAt),
       ...(row.scanState !== "NONE" ? { scanState: row.scanState } : {}),
+      ...(row.coverMode ? { cover: { mode: row.coverMode, fileId: row.coverId } } : {}),
       ...(favorites.has(row.id) ? { favorite: { folderId: favorites.get(row.id) ?? null } } : {}),
       ...(collections.has(row.id) ? { collections: [...collections.get(row.id)!] } : {}),
     }),
@@ -94,8 +97,10 @@ const date = (value: string | null) => (value === null ? null : new Date(value))
 
 /** The Node rows to insert for a restore of `accountId`'s item, generated-file flags cleared. */
 export function fromSnapshot(nodes: Prisma.JsonValue, accountId: string, now: Date): Prisma.NodeCreateManyInput[] {
-  return snapshotSchema.parse(nodes).map(({ favorite: _favorite, collections: _collections, dailyBytesCap, ...row }) => ({
+  return snapshotSchema.parse(nodes).map(({ favorite: _favorite, collections: _collections, cover, dailyBytesCap, ...row }) => ({
     ...row,
+    coverMode: cover?.mode ?? null,
+    coverId: cover?.fileId ?? null,
     accountId,
     size: BigInt(row.size),
     dailyBytesCap: dailyBytesCap ? BigInt(dailyBytesCap) : null,

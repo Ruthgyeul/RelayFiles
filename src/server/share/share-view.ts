@@ -6,7 +6,7 @@ import { db } from "../db/client";
 import type { NodeRow } from "../repositories/node.repo";
 import { isRetiredLink } from "../repositories/link-tombstone.repo";
 import type { ChildStats } from "../repositories/node-tree.repo";
-import { publicChildren, publicChildStats, publicItemStats, sharedChain, type SharedRow } from "../repositories/share.repo";
+import { publicChildCovers, publicChildren, publicChildStats, publicItemCovers, publicItemStats, sharedChain, type SharedRow } from "../repositories/share.repo";
 import { collectionEntries } from "./share-access";
 import { busyLevels } from "./busy";
 import { chainTo, type CollectionLink, downloadBlockOf, kindOf, linkTrail, linkWayAbove, type LoadedLink, loadLink, lower, pausedOn, shareUrl, type ShareViewer, through, type WayAbove, wayAboveEnd } from "./share-link";
@@ -34,8 +34,8 @@ function shareTags(root: TagSource, now: number): SettingTag[] {
   return tags;
 }
 
-/** The rows of a listing, sorted by name, as share page items (`aboveOf`: the way above each row). */
-async function listItems(rows: readonly SharedRow[], stats: ReadonlyMap<string, ChildStats>, aboveOf: (row: SharedRow) => WayAbove, now: number) {
+/** The rows of a listing, sorted by name, as share page items (`aboveOf`: the way above each row, `covers`: folder covers). */
+async function listItems(rows: readonly SharedRow[], stats: ReadonlyMap<string, ChildStats>, aboveOf: (row: SharedRow) => WayAbove, now: number, covers: ReadonlyMap<string, string> = new Map()) {
   const sizeOf = (row: SharedRow) => (row.type === "FILE" ? row.size : (stats.get(row.id)?.size ?? 0n));
   const sorted = sortNodes(
     rows.map((row) => ({ row, type: lower(row.type) as "file" | "folder", name: row.name, kind: kindOf(row), size: Number(sizeOf(row)), createdAt: row.createdAt.getTime() })),
@@ -52,6 +52,7 @@ async function listItems(rows: readonly SharedRow[], stats: ReadonlyMap<string, 
     busy: busyBadge(busy.get(row.id)!, now, "share"),
     canDownload: downloadBlockOf(row, aboveOf(row), busy.get(row.id)) === null,
     hasThumb: row.type === "FILE" && row.hasThumb,
+    ...(covers.has(row.id) ? { cover: covers.get(row.id)! } : {}),
     createdAt: row.createdAt.toISOString(),
   }));
   return { items, size: sorted.reduce((sum, row) => sum + sizeOf(row), 0n) };
@@ -60,9 +61,9 @@ async function listItems(rows: readonly SharedRow[], stats: ReadonlyMap<string, 
 /** What visitors may see directly in a folder of a link, with the folder's own busy badge. */
 async function folderListing(folder: SharedRow, aboveFolder: WayAbove, now: number) {
   const at = new Date(now);
-  const [listed, stats] = await Promise.all([publicChildren(db(), folder.id, at), publicChildStats(db(), folder.id, at)]);
+  const [listed, stats, covers] = await Promise.all([publicChildren(db(), folder.id, at), publicChildStats(db(), folder.id, at), publicChildCovers(db(), folder.id, at)]);
   const aboveItems = through(aboveFolder, folder);
-  const [listing, busy] = await Promise.all([listItems(listed, stats, () => aboveItems, now), busyLevels([{ id: folder.id, dlPaused: pausedOn(folder, aboveFolder) }], now)]);
+  const [listing, busy] = await Promise.all([listItems(listed, stats, () => aboveItems, now, covers), busyLevels([{ id: folder.id, dlPaused: pausedOn(folder, aboveFolder) }], now)]);
   return { ...listing, folderBusy: busyBadge(busy.get(folder.id)!, now, "share") };
 }
 
@@ -115,13 +116,15 @@ async function buildCollectionView(link: CollectionLink, folderId: string | null
   };
   if (folderId === null || folderId === collection.id) {
     const entries = await collectionEntries(link, now);
-    const stats = await publicItemStats(db(), entries.filter(({ row }) => row.type === "FOLDER").map(({ row }) => row.id), new Date(now));
+    const folderIds = entries.filter(({ row }) => row.type === "FOLDER").map(({ row }) => row.id);
+    const [stats, covers] = await Promise.all([publicItemStats(db(), folderIds, new Date(now)), publicItemCovers(db(), folderIds, new Date(now))]);
     const aboveOf = new Map(entries.map(({ row, chain }) => [row.id, linkWayAbove(link, chain)]));
     const listing = await listItems(
       entries.map(({ row }) => row),
       stats,
       (row) => aboveOf.get(row.id)!,
       now,
+      covers,
     );
     return { ...common, folder: { ...top, parentId: null }, crumbs: [top], count: listing.items.length, size: listing.size.toString(), note: collection.note || null, folderBusy: null, items: listing.items };
   }

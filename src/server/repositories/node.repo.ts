@@ -39,6 +39,7 @@ export const NODE_SELECT = {
   tags: true,
   createdAt: true,
   modifiedAt: true,
+  coverMode: true,
 } as const;
 
 export type NodeRow = NonNullable<Awaited<ReturnType<typeof findNode>>>;

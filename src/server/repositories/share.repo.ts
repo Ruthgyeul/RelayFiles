@@ -1,7 +1,8 @@
 import "server-only";
 import { ranOutWith } from "@/domain/share-limits";
 import { Prisma, type DbClient, type PrismaClient } from "../db/client";
-import { childStats, itemStats } from "./node-tree.repo";
+import { FOLDER_COVER } from "@/config/policy";
+import { childFolderCovers, childStats, folderCovers, itemStats } from "./node-tree.repo";
 import { NODE_SELECT } from "./node.repo";
 
 export function findByLinkId(db: DbClient, linkId: string) {
@@ -88,6 +89,16 @@ export function publicChildren(db: DbClient, folderId: string, now: Date): Promi
  */
 export function publicChildStats(db: DbClient, folderId: string, now: Date) {
   return childStats(db, folderId, openBelowLink(now));
+}
+
+/** Covers of the folders directly inside a folder of a link, from what visitors may see inside them ({@link childFolderCovers}). */
+export function publicChildCovers(db: DbClient, folderId: string, now: Date) {
+  return childFolderCovers(db, folderId, FOLDER_COVER.maxDepth, openBelowLink(now));
+}
+
+/** Covers of a collection's folders themselves, from what visitors may see inside them ({@link folderCovers}). */
+export function publicItemCovers(db: DbClient, ids: readonly string[], now: Date) {
+  return folderCovers(db, ids, FOLDER_COVER.maxDepth, openBelowLink(now));
 }
 
 /** {@link publicChildStats} of a collection's items themselves (bytes and items visitors may see inside each). */

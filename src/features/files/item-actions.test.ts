@@ -106,3 +106,25 @@ describe("SELECTION_TOOLBAR", () => {
     expect(() => toolbarButtons(["properties"])).toThrow();
   });
 });
+
+describe("folder cover actions", () => {
+  const cover: ActionHandlers = { setCover: noop, autoCover: noop, iconCover: noop };
+  const coverLabels = (item: ActionItem, isRoot = false) => buildNodeMenu(item, isRoot, false, cover).map((entry) => entry.label);
+
+  it("offers photos and videos as their folder's cover, and nothing else", () => {
+    expect(coverLabels(video)).toEqual(["Set as folder cover"]);
+    expect(coverLabels({ ...video, kind: "image" })).toEqual(["Set as folder cover"]);
+    expect(coverLabels({ ...video, kind: "other", name: "notes.txt" })).toEqual([]);
+  });
+
+  it("lets a folder switch between the automatic cover and the plain icon, but not the root", () => {
+    expect(coverLabels({ ...folder, coverMode: "auto" })).toEqual(["Show folder icon"]);
+    expect(coverLabels({ ...folder, coverMode: "file" })).toEqual(["Automatic cover", "Show folder icon"]);
+    expect(coverLabels({ ...folder, coverMode: "icon" })).toEqual(["Automatic cover"]);
+    expect(coverLabels({ ...folder, coverMode: "auto" }, true)).toEqual([]);
+  });
+
+  it("puts them in Favorites' menu too", () => {
+    expect(buildMenu(FAVORITE_MENU, { ...folder, coverMode: "auto" }, { isRoot: false, isAdmin: false }, cover).map((entry) => entry.label)).toEqual(["Show folder icon"]);
+  });
+});

@@ -73,6 +73,15 @@ export const MEDIA = {
   jobBackoffMs: 10_000,
 } as const;
 
+/**
+ * Folder covers: in grid view a folder shows the thumbnail of one photo or video inside it, the
+ * first one uploaded. Subfolders are searched this many levels below the listed folder, so a
+ * listing never walks a whole tree.
+ */
+export const FOLDER_COVER = {
+  maxDepth: 3,
+} as const;
+
 /** Cache-Control of responses whose bytes never change for their URL (see MEDIA.cacheMaxAgeSec). */
 export const IMMUTABLE_CACHE = `private, max-age=${MEDIA.cacheMaxAgeSec}, immutable`;
 

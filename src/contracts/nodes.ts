@@ -6,6 +6,7 @@ import { RENUMBER_ORDERS, RENUMBER_SORTS, type RenumberEntry, type RenumberSkipR
 export type NodeKind = "video" | "audio" | "image" | "other";
 export type NodeType = "folder" | "file";
 export type Visibility = "inherit" | "private" | "public";
+export type CoverMode = "auto" | "file" | "icon";
 
 /** Share settings of a file or folder (the password itself never leaves the server). */
 export interface NodeSettingsDto {
@@ -42,6 +43,10 @@ export interface NodeItem {
   tags: string[];
   linkId: string;
   hasThumb: boolean;
+  /** Folders: the id of a photo or video inside whose thumbnail stands for the folder in grid view (absent: none, or not read for this list). */
+  cover?: string;
+  /** Folders: how the cover is picked (auto: the first photo or video uploaded inside, file: one the owner chose, icon: none). */
+  coverMode?: CoverMode;
   settings: NodeSettingsDto;
   /** Share-link download congestion: "Busy", "Server busy" or paused. */
   busy: BusyBadge | null;
@@ -95,6 +100,14 @@ export interface TaggedItem extends NodeItem {
 }
 
 export const nodeIdSchema = z.string().regex(/^[a-z0-9]{12}$/);
+
+/** PUT /api/nodes/:id/cover — how a folder's grid card picks its picture. */
+export const coverSettingSchema = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("auto") }),
+  z.object({ mode: z.literal("icon") }),
+  z.object({ mode: z.literal("file"), fileId: nodeIdSchema }),
+]);
+export type CoverSetting = z.infer<typeof coverSettingSchema>;
 
 /** "root" or a node id. */
 export const folderRefSchema = z.union([z.literal("root"), nodeIdSchema]);
