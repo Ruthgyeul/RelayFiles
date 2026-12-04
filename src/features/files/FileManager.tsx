@@ -55,7 +55,7 @@ export function FileManager({ view, autoClean, nav, isAdmin, initialView }: File
   const { folder, children, path, isRoot } = view;
   const parentRef = isRoot ? "root" : folder.id;
   const { items, counts, tagMode, wanted, q, searchError } = useFolderItems(children, search.filter, search.query, prefs.sort);
-  const { router, now, selection, linkOf, media, files, copyText, copyLink, propertiesFor, setPropertiesFor, refresh } = useListPage({ items, title: folder.name, isAdmin, initialView });
+  const { router, selection, linkOf, media, files, copyText, copyLink, propertiesFor, setPropertiesFor, refresh } = useListPage({ items, title: folder.name, isAdmin, initialView });
   const clearSelection = selection.clear;
   const { open, dialogs } = files;
   const menu = useItemMenu(folder, items);
@@ -93,7 +93,6 @@ export function FileManager({ view, autoClean, nav, isAdmin, initialView }: File
     parentPath: item.parentPath,
     parentVisibility: item.parentVisibility ?? view.effectiveVisibility,
     selected: selection.has(item.id),
-    now,
     onToggle: (range) => selection.toggle(item.id, range),
     onPrimary: () => openItem(item),
     onPreview: () => media.preview(item),
@@ -134,7 +133,6 @@ export function FileManager({ view, autoClean, nav, isAdmin, initialView }: File
       />
       <FolderHeader
         view={view}
-        now={now}
         autoClean={autoClean}
         onShare={() => copyLink(linkOf(folder.linkId), view.effectiveVisibility)}
         onSharePage={() => router.push(sharePageHref(folder.linkId))}
