@@ -55,9 +55,10 @@ spec:
             - { name: RESTIC_PASSWORD, value: "" }
             - { name: OFFSITE_ACCESS_KEY_ID, value: "" }
             - { name: OFFSITE_SECRET_ACCESS_KEY, value: "" }
-          # Its whole memory reserved: a conversion needs it, and a Pi has no room to overcommit.
+          # Its whole memory reserved: a conversion needs it, and a Pi has no room to overcommit. One
+          # core reserved (deploy.sh lowers it to K3S_MEDIA_CPUS when that is below 1).
           resources:
-            requests: { memory: ${K3S_MEDIA_MEMORY_MAX}, cpu: "1" }
+            requests: { memory: ${K3S_MEDIA_MEMORY_MAX}, cpu: "${K3S_MEDIA_CPU_REQUEST}" }
             limits: { memory: ${K3S_MEDIA_MEMORY_MAX}, cpu: "${K3S_MEDIA_CPUS}" }
           # No LOG_DIR here (the Pi has no log folder for it): the logger keeps to stdout when the
           # folder cannot be made, read with kubectl logs deployment/relayfiles-media.

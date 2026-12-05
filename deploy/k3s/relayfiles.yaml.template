@@ -239,14 +239,14 @@ spec:
             - { name: NGINX_DAV_RATE_PER_MIN, value: "${NGINX_DAV_RATE_PER_MIN}" }
             - { name: NGINX_DAV_BURST, value: "${NGINX_DAV_BURST}" }
           ports: [{ containerPort: 8080 }]
-          # A TCP check: an HTTP probe names the pod's address as Host, which Nginx closes (444)
-          # unless SERVER_NAME is "_".
+          # An answer from Nginx itself (/_nginx/health), not only an open port. Host 127.0.0.1: the
+          # pod's address as Host would be closed (444) unless SERVER_NAME is "_".
           readinessProbe:
-            tcpSocket: { port: 8080 }
+            httpGet: { path: /_nginx/health, port: 8080, httpHeaders: [{ name: Host, value: 127.0.0.1 }] }
             periodSeconds: 5
-          # Restarted when it stops accepting connections (a stuck worker process).
+          # Restarted when its worker processes stop answering, even with the port still open.
           livenessProbe:
-            tcpSocket: { port: 8080 }
+            httpGet: { path: /_nginx/health, port: 8080, httpHeaders: [{ name: Host, value: 127.0.0.1 }] }
             initialDelaySeconds: 10
             periodSeconds: 20
             failureThreshold: 3

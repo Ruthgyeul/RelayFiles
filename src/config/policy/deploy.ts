@@ -18,7 +18,8 @@ export const K3S = {
   appMemoryRequest: "512M",
   workerCpuRequest: 0.25,
   workerMemoryRequest: "512M",
-  postgresMemoryRequest: "1G",
+  /** Above PostgreSQL's use (1GB shared buffers, 256MB maintenance_work_mem, backends): a pod past its request is evicted first. */
+  postgresMemoryRequest: "2G",
 } as const;
 
 /** Defaults of the container limits (compose and k3s; the *_MEMORY_MAX, *_CPUS and DOCKER_LOG_* keys). */

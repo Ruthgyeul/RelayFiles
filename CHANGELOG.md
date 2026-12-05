@@ -79,6 +79,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Fixed
 
+- k3s: Nginx's probes ask Nginx for an answer (`/_nginx/health`) instead of only opening its port, a media worker with `K3S_MEDIA_CPUS` below 1 is no longer refused for requesting more CPU than its limit, and PostgreSQL's default memory request is 2G so it is not the first pod evicted (raise `K3S_POSTGRES_MEMORY_REQUEST` with `POSTGRES_SHARED_BUFFERS`)
 - `volume:migrate` compares the SHA-256 of kept file versions after copying them, like the files themselves, instead of only copying them
 - The app container no longer shows as unhealthy (Docker Compose) or fails its startup and liveness probes (k3s) while it runs fine: the healthcheck script's folder in the image let only root in, so the check could not open it
 - Backup cron examples log to `DATA_DIR/logs` (made by `setup-docker.sh`), which the deploy user can write: logging to `/var/log/relayfiles` kept the daily backup from running at all. Release, rollback, k3s deploy, backup and offsite backup scripts take a lock (`DATA_DIR/locks`) and refuse to run twice at once

@@ -86,8 +86,9 @@ spec:
           readinessProbe:
             exec: { command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""] }
             periodSeconds: 5
-          # Its shared buffers and the page cache it relies on: kept by the scheduler, so PostgreSQL is
-          # not the pod using more than it asked for when the node runs short.
+          # What PostgreSQL uses: its shared buffers, maintenance_work_mem and the backends. Under memory
+          # pressure the kubelet evicts pods above their request first and only then looks at priority,
+          # so a request below that use would make PostgreSQL the first to go despite its PriorityClass.
           resources:
             requests: { memory: ${K3S_POSTGRES_MEMORY_REQUEST}, cpu: 250m }
           volumeMounts:

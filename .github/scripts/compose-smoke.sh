@@ -65,6 +65,9 @@ log "App, worker and Nginx"
 log "nginx -t on the rendered templates"
 "${COMPOSE[@]}" exec -T nginx nginx -t
 
+log "Nginx's own health (the k3s probes' path)"
+curl -fsS -H "Host: 127.0.0.1" "http://127.0.0.1:$PORT/_nginx/health"
+
 log "Health through Nginx"
 url="http://127.0.0.1:$PORT/api/health"
 for _ in $(seq 1 "$HEALTH_TRIES"); do

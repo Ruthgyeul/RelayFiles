@@ -25,6 +25,14 @@ location @relay_rate_limited {
     return 429 '{"success":false,"error":"Too many requests. Try again later.","code":"RATE_LIMITED"}';
 }
 
+# Nginx's own health (the k3s probes, with Host 127.0.0.1): answered here, so a stuck worker
+# process fails it while a down app does not.
+location = /_nginx/health {
+    access_log off;
+    default_type text/plain;
+    return 200 "ok\n";
+}
+
 # When the app is down or the server is in maintenance, Nginx answers with static pages.
 error_page 502 /_errors/502.html;
 error_page 503 /_errors/503.html;
