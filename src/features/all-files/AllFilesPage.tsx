@@ -48,7 +48,7 @@ export function AllFilesPage({ initial, isAdmin, initialView }: Props) {
   const kind = search.filter === "folder" ? "all" : search.filter;
   const list = useAllFiles(initial, { sort: prefs.sort, kind, q: search.query });
   const items = list.items;
-  const { router, now, selection, linkOf, media, files, copyLink, copyText, propertiesFor, setPropertiesFor, refresh } = useListPage({ items, title: "All Files", isAdmin, initialView });
+  const { router, selection, linkOf, media, files, copyLink, copyText, propertiesFor, setPropertiesFor, refresh } = useListPage({ items, title: "All Files", isAdmin, initialView });
   const folderTools = useFolderTools(selection.clear);
   const [menu, setMenu] = useState<{ id: string; anchor: AnchorRect } | null>(null);
   const byId = new Map(items.map((item) => [item.id, item]));
@@ -78,7 +78,6 @@ export function AllFilesPage({ initial, isAdmin, initialView }: Props) {
       parentPath: item.parentPath,
       parentVisibility: item.parentVisibility,
       selected: selection.has(item.id),
-      now,
       onToggle: (range) => selection.toggle(item.id, range),
       onPrimary: () => media.preview(item),
       onPreview: () => media.preview(item),

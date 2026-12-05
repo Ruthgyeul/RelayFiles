@@ -2,7 +2,9 @@
 
 import { memo, type ReactNode } from "react";
 import { cn } from "@/shared/lib/cn";
+import { fileUrls } from "@/shared/lib/files-api";
 import { BusyPill } from "@/shared/ui/BusyPill";
+import { FolderCover } from "@/shared/ui/FolderCover";
 import { Pill } from "@/shared/ui/Pill";
 import { Icon } from "@/shared/ui/icon/Icon";
 import { kindOf } from "@/shared/ui/node-kind";
@@ -11,10 +13,11 @@ import { MenuButton } from "./ItemButtons";
 import { itemMeta, NAME_BUTTON, type CardProps } from "./item-props";
 import { NAV_ITEM_ATTR } from "./useListKeyboard";
 
-/** Grid card: 4:3 preview area with the type icon, corner checkbox, name, meta and menu (memoized like NodeRow). */
+/** Grid card: 4:3 preview area with the type icon (a folder: the cover of a photo or video inside, if any), corner checkbox, name, meta and menu (memoized like NodeRow). */
 export const NodeCard = memo(function NodeCard({ item, parentPath, selected, onToggle, onPrimary, onPreview, onMenu, menuOpen, drag, drop, dropOver, lazy }: CardProps) {
   const kind = kindOf(item);
   const media = item.kind === "video" || item.kind === "image";
+  const icon = <Icon name={kind.icon} weight={item.type === "folder" ? "fill" : "regular"} size={48} style={{ color: kind.color }} />;
   return (
     <div
       {...drag}
@@ -30,9 +33,11 @@ export const NodeCard = memo(function NodeCard({ item, parentPath, selected, onT
       <div onClick={onPrimary} className="relative flex aspect-[4/3] cursor-pointer items-center justify-center overflow-hidden bg-bg">
         {media ? (
           <MediaThumb item={item} onOpen={onPreview} />
+        ) : item.cover ? (
+          <FolderCover key={item.cover} src={fileUrls.thumb(item.cover)} fallback={icon} />
         ) : (
           <>
-            <Icon name={kind.icon} weight={item.type === "folder" ? "fill" : "regular"} size={48} style={{ color: kind.color }} />
+            {icon}
             {item.kind === "audio" && <ResumeBar id={item.id} />}
           </>
         )}

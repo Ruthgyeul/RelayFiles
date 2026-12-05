@@ -73,6 +73,15 @@ export const MEDIA = {
   jobBackoffMs: 10_000,
 } as const;
 
+/**
+ * Folder covers: in grid view a folder shows the thumbnail of one photo or video inside it, the
+ * first one uploaded. Subfolders are searched this many levels below the listed folder, so a
+ * listing never walks a whole tree.
+ */
+export const FOLDER_COVER = {
+  maxDepth: 3,
+} as const;
+
 /** Cache-Control of responses whose bytes never change for their URL (see MEDIA.cacheMaxAgeSec). */
 export const IMMUTABLE_CACHE = `private, max-age=${MEDIA.cacheMaxAgeSec}, immutable`;
 
@@ -187,7 +196,7 @@ export const TRANSCODE = {
   hlsDurationCacheSec: 7 * 24 * 60 * 60,
 } as const;
 
-/** Child processes (ffmpeg, smartctl) started through runCommand. */
+/** Child processes (ffmpeg) started through runCommand. */
 export const PROCESS = {
   /** After a timeout the child gets SIGTERM, then SIGKILL if it is still running this much later. */
   killGraceMs: 2_000,

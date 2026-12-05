@@ -49,7 +49,7 @@ export function FavoritesPage({ view, isAdmin, initialView }: Props) {
   const title = view.folder?.name ?? "Favorites";
 
   const { items, folders, counts, tagMode, wanted, q, searchError } = useFavoriteItems(view, search.filter, search.query, prefs.sort);
-  const { router, now, selection, linkOf, media, files, copyText, copyLink, propertiesFor, setPropertiesFor, refresh } = useListPage({ items, title, isAdmin, initialView });
+  const { router, selection, linkOf, media, files, copyText, copyLink, propertiesFor, setPropertiesFor, refresh } = useListPage({ items, title, isAdmin, initialView });
   const favorites = useFavoriteDialogs({ view, onChanged: selection.clear });
   const byId = new Map(items.map((item) => [item.id, item]));
   const withListed = (run: (item: TaggedItem) => void) => (listed: { id: string }) => {
@@ -80,6 +80,7 @@ export function FavoritesPage({ view, isAdmin, initialView }: Props) {
       rename: files.open.rename,
       remove: (target) => favorites.open.remove([target]),
       properties: (target) => setPropertiesFor(target.id),
+      cover: (folderId, setting, done) => void files.open.setCover(folderId, setting, done),
     });
   const menuItem = menu?.kind === "item" ? byId.get(menu.id) : undefined;
   const menuFolder = menu?.kind === "folder" ? view.folders.find((folder) => folder.id === menu.id) : undefined;
@@ -91,7 +92,6 @@ export function FavoritesPage({ view, isAdmin, initialView }: Props) {
       parentPath: item.parentPath,
       parentVisibility: item.parentVisibility,
       selected: selection.has(item.id),
-      now,
       onToggle: (range) => selection.toggle(item.id, range),
       onPrimary: () => openItem(item),
       onPreview: () => media.preview(item),

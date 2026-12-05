@@ -1,4 +1,5 @@
 import "server-only";
+import { LEASES } from "@/config/policy";
 import { randomUUID } from "node:crypto";
 import { logger } from "./logger";
 import { redis } from "./redis";
@@ -54,9 +55,6 @@ return redis.call("ZCOUNT", KEYS[1], now, "+inf")
 
 const RENEWED = { kept: 1, retaken: 2 } as const;
 
-/** How many times per lease a held slot is renewed. */
-const RENEWALS_PER_LEASE = 3;
-
 /** The reason a slot's signal aborts with once the slot is lost. */
 export class SlotLostError extends Error {
   constructor(name: string) {
@@ -108,7 +106,7 @@ export async function acquireSlot(name: string, limit: number, leaseMs: number):
   };
   const renew = setInterval(() => {
     renewOnce().catch((error: unknown) => logger.warn("semaphore slot not renewed", { name, error }));
-  }, leaseMs / RENEWALS_PER_LEASE);
+  }, leaseMs / LEASES.renewalsPerLease);
   renew.unref();
   return {
     signal: lost.signal,

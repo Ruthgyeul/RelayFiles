@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ADMIN_REPORT } from "@/config/policy";
+import { ADMIN_LISTS, ADMIN_REPORT } from "@/config/policy";
 import type { UsageReport } from "@/contracts/admin";
 import { formatSize } from "@/domain/format";
 import { rangeEndingToday, sortUsage, USAGE_SORTS, type UsageSort } from "@/domain/usage-report";
@@ -12,9 +12,6 @@ import { Icon } from "@/shared/ui/icon/Icon";
 import { OptionChip } from "@/shared/ui/Option";
 import { adminApi, usageUrl } from "./api";
 import { MonthBars, UsageAccountRow } from "./UsageRows";
-
-/** Accounts shown at a time; the CSV always has every account. */
-const PAGE_SIZE = 50;
 
 type Days = (typeof ADMIN_REPORT.rangeChoices)[number];
 
@@ -28,7 +25,7 @@ const rangeLabel = (days: Days) => (days === 365 ? "12 months" : `${days} days`)
 export function UsageReportCard() {
   const [days, setDays] = useState<Days>(ADMIN_REPORT.defaultDays);
   const [sort, setSort] = useState<UsageSort>("used");
-  const [shown, setShown] = useState(PAGE_SIZE);
+  const [shown, setShown] = useState<number>(ADMIN_LISTS.pageSize);
   // The page time is read once, so every request of one choice asks for the same days.
   const now = useNow(false);
   const range = useMemo(() => rangeEndingToday(days, now), [days, now]);
@@ -57,7 +54,7 @@ export function UsageReportCard() {
       <div className="flex flex-wrap items-center gap-2">
         <div role="group" aria-label="Range" className="flex flex-wrap gap-1.5">
           {ADMIN_REPORT.rangeChoices.map((choice) => (
-            <OptionChip key={choice} variant="filter" selected={days === choice} onClick={() => (setDays(choice), setShown(PAGE_SIZE))}>
+            <OptionChip key={choice} variant="filter" selected={days === choice} onClick={() => (setDays(choice), setShown(ADMIN_LISTS.pageSize))}>
               {rangeLabel(choice)}
             </OptionChip>
           ))}
@@ -98,7 +95,7 @@ export function UsageReportCard() {
         )}
       </div>
       {rows.length > shown && (
-        <Button size={36} hoverable onClick={() => setShown((count) => count + PAGE_SIZE)} className="self-center">
+        <Button size={36} hoverable onClick={() => setShown((count) => count + ADMIN_LISTS.pageSize)} className="self-center">
           Show more · {rows.length - shown} left
         </Button>
       )}

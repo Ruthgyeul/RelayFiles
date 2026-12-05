@@ -7,6 +7,7 @@ import { uniqName } from "@/domain/names";
 import { subtreePaths, type TreeRow } from "@/domain/subtree";
 import { segmentsBelowRoot } from "@/domain/tree";
 import { db, Prisma } from "../db/client";
+import type { CoverMode } from "../db/generated/enums";
 import { isUniqueViolation } from "../db/errors";
 import { ApiError } from "../http/api-error";
 import { enqueueScan, queueMediaFor, type MediaCandidate } from "../jobs/queue";
@@ -104,6 +105,18 @@ export async function moveNodes(owner: NodeOwner, ids: string[], targetRef: stri
 }
 
 /**
+ * A copied folder's cover choice: a chosen file becomes its copy (one outside the copied tree is
+ * dropped). Folders without a choice send no cover columns, so a large copy stays one INSERT
+ * under PostgreSQL's bind parameter limit.
+ */
+function copiedCover(coverMode: CoverMode | null, coverId: string | null, newIds: ReadonlyMap<string, string>): Pick<Prisma.NodeCreateManyInput, "coverMode" | "coverId"> {
+  if (coverMode === null) return {};
+  if (coverMode === "ICON") return { coverMode };
+  const copied = coverId === null ? undefined : newIds.get(coverId);
+  return copied ? { coverMode, coverId: copied } : {};
+}
+
+/**
  * What a copied tree holds on disk, by folder names below its top (parents before children).
  * Files flagged missing have nothing to copy; their copies keep the flag.
  */
@@ -178,13 +191,14 @@ export async function copyNodes(owner: NodeOwner, ids: string[], targetRef: stri
         const name = uniqName(taken, wanted, row.type === "FILE");
         taken.push(name);
         if (name !== wanted) renamed++;
-        const newIds = new Map<string, string>();
-        const rows = trees[index]!.map((source) => {
-          const id = newNodeId();
-          newIds.set(source.id, id);
+        const tree = trees[index]!;
+        const newIds = new Map(tree.map((source) => [source.id, newNodeId()]));
+        const rows = tree.map(({ coverMode, coverId, ...source }) => {
+          const id = newIds.get(source.id)!;
           const isTop = source.id === row.id;
           return {
             ...source,
+            ...copiedCover(coverMode, coverId, newIds),
             id,
             parentId: isTop ? target.id : newIds.get(source.parentId!)!,
             name: isTop ? name : source.name,

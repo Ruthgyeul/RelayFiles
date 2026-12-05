@@ -60,6 +60,9 @@ export function useNodeActions({ view, isAdmin, dialogs, folderTools, media, lin
       duplicates: item.type === "folder" ? () => folderTools.duplicates(item) : undefined,
       autoClean: item.type === "folder" ? () => folderTools.autoClean(item) : undefined,
       versions: item.type === "file" ? () => folderTools.versions(item) : undefined,
+      setCover: item.type === "file" ? () => void dialogs.setCover(parentId, { mode: "file", fileId: item.id }, "Folder cover set") : undefined,
+      autoCover: item.type === "folder" ? () => void dialogs.setCover(item.id, { mode: "auto" }, "Cover is picked automatically") : undefined,
+      iconCover: item.type === "folder" ? () => void dialogs.setCover(item.id, { mode: "icon" }, "Folder icon shown") : undefined,
       properties: () => onProperties(item.id),
     };
   };

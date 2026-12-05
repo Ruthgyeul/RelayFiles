@@ -1,10 +1,9 @@
+import { PERCENT } from "@/config/policy";
 import type { StatusComponentDto } from "@/contracts/status";
 import { COMPONENT_STATE_LABEL, componentState, DAY_TEXT, formatDayKey, uptimeText, type ComponentState, type DayLevel, type StatusLevel } from "@/domain/status";
 import { cn } from "@/shared/lib/cn";
 import { BarChart } from "@/shared/ui/Display";
 import { FIXED_COLOR } from "@/shared/styles/palette";
-
-const PERCENT = 100;
 
 const STATE_PILL: Record<ComponentState, string> = {
   operational: "bg-ok-bg text-ok-text",

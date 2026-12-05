@@ -1,5 +1,5 @@
 import type { FavoriteFolderDto } from "@/contracts/favorites";
-import type { TaggedItem } from "@/contracts/nodes";
+import type { CoverSetting, TaggedItem } from "@/contracts/nodes";
 import type { MenuEntry } from "@/features/files/ActionMenu";
 import { buildMenu, FAVORITE_MENU } from "@/features/files/item-actions";
 
@@ -17,6 +17,8 @@ export interface FavoriteItemActions {
   rename: (item: TaggedItem) => void;
   remove: (item: TaggedItem) => void;
   properties: (item: TaggedItem) => void;
+  /** Sets how a folder's grid card picks its picture (`done`: the notice). */
+  cover: (folderId: string, setting: CoverSetting, done: string) => void;
 }
 
 /** What the Favorites page does with an organizing folder. */
@@ -46,6 +48,9 @@ export function favoriteItemMenu(item: TaggedItem, run: FavoriteItemActions): Me
       rename: () => run.rename(item),
       delete: () => run.remove(item),
       properties: () => run.properties(item),
+      setCover: () => run.cover(item.parentId, { mode: "file", fileId: item.id }, "Folder cover set"),
+      autoCover: () => run.cover(item.id, { mode: "auto" }, "Cover is picked automatically"),
+      iconCover: () => run.cover(item.id, { mode: "icon" }, "Folder icon shown"),
     },
   );
 }

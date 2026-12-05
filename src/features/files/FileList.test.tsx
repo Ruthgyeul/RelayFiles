@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { render } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CLOCK_TICK_MS } from "@/config/policy";
 import type { NodeItem } from "@/contracts/nodes";
 import type { ItemProps } from "./item-props";
 
@@ -34,12 +35,11 @@ const file = (id: string): NodeItem =>
 
 const items = ["a", "b", "c"].map(file);
 
-function list(selected: ReadonlySet<string>, { view = "list", now = 0 }: { view?: "list" | "grid"; now?: number } = {}) {
+function list(selected: ReadonlySet<string>, { view = "list", shown = items }: { view?: "list" | "grid"; shown?: NodeItem[] } = {}) {
   const itemProps = (item: NodeItem): ItemProps => ({
     item,
     parentVisibility: "private",
     selected: selected.has(item.id),
-    now,
     // New closures every render, as the pages make them.
     onToggle: () => undefined,
     onPrimary: () => undefined,
@@ -49,7 +49,7 @@ function list(selected: ReadonlySet<string>, { view = "list", now = 0 }: { view?
     menuOpen: false,
     drag: { draggable: true, onDragStart: () => undefined, onDragEnd: () => undefined },
   });
-  return <FileList items={items} view={view} itemProps={itemProps} emptyTitle="Empty" emptyActions={null} onOpen={() => undefined} onDownload={() => undefined} />;
+  return <FileList items={shown} view={view} itemProps={itemProps} emptyTitle="Empty" emptyActions={null} onOpen={() => undefined} onDownload={() => undefined} />;
 }
 
 describe("FileList", () => {
@@ -64,16 +64,29 @@ describe("FileList", () => {
     expect(renders.count).toBe(0);
   });
 
-  it("keeps grid cards still when only the clock moves; rows show expiry from it", () => {
-    const grid = render(list(new Set(), { view: "grid" }));
-    expect(renders.count).toBe(3);
-    renders.count = 0;
-    grid.rerender(list(new Set(), { view: "grid", now: 30_000 }));
-    expect(renders.count).toBe(0);
-    grid.unmount();
-    const rows = render(list(new Set()));
-    renders.count = 0;
-    rows.rerender(list(new Set(), { now: 30_000 }));
-    expect(renders.count).toBe(3);
+  describe("the expiry clock", () => {
+    afterEach(() => {
+      cleanup();
+      vi.useRealTimers();
+    });
+
+    it("renders only the expiry tags again on a tick, not the rows", () => {
+      vi.useFakeTimers({ now: 0 });
+      const expiring = { ...file("x"), settings: { ...file("x").settings, expiry: "1 hour", expAt: new Date(2 * CLOCK_TICK_MS.expiry + 60 * 60_000).toISOString() } } as NodeItem;
+      render(list(new Set(), { shown: [...items, expiring] }));
+      const before = screen.getByText(/^Expires in/).textContent;
+      renders.count = 0;
+      act(() => {
+        vi.advanceTimersByTime(3 * CLOCK_TICK_MS.expiry);
+      });
+      expect(renders.count).toBe(0);
+      expect(screen.getByText(/^Expires in/).textContent).not.toBe(before);
+    });
+
+    it("starts no timer for a list without expiry times", () => {
+      vi.useFakeTimers({ now: 0 });
+      render(list(new Set()));
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 });

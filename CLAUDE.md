@@ -59,11 +59,12 @@ npm run check:changelog  # package.json 버전의 항목이 CHANGELOG.md에 있�
 npm run check:bundle     # 빌드 뒤 페이지별 첫 로드 JS(gzip)가 scripts/bundle-budget.json 안인지, 지연 로드할 라이브러리가 첫 로드에 없는지 검사
 npm run check        # typecheck · lint · emoji · cycles · migrations · ci-images · openapi · cli · changelog · test · build · bundle 전체
 npm run worker       # 백그라운드 워커(썸네일, 뷰어 미리보기, 공개 링크용 메타데이터 제거본, 매일 정리, 지표·헬스 프로브). WORKER_ROLES로 맡을 일(media·maintenance·notify)을 고른다. ffmpeg 필요(앱도 ?transcode=1 변환에 사용)
-npm run worker:health  # 워커 heartbeat가 살아 있으면 0, 끊겼으면 1 (compose healthcheck·k3s livenessProbe가 실행, maintenance 역할이 없으면 항상 0)
+npm run worker:health  # 워커 heartbeat가 살아 있으면 0, 끊겼으면 1 (tsx 없는 scripts/worker-health.mjs, compose healthcheck·k3s livenessProbe가 실행, maintenance 역할이 없으면 항상 0)
 npm run dav          # WebDAV 서버(/dav/, API 토큰 Basic 인증, 쓰기는 files:write). Next가 PROPFIND를 못 받아 별도 프로세스
 npm run media:backfill  # 썸네일 없는 이미지·영상을 다시 큐에 넣기 (-- --previews: 큰 이미지의 뷰어 미리보기)
 npm run deploy:error-pages  # Nginx 정적 에러 페이지(deploy/error-pages) 다시 생성
 npm run data:migrate     # 데이터 마이그레이션(src/server/migrations) 실행, 중단 지점부터 재개
+npm run migrate:pending  # 이 코드가 아직 할 마이그레이션(스키마·데이터·저장소 레이아웃) 목록. 없으면 0, 있으면 3 (release.sh가 점검 모드 여부를 정함)
 npm run keys:rotate      # *_PREVIOUS 키로 저장된 토큰을 현재 키로 다시 암호화
 npm run check:migrations # 파괴적 SQL 마이그레이션에 contract 표시가 있는지 검사
 npm run storage:migrate  # 볼륨 디렉터리 레이아웃을 코드 버전으로 올림(READONLY + 저널, 재개 가능)

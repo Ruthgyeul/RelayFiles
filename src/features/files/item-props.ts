@@ -11,7 +11,6 @@ export interface ItemProps {
   parentPath?: string;
   parentVisibility: "private" | "public";
   selected: boolean;
-  now: number;
   /** Checks or unchecks the item; `range` (Shift held) checks everything from the last one toggled. */
   onToggle: (range?: boolean) => void;
   onPrimary: () => void;
@@ -31,11 +30,10 @@ export interface ItemProps {
 }
 
 /**
- * What a grid card shows: no settings tags, so not the clock (`now`, which ticks every half
- * minute), the inherited visibility or the tag handler. Leaving them out keeps memoized cards
- * from rendering again on every tick.
+ * What a grid card shows: no settings tags, so not the inherited visibility or the tag handler.
+ * Leaving them out keeps memoized cards from rendering again when only those change.
  */
-export type CardProps = Omit<ItemProps, "now" | "parentVisibility" | "onTag">;
+export type CardProps = Omit<ItemProps, "parentVisibility" | "onTag">;
 
 export function cardProps(props: ItemProps): CardProps {
   const { item, parentPath, selected, onToggle, onPrimary, onPreview, onMenu, menuOpen, drag, drop, dropOver, lazy } = props;

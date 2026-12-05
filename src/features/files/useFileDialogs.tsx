@@ -3,7 +3,7 @@
 import { ERROR_NOTICE } from "@/shared/hooks/useNotice";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import type { NodeItem } from "@/contracts/nodes";
+import type { CoverSetting, NodeItem } from "@/contracts/nodes";
 import { deleteText, itemsLabel } from "@/domain/trash";
 import { nameError, splitExtension } from "@/domain/names";
 import { useShell } from "@/features/shell/ShellProvider";
@@ -82,6 +82,15 @@ export function useFileDialogs({ isAdmin, accountDeletesAt, linkOf, onChanged }:
       try {
         await filesApi.rescan(item.id);
         changed("Scanning again");
+      } catch (caught) {
+        notify(errorMessage(caught), ERROR_NOTICE);
+      }
+    },
+    /** Sets how a folder's grid card picks its picture, then refreshes the list. */
+    setCover: async (folderId: string, setting: CoverSetting, done: string) => {
+      try {
+        await filesApi.setCover(folderId, setting);
+        changed(done);
       } catch (caught) {
         notify(errorMessage(caught), ERROR_NOTICE);
       }
