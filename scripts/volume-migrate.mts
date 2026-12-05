@@ -15,7 +15,7 @@ const log = (message: string) => console.log(message);
 await runScript(async () => {
   if (values.account && values.to) {
     const report = await moveAccountToVolume(values.account, values.to, log);
-    console.log(report ? `Moved ${report.files} files (${report.bytes} bytes).` : "The account is already on that volume.");
+    console.log(report ? `Moved ${report.files} files and ${report.versions} versions (${report.bytes} bytes).` : "The account is already on that volume.");
     return 0;
   }
   if (values.volume) {

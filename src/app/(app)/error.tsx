@@ -1,7 +1,7 @@
 "use client";
 
 import { ErrorCard } from "@/features/errors/ErrorScreen";
-import { ERROR_PRESETS } from "@/features/errors/presets";
+import { ERROR_PRESETS } from "@/shared/ui/error-presets";
 import { Button } from "@/shared/ui/Button";
 import { ButtonLink } from "@/shared/ui/ButtonLink";
 

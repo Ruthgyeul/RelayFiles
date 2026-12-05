@@ -16,11 +16,9 @@ datasource db {
 // Storage volumes
 // ---------------------------------------------------------------------------
 
-/// S3 is reserved: no driver implements it and nothing registers a volume with it (volume:init
-/// creates LOCAL volumes only). The value stays so that adding the driver needs no enum migration.
+/// LOCAL is the only driver: a mounted disk (docs/architecture.md "교체 가능한 인터페이스").
 enum StorageDriver {
   LOCAL
-  S3
 }
 
 enum VolumeStatus {
@@ -30,11 +28,11 @@ enum VolumeStatus {
   OFFLINE
 }
 
-/// A storage location (external SSD mount or object store). Accounts are assigned to one.
+/// A storage location (an external SSD mount). Accounts are assigned to one.
 model StorageVolume {
   id            String        @id
   driver        StorageDriver @default(LOCAL)
-  /// Absolute mount path for LOCAL volumes (reserved for S3: the bucket URL).
+  /// Absolute mount path of the volume.
   mountPath     String
   status        VolumeStatus  @default(ACTIVE)
   /// Directory layout version; must match the code (docs/runbook.md "스토리지 레이아웃").

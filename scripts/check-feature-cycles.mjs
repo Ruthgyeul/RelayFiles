@@ -4,6 +4,7 @@
  * reach A through any chain of feature imports. import/no-cycle only sees file-level cycles,
  * so two features that import different files of each other pass it; this check does not.
  * Code both need belongs in src/shared, and composition of several features in src/app.
+ * (Cycles between files anywhere in src, src/server included, are import/no-cycle's.)
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -11,7 +12,8 @@ import { join, relative, sep } from "node:path";
 const ROOT = process.argv[2] ?? "src/features";
 const SOURCE = /\.(ts|tsx)$/;
 const TEST = /\.test\.(ts|tsx)$/;
-const IMPORT = /from\s+["']@\/features\/([^/"']+)\//g;
+// Static imports and re-exports, and dynamic import() (lazy() components count too).
+const IMPORT = /(?:from\s+|import\(\s*)["']@\/features\/([^/"']+)\//g;
 
 function filesOf(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

@@ -67,9 +67,13 @@ describe("useApiQuery", () => {
     vi.useFakeTimers();
     const fetcher = vi.fn(async () => "x");
     const { rerender } = renderHook(({ key }) => useApiQuery(key, fetcher, { debounceMs: 200 }), { initialProps: { key: "a" } });
-    act(() => vi.advanceTimersByTime(150));
+    act(() => {
+      vi.advanceTimersByTime(150);
+    });
     rerender({ key: "ab" });
-    act(() => vi.advanceTimersByTime(150));
+    act(() => {
+      vi.advanceTimersByTime(150);
+    });
     expect(fetcher).not.toHaveBeenCalled();
     await act(async () => vi.advanceTimersByTime(50));
     expect(fetcher).toHaveBeenCalledTimes(1);

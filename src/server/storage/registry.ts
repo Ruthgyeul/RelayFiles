@@ -7,7 +7,7 @@ import { LocalVolumeDriver } from "./local-volume";
 
 export interface VolumeRecord {
   id: string;
-  driver: "LOCAL" | "S3";
+  driver: "LOCAL";
   mountPath: string;
   status: "ACTIVE" | "READONLY" | "DRAINING" | "OFFLINE";
 }
@@ -36,8 +36,6 @@ export function stagingDriverFor(volume: VolumeRecord): StorageDriver {
 function instanceFor(volume: VolumeRecord): StorageDriver {
   const existing = drivers.get(volume.id);
   if (existing?.mountPath === volume.mountPath) return existing.driver;
-  // S3 is a reserved enum value (prisma/schema.prisma): no driver implements it yet.
-  if (volume.driver !== "LOCAL") throw new ApiError("INTERNAL", "This storage driver is not implemented.");
   const driver = new LocalVolumeDriver(volume.id, volume.mountPath);
   drivers.set(volume.id, { mountPath: volume.mountPath, driver });
   return driver;

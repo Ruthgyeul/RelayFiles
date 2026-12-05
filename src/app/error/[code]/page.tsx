@@ -4,11 +4,11 @@ import { ERROR_PAGE } from "@/config/policy";
 import { ERROR_PAGE_CODES, type ErrorPageCode } from "@/contracts/errors";
 import { safeReturnPath } from "@/domain/redirect";
 import { ErrorScreen } from "@/features/errors/ErrorScreen";
-import { ERROR_PRESETS } from "@/features/errors/presets";
+import { ERROR_PRESETS } from "@/shared/ui/error-presets";
 import { RetryCountdown } from "@/features/errors/RetryCountdown";
 import { ButtonLink } from "@/shared/ui/ButtonLink";
 
-/** Explicit error screens the app redirects to (ERROR_PRESETS in features/errors/presets.ts). */
+/** Explicit error screens the app redirects to (ERROR_PRESETS in shared/ui/error-presets.ts). */
 const ROUTED_CODES = ["400", "403", "410", "429", "503", "storage-offline"] as const satisfies readonly ErrorPageCode[];
 type RoutedCode = (typeof ROUTED_CODES)[number];
 

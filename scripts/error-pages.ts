@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ERROR_PRESETS, type ErrorPreset } from "../src/features/errors/presets";
+import { ERROR_PRESETS, type ErrorPreset } from "../src/shared/ui/error-presets";
 import { TONE } from "../src/shared/styles/palette";
 import { ICONS } from "../src/shared/ui/icon/registry";
 
