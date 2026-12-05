@@ -9,7 +9,7 @@ import { entriesFromDrop } from "@/features/transfers/read-drop";
 import { useTransferActions, type UploadTarget } from "@/features/transfers/transfers-context";
 import { errorMessage } from "@/shared/lib/api-client";
 import { filesApi } from "@/shared/lib/files-api";
-import { useDragMove } from "./useDragMove";
+import { useDragMove } from "@/features/file-list/useDragMove";
 
 /**
  * Drag and drop in a folder: items dragged onto a folder (a row, the path bar or "up") move

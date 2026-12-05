@@ -2,7 +2,7 @@ import type { DragEvent } from "react";
 import type { NodeItem } from "@/contracts/nodes";
 import { formatSize } from "@/domain/format";
 import { itemCount } from "@/domain/tree";
-import type { DropTargetProps } from "./useDragMove";
+import type { DropTargetProps } from "@/features/file-list/useDragMove";
 
 /** What a row or card of the File Manager list gets for one item. */
 export interface ItemProps {

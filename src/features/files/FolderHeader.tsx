@@ -14,7 +14,7 @@ import { LocalDate } from "@/shared/ui/LocalDate";
 import { Tag } from "@/shared/ui/Tag";
 import { folderHref } from "@/shared/lib/routes";
 import { toShareSettings } from "./settings";
-import type { DropTargetProps } from "./useDragMove";
+import type { DropTargetProps } from "@/features/file-list/useDragMove";
 
 interface FolderHeaderProps {
   view: FolderView;

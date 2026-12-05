@@ -6,7 +6,7 @@ import type { ActionHandlers } from "@/features/files/item-actions";
 import type { useFileDialogs } from "@/features/files/useFileDialogs";
 import type { useFileMedia } from "@/features/files/useFileMedia";
 import type { useFolderTools } from "@/features/files/useFolderTools";
-import { folderHref } from "@/shared/lib/routes";
+import { fileInFolderHref } from "@/shared/lib/routes";
 
 interface Context {
   dialogs: ReturnType<typeof useFileDialogs>["open"];
@@ -18,9 +18,6 @@ interface Context {
   push: (href: Route) => void;
 }
 
-/** The file's folder, with the file open in the viewer. */
-export const inFolderHref = (item: TaggedItem) => `${folderHref(item.parentId, item.parentIsRoot)}?view=${item.id}` as Route;
-
 /** What a file's menu does in "All Files" (`ALL_FILES_MENU`): everything acts on the file where it is. */
 export function allFilesActions({ dialogs, folderTools, media, linkOf, copyLink, onProperties, push }: Context): (item: TaggedItem) => ActionHandlers {
   return (item) => {
@@ -29,7 +26,7 @@ export function allFilesActions({ dialogs, folderTools, media, linkOf, copyLink,
       preview: () => media.preview(item),
       download: () => media.download(item),
       downloadZip: () => media.zip([item]),
-      showInFolder: () => push(inFolderHref(item)),
+      showInFolder: () => push(fileInFolderHref(item)),
       toggleFavorite: () => void dialogs.toggleFavorite([item], !item.favorite),
       tags: () => dialogs.tags([item]),
       directLink: () => copyLink(linkOf(item.linkId), visibility),
