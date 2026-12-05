@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import type { NodeItem } from "@/contracts/nodes";
-import { anchorOf, type AnchorRect } from "./ActionMenu";
+import { anchorOf, type AnchorRect } from "@/shared/ui/ActionMenu";
 
-/** The action menu of the File Manager: which item (the folder or a listed one) it is open for, and where. */
-export function useItemMenu(folder: NodeItem, items: readonly NodeItem[]) {
+/**
+ * The action menu of a file list: which item it is open for, and where. `itemById` finds an item
+ * the menu may be open for (a listed item, or the File Manager's current folder).
+ */
+export function useItemMenu<T>(itemById: (id: string) => T | undefined) {
   const [menu, setMenu] = useState<{ id: string; anchor: AnchorRect } | null>(null);
-  /** The current folder or one of its listed items. */
-  const itemById = (id: string) => (id === folder.id ? folder : items.find((item) => item.id === id));
   return {
     menu,
     /** The item the menu is open for, while it is still listed. */
@@ -21,7 +21,7 @@ export function useItemMenu(folder: NodeItem, items: readonly NodeItem[]) {
     },
     close: () => setMenu(null),
     /** Runs `run` with the item when it is still listed. */
-    withItem: (id: string, run: (item: NodeItem) => void) => {
+    withItem: (id: string, run: (item: T) => void) => {
       const item = itemById(id);
       if (item) run(item);
     },

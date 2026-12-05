@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import type { Route } from "next";
 import { APP_VERSION } from "@/config/version";
 import { STATUS_TITLE, type StatusLevel } from "@/domain/status";
 import { FIXED_COLOR, THEME_COLOR } from "@/shared/styles/palette";
@@ -22,7 +21,7 @@ export function AppFooter({ onShortcuts }: { onShortcuts: () => void }) {
       </span>
       <span>Private file sharing &amp; streaming</span>
       <span className="flex-1" />
-      <Link href={"/status" as Route} className="flex items-center gap-1.5 text-[13px] font-semibold text-t2 no-underline hover:text-t2">
+      <Link href="/status" className="flex items-center gap-1.5 text-[13px] font-semibold text-t2 no-underline hover:text-t2">
         <span className="size-2 rounded-full" style={{ background: level ? DOT_COLOR[level] : THEME_COLOR.t5 }} />
         {level ? STATUS_TITLE[level] : "Checking…"}
       </Link>

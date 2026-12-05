@@ -12,7 +12,7 @@ import type { AccountRow } from "../repositories/account.repo";
 import { findNode } from "../repositories/node.repo";
 import { addTraffic } from "../repositories/traffic.repo";
 import { driverForAccount } from "./volume.service";
-import { locationOf } from "./node-location";
+import { locationOf } from "./node/location";
 import { markActive } from "../metrics/activity";
 
 type Owner = Pick<AccountRow, "id" | "volumeId">;

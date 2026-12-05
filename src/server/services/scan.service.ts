@@ -10,11 +10,11 @@ import { logger } from "../logger";
 import { findAccountById } from "../repositories/account.repo";
 import { findNodeForJob, setScanState } from "../repositories/node.repo";
 import { scanFile, scanningEnabled } from "../scan/clamd";
-import { locationOf } from "./node-location";
+import { locationOf } from "./node/location";
 import { deleteItems } from "./node-ops.service";
-import { requireNode, type NodeOwner } from "./node-access";
+import { requireNode, type NodeOwner } from "./node/access";
 import { driverForAccount } from "./volume.service";
-import { isProcessedKind } from "./node-dto";
+import { isProcessedKind } from "@/domain/media";
 
 export type ScanOutcome = "clean" | "infected" | "failed";
 

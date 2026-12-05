@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import type { ShareItem } from "@/contracts/share";
 import { SORT_KEYS, sortNodes, type SortKey } from "@/domain/tree";
-import { useViewPrefs, type ViewPrefs } from "@/features/files/usePrefs";
+import { useViewPrefs, type ViewPrefs } from "@/features/file-list/usePrefs";
 
 const PREFS_KEY = "relay.shareView";
 const DEFAULTS: ViewPrefs<SortKey> = { view: "list", sort: "name" };

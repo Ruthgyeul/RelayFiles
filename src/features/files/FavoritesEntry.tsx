@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Route } from "next";
-import { NAV_ITEM_ATTR } from "./useListKeyboard";
+import { NAV_ITEM_ATTR } from "@/features/file-list/useListKeyboard";
 import { plural } from "@/domain/format";
 import { itemCount } from "@/domain/tree";
 import { allFilesHref, favoritesHref } from "@/shared/lib/routes";

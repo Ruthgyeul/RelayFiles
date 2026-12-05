@@ -1,5 +1,5 @@
 import { SELECTION_TOOLBAR, toolbarButtons } from "./item-actions";
-import { ToolButton } from "./Toolbar";
+import { ToolButton } from "@/features/file-list/Toolbar";
 
 export interface ToolbarHandlers {
   upload: () => void;
