@@ -4,7 +4,7 @@ import { Logo } from "@/shared/ui/Display";
 import { Icon } from "@/shared/ui/icon/Icon";
 import { Pill } from "@/shared/ui/Pill";
 import { CopyRequestId } from "./CopyRequestId";
-import type { ErrorPreset } from "./presets";
+import type { ErrorPreset } from "@/shared/ui/error-presets";
 
 export interface ErrorScreenProps {
   preset: ErrorPreset;

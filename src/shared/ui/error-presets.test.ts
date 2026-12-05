@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ERROR_PAGE_CODES } from "@/contracts/errors";
 import { isIconName } from "@/shared/ui/icon/registry";
-import { ERROR_PRESETS } from "./presets";
+import { ERROR_PRESETS } from "./error-presets";
 
 describe("error presets", () => {
   it("cover every error page code with a registered icon", () => {

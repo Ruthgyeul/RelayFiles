@@ -5,7 +5,7 @@ import { ERRORS, type ErrorCode } from "@/contracts/errors";
 import { validRequestId } from "@/domain/ids";
 import { clientIp, ipInCidrs } from "@/domain/network";
 import { contentSecurityPolicy, CSP_REPORT_GROUP, CSP_REPORT_PATH, strictTransportSecurity } from "@/domain/security-headers";
-import { ERROR_PRESETS } from "@/features/errors/presets";
+import { ERROR_PRESETS } from "@/shared/ui/error-presets";
 
 /**
  * Runs before every page and API request (Next.js 16 `proxy.ts`, formerly middleware):

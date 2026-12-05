@@ -86,7 +86,7 @@ npm run volume:remove    # -- <vol> 비운(DRAINING, 계정 0) 볼륨 등록 해
 - `src/app` 라우팅 전용 · `src/features/<기능>` 기능 단위 UI/훅/클라이언트 API · `src/shared` 공용 UI·유틸 · `src/domain` 순수 규칙 · `src/contracts` zod 계약 · `src/config` 설정·정책 상수 · `src/server` 서버 전용(DB, Redis, 스토리지).
 - 레이어 의존 방향은 `eslint-plugin-boundaries`가 강제한다. 허용 표는 `eslint.config.mjs`와 `docs/architecture.md`를 본다.
 - 기능끼리는 한 방향으로만 import한다(`npm run check:cycles`). 둘 다 쓰는 코드는 `src/shared`로, 여러 기능을 묶는 조립은 `src/app`에서 한다.
-- `src/domain`은 React, Next, Prisma, Node API에 의존하지 않는 순수 함수만 둔다. 모든 함수에 `*.test.ts`를 둔다.
+- `src/domain`은 React, Next, Prisma, Node API에 의존하지 않는 순수 함수만 둔다(ESLint `no-restricted-imports`가 검사). 모든 함수에 `*.test.ts`를 둔다.
 - `src/server/**` 파일은 `import "server-only"`로 시작한다.
 - 매직 넘버는 금지한다. 정책 값은 `src/config/policy/<영역>.ts`(`@/config/policy`로 가져온다), 배포별 값은 env(그룹 스키마는 `src/config/env/<영역>.ts`, 읽기는 `src/config/env.ts`에서만)에 둔다.
 - 파일 하나에 책임 하나. 컴포넌트는 200줄 이하를 목표로 한다.
