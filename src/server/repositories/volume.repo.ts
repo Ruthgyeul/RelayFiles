@@ -28,6 +28,11 @@ export function findVolume(db: DbClient, volumeId: string) {
 }
 
 /** Volumes in any of `statuses`, optionally of one driver. */
+/** Storage layout version of the volumes in these states (npm run migrate:pending). */
+export function volumeLayouts(db: DbClient, statuses: readonly VolumeStatus[]) {
+  return db.storageVolume.findMany({ where: { status: { in: [...statuses] } }, select: { id: true, layoutVersion: true }, orderBy: { id: "asc" } });
+}
+
 export function listVolumesIn(db: DbClient, statuses: readonly VolumeStatus[], driver?: DriverKind) {
   return db.storageVolume.findMany({ where: { status: { in: [...statuses] }, ...(driver ? { driver } : {}) }, select: VOLUME_SELECT });
 }

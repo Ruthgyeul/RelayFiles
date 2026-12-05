@@ -1,45 +1,16 @@
 import "server-only";
 import { getAppEnv, getEnv } from "@/config/env";
-import { METRICS, MS } from "@/config/policy";
+import { MS } from "@/config/policy";
 import type { ServiceRow } from "@/contracts/server-metrics";
-import { formatAgo, formatClock, formatSize } from "@/domain/format";
+import { formatAgo, formatClock } from "@/domain/format";
 import { cronLabel } from "@/domain/server";
 import { db } from "../db/client";
-import { CommandError, runCommand } from "../process/run-command";
 import { latestBackupCheck } from "../repositories/backup-check.repo";
 import { listActiveVolumes } from "../repositories/volume.repo";
 import { checkVolume } from "../storage/volume";
 import { lastCleanup, workerAlive } from "./history";
 import { ffmpegVersion } from "../media/ffmpeg-version";
 import { ffmpegStatusText } from "@/domain/heic";
-
-/** SMART health of DISK_DEVICE via `smartctl -j` (needs read access to the device). */
-async function diskHealth(): Promise<ServiceRow> {
-  const device = getEnv("observability").DISK_DEVICE;
-  try {
-    // Not logged: in a container without the disk, "unavailable" is the normal answer.
-    const { stdout } = await runCommand("smartctl", ["-j", "-H", "-A", "-i", device], { timeoutMs: METRICS.smartTimeoutSec * MS.second, logFailures: false });
-    return parseSmart(stdout.toString(), device);
-  } catch (error) {
-    // smartctl exits non-zero for warnings but still prints JSON.
-    const stdout = error instanceof CommandError && error.reason === "exit" ? error.result.stdout.toString() : "";
-    if (stdout) return parseSmart(stdout, device);
-    return { name: "Disk health", detail: `SMART data unavailable for ${device} (install smartmontools and allow access)`, status: "unknown" };
-  }
-}
-
-export function parseSmart(json: string, device: string): ServiceRow {
-  try {
-    const data = JSON.parse(json) as { smart_status?: { passed?: boolean }; temperature?: { current?: number }; user_capacity?: { bytes?: number }; model_name?: string };
-    if (data.smart_status?.passed === undefined) throw new Error("no SMART status");
-    const parts = [data.smart_status.passed ? "SMART OK" : "SMART FAILING"];
-    if (data.temperature?.current !== undefined) parts.push(`${data.temperature.current}°C`);
-    if (data.user_capacity?.bytes) parts.push(`${formatSize(data.user_capacity.bytes)}${data.model_name ? ` ${data.model_name}` : ""}`);
-    return { name: "Disk health", detail: parts.join(" · "), status: data.smart_status.passed ? "healthy" : "failing" };
-  } catch {
-    return { name: "Disk health", detail: `SMART data unavailable for ${device}`, status: "unknown" };
-  }
-}
 
 /** The last backup verification (deploy/scripts/verify-backup.sh), or a hint to set it up. */
 export async function backupRow(now: Date): Promise<ServiceRow> {
@@ -59,7 +30,7 @@ export async function serviceRows(now: Date): Promise<ServiceRow[]> {
   const volumes = await listActiveVolumes(db());
   const states = await Promise.all(volumes.map((volume) => checkVolume(volume.mountPath, volume.id)));
   const offline = states.filter((state) => state.state !== "online").length;
-  const [alive, cleanup, disk, backup, ffmpeg] = await Promise.all([workerAlive(), lastCleanup(), diskHealth(), backupRow(now), ffmpegVersion().catch(() => null)]);
+  const [alive, cleanup, backup, ffmpeg] = await Promise.all([workerAlive(), lastCleanup(), backupRow(now), ffmpegVersion().catch(() => null)]);
   const media = ffmpegStatusText(ffmpeg);
   const jobs = getEnv("jobs");
 
@@ -81,7 +52,6 @@ export async function serviceRows(now: Date): Promise<ServiceRow[]> {
     { name: "Cleanup job", detail: cleanupDetail.join(" · "), status: !alive ? "stopped" : cleanupFailed.length > 0 ? "failing" : "scheduled" },
     // The app's ffmpeg; the worker runs the same binary (FFMPEG_PATH) on the same host or image.
     { name: "Media tools", detail: media.detail, status: !ffmpeg ? "failing" : media.heic ? "healthy" : "unknown" },
-    disk,
     backup,
   ];
 }

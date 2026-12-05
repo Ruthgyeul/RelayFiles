@@ -196,7 +196,7 @@ export const TRANSCODE = {
   hlsDurationCacheSec: 7 * 24 * 60 * 60,
 } as const;
 
-/** Child processes (ffmpeg, smartctl) started through runCommand. */
+/** Child processes (ffmpeg) started through runCommand. */
 export const PROCESS = {
   /** After a timeout the child gets SIGTERM, then SIGKILL if it is still running this much later. */
   killGraceMs: 2_000,
