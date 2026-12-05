@@ -54,10 +54,11 @@ npm run check:cycles # 기능(src/features/*) 사이 순환 import 검사
 npm run check:ci-images  # CI의 PostgreSQL·Redis 이미지가 deploy/docker-compose.yml과 같은 digest인지 검사
 npm run openapi      # docs/openapi.json 다시 생성 (API v1 계약을 바꾼 뒤)
 npm run check:openapi    # docs/openapi.json이 코드와 같은지 검사
-npm run check:cli        # CI의 CLI job을 로컬에서: cli/src/openapi.ts 재생성 대조, typecheck, test (먼저 npm --prefix cli ci)
+npm run check:cli        # CI의 CLI job을 로컬에서: cli/src/openapi.ts 재생성 대조, typecheck, test (cli/node_modules가 없으면 먼저 npm --prefix cli ci)
 npm run check:changelog  # package.json 버전의 항목이 CHANGELOG.md에 있는지 검사
 npm run check:bundle     # 빌드 뒤 페이지별 첫 로드 JS(gzip)가 scripts/bundle-budget.json 안인지, 지연 로드할 라이브러리가 첫 로드에 없는지 검사
-npm run check        # typecheck · lint · emoji · cycles · migrations · ci-images · openapi · cli · changelog · test · build · bundle 전체
+npm run check:fast   # typecheck 뒤 lint · test · emoji · cycles · migrations · ci-images · openapi · changelog를 병렬로 (scripts/run-parallel.mjs, 빌드 없음)
+npm run check        # 전체: fast · cli · build · bundle
 npm run worker       # 백그라운드 워커(썸네일, 뷰어 미리보기, 공개 링크용 메타데이터 제거본, 매일 정리, 지표·헬스 프로브). WORKER_ROLES로 맡을 일(media·maintenance·notify)을 고른다. ffmpeg 필요(앱도 ?transcode=1 변환에 사용)
 npm run worker:health  # 워커 heartbeat가 살아 있으면 0, 끊겼으면 1 (tsx 없는 scripts/worker-health.mjs, compose healthcheck·k3s livenessProbe가 실행, maintenance 역할이 없으면 항상 0)
 npm run dav          # WebDAV 서버(/dav/, API 토큰 Basic 인증, 쓰기는 files:write). Next가 PROPFIND를 못 받아 별도 프로세스
@@ -78,7 +79,7 @@ npm run volume:remove    # -- <vol> 비운(DRAINING, 계정 0) 볼륨 등록 해
 
 운영 배포는 두 가지다. Docker Compose(`deploy/docker-compose.yml`, `Dockerfile`의 `app`·`tools` 타깃, 컨테이너 Nginx `deploy/nginx/templates`) — 절차 [`docs/deploy-ubuntu.md`](docs/deploy-ubuntu.md), 업데이트 `git pull && deploy/scripts/release.sh`(끝나면 `deploy/scripts/autoclean.sh`로 옛 이미지·빌드 캐시 정리). k3s(Pi 클러스터)는 GHCR 멀티 아키텍처 이미지(`.github/workflows/images.yml`)와 `deploy/k3s/` 템플릿을 쓴다 — 절차 [`docs/deploy-k3s.md`](docs/deploy-k3s.md), 업데이트 `deploy/scripts/k3s/deploy.sh [태그]`. 미디어 작업은 `K3S_MEDIA_REPLICAS`로 Pi 노드에 나눌 수 있다(SSD를 NFS로 마운트, 같은 문서 §6). 운영 작업은 [`docs/runbook.md`](docs/runbook.md).
 
-결과물을 전달하기 전에 `npm run check`를 통과시킨다. DB나 스토리지를 건드리면 `npm run test:integration`도 통과시킨다.
+작업 중에는 `npm run check:fast`로 자주 확인하고, 결과물을 전달하기 전에 `npm run check`를 통과시킨다. DB나 스토리지를 건드리면 `npm run test:integration`도 통과시킨다.
 
 개발용 PostgreSQL·Redis: `docker compose --env-file .env -f deploy/docker-compose.dev.yml up -d` (값은 `.env`에서 읽음). Prisma 클라이언트는 `src/server/db/generated/`에 생성되며 커밋하지 않는다(`postinstall`이 생성).
 
