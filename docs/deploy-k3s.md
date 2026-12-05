@@ -67,7 +67,7 @@ deploy/scripts/k3s/deploy.sh v1.5.0     # 버전 태그
 
 - 이미지가 아직 없으면(Actions 빌드 중) Pod가 `ImagePullBackOff`로 기다린다. Actions의 **Images** 실행이 끝난 뒤 다시 실행한다.
 - 마이그레이션 동안 이전 버전이 계속 서비스한다. 스키마 변경은 expand → migrate → contract로 나눠 넣으므로(CLAUDE.md) 이전 버전이 새 스키마에서도 동작한다.
-- 롤백(손으로): 이전 태그로 같은 명령을 실행한다. 파괴적 변경(contract)이 들어간 릴리스는 그 직전 DB 백업으로 되돌린다([runbook.md "DB 복구"](runbook.md#db-복구)).
+- 롤백(손으로): `deploy/scripts/k3s/deploy.sh --rollback <이전 태그>`. 그 릴리스가 지금 DB에서 돌 수 있는지(모르는 contract 마이그레이션, 더 새 저장소 레이아웃) 먼저 확인하고, 백업과 마이그레이션 Job은 건너뛴다. 막히면 그 직전 DB 백업을 복구한 뒤 `ROLLBACK_FORCE=1`로 다시 실행한다([runbook.md "롤백"](runbook.md#롤백)).
 - 점검 모드: 저장소 노드에서 `sudo touch /srv/relayfiles/maintenance/on`(지우면 해제). Nginx가 정적 503 페이지를 보여 준다.
 
 ## 4. 운영

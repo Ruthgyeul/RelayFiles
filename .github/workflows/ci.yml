@@ -262,6 +262,12 @@ jobs:
               exit 1
             fi
           done
+      # The healthcheck (Compose HEALTHCHECK, k3s startup and liveness probes) runs as relayfiles:
+      # every folder above the script must let that account through.
+      - name: Check the app image healthcheck is readable
+        run: |
+          docker run --rm --entrypoint test relayfiles-app:ci -r /usr/local/lib/relayfiles/healthcheck.mjs \
+            || { echo "relayfiles cannot read /usr/local/lib/relayfiles/healthcheck.mjs" >&2; exit 1; }
       # Known vulnerabilities in the images (OS packages and npm), failing only on critical ones
       # that already have a fix, so a new base image or package update clears them.
       - name: Scan the app image

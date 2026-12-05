@@ -6,6 +6,9 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Added
 
+- Folder covers in grid view: a folder card shows the thumbnail of a photo or video inside it (the first one uploaded, up to three levels down) with a folder badge in the corner, instead of the plain folder icon, in folders, search, Favorites, Shared by me and share pages (visitors only see covers from files they can open)
+- Choose a folder's cover: "Set as folder cover" on a photo or video, "Automatic cover" to go back to the first upload, or "Show folder icon" to keep the plain icon; the choice carries over to copies and survives a restore from Recently deleted
+- Rollbacks check first that the earlier release runs on the current database: `rollback.sh` and the new `k3s/deploy.sh --rollback <tag>` stop when a contract migration it does not know was applied, or a storage volume is on a newer layout (`ROLLBACK_FORCE=1` after restoring the backup). The k3s rollback skips the backup and the migration Job
 - All Files: an entry under Favorites at the top of the root folder lists every file of the account without folders, each with the folder it is in, with server-side sort, type filter, search (`#tags`, `type:`, `newer:`) and Load more (`GET /api/files/all`)
 - Collection links: select files and folders and choose Collection to share them through one link with its own name, note, password, download limit and stream-only setting; Shared by me lists them with their settings (`/api/collections`, `POST /api/v1/collections`). Each item keeps its own settings, and items behind a password or expired are left out
 - HEIC photos (iPhone) get thumbnails and a viewer preview, and share links give visitors a JPEG copy without metadata; this needs ffmpeg 7.1 or later (the Docker image has it), and the Server page's "Media tools" row shows the ffmpeg version and whether HEIC is supported. Run `npm run media:backfill` once for HEIC photos uploaded before
@@ -47,6 +50,8 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 - Redis reads its password from a config line instead of its command line, where every process on the host could see it. `REDIS_PASSWORD` may no longer contain spaces, quotes or backslashes (`npm run env:check` says so; `npm run env:secrets` never makes them)
 - Uploads send up to 3 files of a batch at once (`UPLOAD.parallelFiles`), so folders of many small files finish sooner; pausing, resuming and cancelling work on every file being sent
 - File lists re-render only the rows that change: selecting a file, or an upload making progress, no longer redraws every other row of a large folder
+- The expiry clock of a file list ticks only the tags that show an expiry time, not the whole list; All Files and Photos keep the pages already loaded when the list refreshes after a change, instead of falling back to the first page
+- `BACKUP_KEEP`, `IMAGE_KEEP` and `BUNDLE_KEEP` (backups, release images and systemd bundles kept) can be set in `.env`; a value given on the command line still wins
 - `BACKUP_KEEP` and `IMAGE_KEEP` (backups and release images kept) can be set in `.env`; a value given on the command line still wins
 - A video without a thumbnail loads its first frame only when its row comes near the screen, so a large folder of such videos no longer opens one request per row at once
 - Tagging many items, and "apply to everything inside" in Sharing & access, write in one statement each instead of one per item (500 items: 502 queries → 7)
@@ -67,6 +72,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Fixed
 
+- The app container no longer shows as unhealthy (Docker Compose) or fails its startup and liveness probes (k3s) while it runs fine: the healthcheck script's folder in the image let only root in, so the check could not open it
 - Backup cron examples log to `DATA_DIR/logs` (made by `setup-docker.sh`), which the deploy user can write: logging to `/var/log/relayfiles` kept the daily backup from running at all. Release, rollback, k3s deploy, backup and offsite backup scripts take a lock (`DATA_DIR/locks`) and refuse to run twice at once
 - The daily cleanup queues virus scans and thumbnails again when their job was lost (Redis down, attempts used up), runs each step on its own so one failure no longer skips the rest, and names failed steps on the Server page and after "Run cleanup now"; files still waiting for their scan or found infected are never decoded for thumbnails
 - Changes no longer hang while a volume move or `storage:fsck --fix` waits for running writes: after 5 seconds they get "Changes are paused" (503 `STORAGE_BUSY`). App and WebDAV queries stop after 30 seconds, idle transactions end after 2 minutes, raw SQL timestamps are UTC whatever the database time zone, and `POSTGRES_POOL_MAX` sets the connections per process
@@ -121,6 +127,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Security
 
+- DOMPurify 3.5.1 (sanitizes SVG and Word previews in the viewer) fixes GHSA-hrxw-jjj6-2g2j
 - Nginx accepts large request bodies only where files are uploaded (tus, `POST /api/v1/files`, WebDAV, the share sheet), caps the rest at `NGINX_REQUEST_BODY_MB` (2 MB), limits open connections per address (`NGINX_CONN_PER_ADDRESS`) and the container's memory (`NGINX_MEMORY_MAX`), and serves stored files with a sandboxing Content-Security-Policy, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`
 - Sign-ups are also limited per network (IPv4 /24, IPv6 /48, `SIGNUPS_PER_NETWORK_HOUR`, default 30 an hour), so changing addresses inside one range no longer gets around the per-address limit
 - New share and upload link passwords need at least 8 characters; passwords set earlier keep working

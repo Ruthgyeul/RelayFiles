@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { CLOCK_TICK_MS } from "@/config/policy";
 import type { FolderView } from "@/contracts/nodes";
 import { cleanTagLabel, type CleanRule } from "@/domain/auto-clean";
 import { formatDateTime } from "@/domain/format";
 import { itemCount, settingTags, visibilityTag } from "@/domain/tree";
+import { useClock } from "@/shared/hooks/useClock";
 import { cn } from "@/shared/lib/cn";
 import { Button } from "@/shared/ui/Button";
 import { Icon, type IconName } from "@/shared/ui/icon/Icon";
@@ -16,7 +18,6 @@ import type { DropTargetProps } from "./useDragMove";
 
 interface FolderHeaderProps {
   view: FolderView;
-  now: number;
   /** The folder's auto-clean rule, shown as a tag (null: none). */
   autoClean?: CleanRule | null;
   onShare: () => void;
@@ -30,9 +31,10 @@ interface FolderHeaderProps {
 }
 
 /** Header card of the current folder: up button, icon, name, date, item count, setting tags, note. */
-export function FolderHeader({ view, now, autoClean = null, onShare, onSharePage, onMenu, menuOpen, upDrop, upOver }: FolderHeaderProps) {
+export function FolderHeader({ view, autoClean = null, onShare, onSharePage, onMenu, menuOpen, upDrop, upOver }: FolderHeaderProps) {
   const { folder, isRoot, path, effectiveVisibility } = view;
   const parent = path.at(-2);
+  const now = useClock(CLOCK_TICK_MS.expiry, folder.settings.expAt !== null);
   const tags: { icon: IconName; label: string }[] = [
     ...(isRoot ? [{ icon: "hard-drives" as const, label: "root folder" }] : []),
     visibilityTag(folder.settings.visibility, effectiveVisibility, isRoot),

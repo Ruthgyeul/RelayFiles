@@ -1,12 +1,13 @@
 "use client";
 
 import { memo } from "react";
+import { CLOCK_TICK_MS, FILES } from "@/config/policy";
 import { formatClock, formatDateTime } from "@/domain/format";
 import { settingTags } from "@/domain/tree";
-import { FILES } from "@/config/policy";
 import { previewKindOf } from "@/domain/media";
 import { ListPreview } from "@/features/viewer/ListPreview";
 import { useResume } from "@/features/viewer/useResume";
+import { useClock } from "@/shared/hooks/useClock";
 import { cn } from "@/shared/lib/cn";
 import { BusyPill } from "@/shared/ui/BusyPill";
 import { Pill } from "@/shared/ui/Pill";
@@ -32,8 +33,13 @@ function ResumeMeta({ id }: { id: string }) {
   );
 }
 
-/** User tags (clickable, start a tag search) followed by setting tags, without "Password" (shown as a lock). */
-function RowTags({ item, parentVisibility, now, onTag }: Pick<ItemProps, "item" | "parentVisibility" | "now" | "onTag">) {
+/**
+ * User tags (clickable, start a tag search) followed by setting tags, without "Password" (shown
+ * as a lock). Only an item with an expiry time reads the clock, so a tick renders its tags again
+ * and nothing else of the list.
+ */
+function RowTags({ item, parentVisibility, onTag }: Pick<ItemProps, "item" | "parentVisibility" | "onTag">) {
+  const now = useClock(CLOCK_TICK_MS.expiry, item.settings.expAt !== null);
   const settings = settingTags(toShareSettings(item.settings), item.downloads, parentVisibility, now).filter((tag) => tag.icon !== "lock-simple");
   if (item.tags.length === 0 && settings.length === 0) return null;
   return (
@@ -72,7 +78,7 @@ interface RowActions {
  * FileList passes props that keep their identity while the item and its state are the same
  * (`useStableRowProps`), so selecting one row does not render the others again.
  */
-export const NodeRow = memo(function NodeRow({ item, parentPath, parentVisibility, selected, now, onToggle, onPrimary, onPreview, onMenu, onTag, menuOpen, drag, drop, dropOver, lazy, onOpen, onDownload }: ItemProps & RowActions) {
+export const NodeRow = memo(function NodeRow({ item, parentPath, parentVisibility, selected, onToggle, onPrimary, onPreview, onMenu, onTag, menuOpen, drag, drop, dropOver, lazy, onOpen, onDownload }: ItemProps & RowActions) {
   const kind = kindOf(item);
   const folder = item.type === "folder";
   const preview = previewKindOf(item.type, item.kind);
@@ -143,7 +149,7 @@ export const NodeRow = memo(function NodeRow({ item, parentPath, parentVisibilit
             )}
             {!folder && <ResumeMeta id={item.id} />}
           </div>
-          <RowTags item={item} parentVisibility={parentVisibility} now={now} onTag={onTag} />
+          <RowTags item={item} parentVisibility={parentVisibility} onTag={onTag} />
         </div>
         <div className="flex shrink-0 items-center gap-3 max-sm:order-last max-sm:w-full max-sm:pl-[88px]">
           {folder ? <RowButton icon="folder-open" label="Open" onClick={onOpen} /> : <RowButton icon="eye" label="Preview" onClick={onOpen} />}

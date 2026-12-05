@@ -4,7 +4,7 @@ import type { IconName } from "@/shared/ui/icon/Icon";
 import type { MenuEntry } from "./ActionMenu";
 
 /** What an action is shown for: the item, and whether it is the account root and the viewer an admin. */
-export type ActionItem = Pick<NodeItem, "type" | "kind" | "name" | "settings" | "favorite" | "scan">;
+export type ActionItem = Pick<NodeItem, "type" | "kind" | "name" | "settings" | "favorite" | "scan" | "coverMode">;
 export interface ActionContext {
   isRoot: boolean;
   isAdmin: boolean;
@@ -48,6 +48,12 @@ const ACTIONS = {
   duplicates: { label: "Find duplicates", icon: "files", when: (item) => item.type === "folder" },
   /** Folders inside the root: move old files to Recently deleted every day. */
   autoClean: { label: "Auto clean", icon: "broom", when: (item, ctx) => item.type === "folder" && !ctx.isRoot },
+  /** Photos and videos: the folder they are in shows this file's thumbnail in grid view. */
+  setCover: { label: "Set as folder cover", icon: "image", when: (item) => item.type === "file" && (item.kind === "image" || item.kind === "video") },
+  /** Folders with a chosen cover or the plain icon: pick the cover automatically again (the first photo or video uploaded). */
+  autoCover: { label: "Automatic cover", icon: "sparkle", when: (item, ctx) => item.type === "folder" && !ctx.isRoot && item.coverMode !== undefined && item.coverMode !== "auto" },
+  /** Folders: show the plain folder icon in grid view instead of a cover. */
+  iconCover: { label: "Show folder icon", icon: "folder-simple", when: (item, ctx) => item.type === "folder" && !ctx.isRoot && item.coverMode !== "icon" },
   /** Files: earlier versions kept when an upload replaced the file. */
   versions: { label: "Version history", icon: "clock-counter-clockwise", when: (item) => item.type === "file" },
   /** A file whose virus scan failed: queue a new one. */
@@ -74,7 +80,7 @@ export const NODE_MENU: readonly (readonly ActionId[])[] = [
   ["open", "preview", "download", "downloadZip", "toggleFavorite"],
   ["share", "uploadLinks", "tags", "directLink", "newLink", "activity", "settings", "togglePause"],
   ["rename", "copy", "move", "delete"],
-  ["renumber", "duplicates", "autoClean", "versions", "rescan"],
+  ["renumber", "duplicates", "autoClean", "setCover", "autoCover", "iconCover", "versions", "rescan"],
   ["properties"],
 ];
 
@@ -83,6 +89,7 @@ export const FAVORITE_MENU: readonly (readonly ActionId[])[] = [
   ["open", "preview", "download", "showInFolder"],
   ["moveInFavorites", "toggleFavorite"],
   ["share", "tags", "activity"],
+  ["setCover", "autoCover", "iconCover"],
   ["rename", "delete"],
   ["properties"],
 ];

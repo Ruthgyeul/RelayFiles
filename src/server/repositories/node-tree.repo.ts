@@ -108,6 +108,43 @@ export async function itemStats(db: DbClient, ids: readonly string[], open: Pris
   return new Map(rows.map((row) => [row.id, { size: BigInt(row.size), files: Number(row.files), items: Number(row.items) }]));
 }
 
+/** Usable cover files: as in the timeline, no file missing on the disk, no row a replaced file stepped aside as ("/" in the name), no visitor upload not yet found clean. */
+const USABLE_COVER = Prisma.sql`n.type = 'FILE' AND n.kind IN ('IMAGE', 'VIDEO') AND n."hasThumb"
+  AND NOT n.missing AND strpos(n.name, '/') = 0 AND n."scanState" NOT IN ('PENDING', 'FAILED')`;
+
+/**
+ * The cover of each folder that `start` (a condition on "Node" n) selects: a photo or video with a
+ * thumbnail at most `maxDepth` levels below it (1 = directly inside). A folder set to ICON has
+ * none; one set to FILE gets its chosen file while the walk still reaches it as usable, else
+ * the first one uploaded, as folders without a choice (then the id, stable). `open` limits the walk below
+ * the folders as in {@link childStats}. Folders without a cover are missing from the map.
+ */
+async function coversWhere(db: DbClient, start: Prisma.Sql, maxDepth: number, open: Prisma.Sql): Promise<Map<string, string>> {
+  const rows = await db.$queryRaw<{ id: string; cover: string }[]>`
+    WITH RECURSIVE sub AS (
+      SELECT n.id AS top, n.id, n.type, 0 AS depth FROM "Node" n WHERE ${start} AND n.type = 'FOLDER' AND n."coverMode" IS DISTINCT FROM 'ICON'
+      UNION ALL
+      SELECT s.top, n.id, n.type, s.depth + 1 FROM "Node" n JOIN sub s ON n."parentId" = s.id
+      WHERE s.type = 'FOLDER' AND s.depth < ${maxDepth} AND ${open}
+    )
+    SELECT DISTINCT ON (s.top) s.top AS id, n.id AS cover
+    FROM sub s JOIN "Node" n ON n.id = s.id JOIN "Node" f ON f.id = s.top
+    WHERE ${USABLE_COVER}
+    ORDER BY s.top, (f."coverMode" = 'FILE' AND f."coverId" = n.id) IS TRUE DESC, n."createdAt", n.id`;
+  return new Map(rows.map((row) => [row.id, row.cover]));
+}
+
+/** {@link coversWhere} for the folders directly inside `folderId` that pass `open` (a folder listing). */
+export function childFolderCovers(db: DbClient, folderId: string, maxDepth: number, open: Prisma.Sql = Prisma.sql`TRUE`): Promise<Map<string, string>> {
+  return coversWhere(db, Prisma.sql`n."parentId" = ${folderId} AND ${open}`, maxDepth, open);
+}
+
+/** {@link coversWhere} for the given folders themselves, from anywhere (search hits, Favorites, a collection's items). */
+export async function folderCovers(db: DbClient, folderIds: readonly string[], maxDepth: number, open: Prisma.Sql = Prisma.sql`TRUE`): Promise<Map<string, string>> {
+  if (folderIds.length === 0) return new Map();
+  return coversWhere(db, Prisma.sql`n.id = ANY(${[...new Set(folderIds)]}::text[])`, maxDepth, open);
+}
+
 /** Files and folders anywhere below a folder. */
 export async function descendantCounts(db: DbClient, folderId: string): Promise<{ files: number; folders: number }> {
   const [row] = await db.$queryRaw<{ files: bigint; folders: bigint }[]>`
