@@ -2,9 +2,9 @@
 
 import type { SortKey } from "@/domain/tree";
 import { plural } from "@/domain/format";
-import { FILE_SORT_OPTIONS } from "@/features/files/Toolbar";
-import { SortButton } from "@/features/files/SortButton";
-import type { ViewMode } from "@/features/files/usePrefs";
+import { FILE_SORT_OPTIONS } from "@/features/file-list/Toolbar";
+import { SortButton } from "@/features/file-list/SortButton";
+import type { ViewMode } from "@/features/file-list/usePrefs";
 import { Icon, type IconName } from "@/shared/ui/icon/Icon";
 
 interface ShareToolbarProps {

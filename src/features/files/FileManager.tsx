@@ -5,28 +5,28 @@ import type { FolderCrumb, FolderView, NodeItem } from "@/contracts/nodes";
 import type { CleanRule } from "@/domain/auto-clean";
 import { emptyTitle } from "@/domain/tree";
 import { useTransferActions } from "@/features/transfers/transfers-context";
-import { ActionMenu } from "./ActionMenu";
+import { ActionMenu } from "@/shared/ui/ActionMenu";
 import { AllFilesEntry, FavoritesEntry } from "./FavoritesEntry";
 import { FolderHeader } from "./FolderHeader";
 import { buildMenu, NODE_MENU } from "./item-actions";
 import type { ItemProps } from "./item-props";
 import { FileList } from "./FileList";
 import { ListChrome } from "./ListChrome";
-import { PathBar } from "./PathBar";
+import { PathBar } from "@/features/file-list/PathBar";
 import { folderHref, sharePageHref } from "@/shared/lib/routes";
 import { PropertiesDialog } from "./PropertiesDialog";
-import { FILE_SORT_OPTIONS, Toolbar } from "./Toolbar";
+import { FILE_SORT_OPTIONS, Toolbar } from "@/features/file-list/Toolbar";
 import { toolbarActions } from "./ToolbarActions";
 import { useFolderDrop } from "./useFolderDrop";
 import { useFolderTools } from "./useFolderTools";
 import { useFileSearch } from "./useFileSearch";
 import { useFileShortcuts } from "./useFileShortcuts";
 import { useFolderItems, type ListedItem } from "./useFolderItems";
-import { useItemMenu } from "./useItemMenu";
+import { useItemMenu } from "@/features/file-list/useItemMenu";
 import { useListPage } from "./useListPage";
 import { useNewFolder } from "./useNewFolder";
 import { useNodeActions } from "./useNodeActions";
-import { usePrefs } from "./usePrefs";
+import { usePrefs } from "@/features/file-list/usePrefs";
 
 /** A folder reached another way than from the root (a favorite folder opened from Favorites). */
 export interface FolderNav {
@@ -58,7 +58,7 @@ export function FileManager({ view, autoClean, nav, isAdmin, initialView }: File
   const { router, selection, linkOf, media, files, copyText, copyLink, propertiesFor, setPropertiesFor, refresh } = useListPage({ items, title: folder.name, isAdmin, initialView });
   const clearSelection = selection.clear;
   const { open, dialogs } = files;
-  const menu = useItemMenu(folder, items);
+  const menu = useItemMenu((id) => (id === folder.id ? folder : items.find((item) => item.id === id)));
   const folderTools = useFolderTools(clearSelection);
   const newFolder = useNewFolder(parentRef, children.map((child) => child.name));
 

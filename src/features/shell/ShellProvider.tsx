@@ -1,8 +1,8 @@
 "use client";
 
+import { folderHref } from "@/shared/lib/routes";
 import { NOTICE } from "@/config/policy";
 import { usePathname, useRouter } from "next/navigation";
-import type { Route } from "next";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { CreatedAccount, SessionAccount, SessionState } from "@/contracts/auth";
 import { accountApi } from "@/features/account/api";
@@ -125,7 +125,7 @@ export function ShellProvider({ initialSession, config, children }: { initialSes
         return next;
       });
       // Folder ids belong to one account, so a switch leaves the current folder.
-      if (pathname.startsWith("/files/")) router.push("/files" as Route);
+      if (pathname.startsWith("/files/")) router.push(folderHref("root"));
       router.refresh();
     },
     [pathname, router],

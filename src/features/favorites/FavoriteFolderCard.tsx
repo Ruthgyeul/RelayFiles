@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { NAV_ITEM_ATTR } from "@/features/files/useListKeyboard";
+import { NAV_ITEM_ATTR } from "@/features/file-list/useListKeyboard";
 import type { FavoriteFolderDto } from "@/contracts/favorites";
 import { itemCount } from "@/domain/tree";
-import { MenuButton } from "@/features/files/ItemButtons";
+import { MenuButton } from "@/features/file-list/ItemButtons";
 import { favoritesHref } from "@/shared/lib/routes";
 import { Icon } from "@/shared/ui/icon/Icon";
 
