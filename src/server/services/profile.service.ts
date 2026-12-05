@@ -9,15 +9,14 @@ import { ApiError } from "../http/api-error";
 import { logger } from "../logger";
 import { deleteAccountRow, findLinkNotifyOwner, lastLoginOf, updatePreferences, type AccountRow } from "../repositories/account.repo";
 import { countAdmins, lockAdminRoles } from "../repositories/admin.repo";
-import { expiredItemIds } from "../repositories/node.repo";
+import { expiredItemIds } from "../repositories/node-share.repo";
 import { accountUsage, contentCounts } from "../repositories/node-usage.repo";
 import { listAccountSessions, revokeAccountSession, revokeOtherSessions } from "../repositories/session.repo";
 import { trafficSince } from "../repositories/traffic.repo";
-import { withStorageTransaction } from "../storage/storage-transaction";
 import { listApiTokens } from "./api-token.service";
 import { revealToken } from "./auth.service";
 import { deleteExpiredItems } from "./expired-items.service";
-import { driverForAccount, lockAccountForWrite } from "./volume.service";
+import { driverForAccount, withAccountWrite } from "./volume.service";
 import { notifyEnabled } from "../jobs/notify-queue";
 
 
@@ -120,8 +119,7 @@ export async function deleteOwnAccount(owner: AccountRow): Promise<void> {
  */
 export async function deleteAccount(owner: AccountRow, guard?: (tx: DbClient) => Promise<void>): Promise<void> {
   const driver = await driverForAccount(owner, "write");
-  await withStorageTransaction(db(), async (tx, undo) => {
-    await lockAccountForWrite(tx, owner.id, driver.volumeId);
+  await withAccountWrite(owner, driver, async (tx, undo) => {
     await guard?.(tx);
     await deleteAccountRow(tx, owner.id);
     const location = { accountId: owner.id, segments: [] };

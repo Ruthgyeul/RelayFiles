@@ -19,8 +19,8 @@ import {
 } from "../repositories/collection.repo";
 import { findNodes, findNodesMany, type NodeRow } from "../repositories/node.repo";
 import { shareUrl } from "../share/share-link";
-import type { NodeOwner } from "./node-access";
-import { kindOf } from "./node-dto";
+import type { NodeOwner } from "./node/access";
+import { kindOf } from "./node/dto";
 
 /** The account's rows of these items, in the order given; 404 when one is not the account's (or gone). */
 async function ownItems(tx: DbClient, owner: NodeOwner, ids: readonly string[]): Promise<NodeRow[]> {

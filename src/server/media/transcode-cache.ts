@@ -15,7 +15,7 @@ import { findVolume } from "../repositories/volume.repo";
 import { CommandError, runCommand } from "../process/run-command";
 import type { StorageDriver } from "../storage/driver";
 import { availableAboveReserve } from "../storage/registry";
-import { locationOf } from "../services/node-location";
+import { locationOf } from "../services/node/location";
 import { driverForAccount } from "../services/volume.service";
 import { sharedSlot, storedTranscodeArgs } from "./transcode";
 

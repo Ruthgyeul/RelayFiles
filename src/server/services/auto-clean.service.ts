@@ -8,7 +8,7 @@ import { ApiError } from "../http/api-error";
 import { logger } from "../logger";
 import { findAccountById } from "../repositories/account.repo";
 import { countDueFiles, deleteFolderRule, dueFileIds, findFolderRule, listFolderRules, saveFolderRule, type FolderRuleRow } from "../repositories/folder-rule.repo";
-import { requireFolder, type NodeOwner } from "./node-access";
+import { requireFolder, type NodeOwner } from "./node/access";
 import { deleteItems } from "./node-ops.service";
 
 /** A folder of the account that can have a rule: not the root (everything would be in reach). */

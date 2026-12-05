@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { fileFixtures } from "../../../test/file-fixtures";
-import { recentFiles } from "./node.repo";
+import { recentFiles } from "./node-search.repo";
 import { accountUsage, largestFiles } from "./node-usage.repo";
 
 const { prisma, member, cleanup } = fileFixtures();

@@ -27,12 +27,15 @@ export function findVolume(db: DbClient, volumeId: string) {
   return db.storageVolume.findUnique({ where: { id: volumeId }, select: VOLUME_SELECT });
 }
 
-/** Volumes in any of `statuses`, optionally of one driver. */
+/** A volume as {@link findVolume} returns it. */
+export type VolumeRow = NonNullable<Awaited<ReturnType<typeof findVolume>>>;
+
 /** Storage layout version of the volumes in these states (npm run migrate:pending). */
 export function volumeLayouts(db: DbClient, statuses: readonly VolumeStatus[]) {
   return db.storageVolume.findMany({ where: { status: { in: [...statuses] } }, select: { id: true, layoutVersion: true }, orderBy: { id: "asc" } });
 }
 
+/** Volumes in any of `statuses`, optionally of one driver. */
 export function listVolumesIn(db: DbClient, statuses: readonly VolumeStatus[], driver?: DriverKind) {
   return db.storageVolume.findMany({ where: { status: { in: [...statuses] }, ...(driver ? { driver } : {}) }, select: VOLUME_SELECT });
 }

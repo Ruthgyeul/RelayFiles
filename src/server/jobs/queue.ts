@@ -3,7 +3,7 @@ import { Queue, type ConnectionOptions } from "bullmq";
 import { getEnv, redisUrlOf } from "@/config/env";
 import { MEDIA } from "@/config/policy";
 import { logger } from "../logger";
-import { isProcessedKind } from "../services/node-dto";
+import { isProcessedKind } from "@/domain/media";
 
 export const MEDIA_QUEUE = "media";
 
