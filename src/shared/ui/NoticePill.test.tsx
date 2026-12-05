@@ -46,7 +46,9 @@ describe("notices", () => {
       act(show);
       let elapsed = 0;
       while (result.current[0] !== null) {
-        act(() => vi.advanceTimersByTime(100));
+        act(() => {
+          vi.advanceTimersByTime(100);
+        });
         elapsed += 100;
       }
       return elapsed;

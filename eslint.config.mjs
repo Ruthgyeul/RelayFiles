@@ -70,6 +70,31 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    // A promise nobody awaits loses its rejection (an unhandled rejection, or a silent failure in
+    // the browser): await it, return it, .catch() it, or mark a deliberate fire-and-forget `void`.
+    files: ["src/**/*.{ts,tsx}", "scripts/**/*.{mts,ts}"],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+    rules: { "@typescript-eslint/no-floating-promises": "error" },
+  },
+  {
+    // src/domain holds pure rules: no framework, database, Redis or Node API (docs/architecture.md).
+    files: ["src/domain/**/*.ts"],
+    ignores: ["**/*.test.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["react", "react/*", "react-dom", "react-dom/*", "next", "next/*", "@prisma/*", "ioredis", "bullmq", "server-only", "node:*", "fs", "fs/*", "path", "crypto", "os", "child_process", "stream", "stream/*", "url", "util", "zlib"],
+              message: "src/domain is pure: take values as arguments and keep framework, database and Node code in src/server or src/features.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Browser code also runs on plain-http LAN addresses, where secure-context APIs are missing.
     files: ["src/features/**/*.{ts,tsx}", "src/shared/**/*.{ts,tsx}"],
     ignores: ["**/*.test.{ts,tsx}"],

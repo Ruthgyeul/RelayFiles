@@ -3,7 +3,7 @@
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "@/shared/styles/globals.css";
 import { ErrorScreen } from "@/features/errors/ErrorScreen";
-import { ERROR_PRESETS } from "@/features/errors/presets";
+import { ERROR_PRESETS } from "@/shared/ui/error-presets";
 import { Button } from "@/shared/ui/Button";
 
 /** Replaces the root layout when it fails. It renders its own document with the same styles. */

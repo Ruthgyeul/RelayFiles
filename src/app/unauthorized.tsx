@@ -1,5 +1,5 @@
 import { ErrorScreen } from "@/features/errors/ErrorScreen";
-import { ERROR_PRESETS } from "@/features/errors/presets";
+import { ERROR_PRESETS } from "@/shared/ui/error-presets";
 import { ButtonLink } from "@/shared/ui/ButtonLink";
 
 /** Rendered with status 401 when a page calls `unauthorized()`. */
