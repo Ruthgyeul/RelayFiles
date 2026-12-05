@@ -17,11 +17,10 @@ import { deleteNodes, findNodes, listSiblingNames, updateNode, type NodeRow } fr
 import { ancestorChains, lockSubtrees, type AncestorRow } from "../repositories/node-tree.repo";
 import { addTrashedBytesEach, recordTrashed } from "../repositories/trash.repo";
 import type { StorageLocation } from "../storage/driver";
-import { withStorageTransaction } from "../storage/storage-transaction";
-import { lockedLocationsForChange } from "./node-location";
-import { requireNode, type NodeOwner } from "./node-access";
-import { toNodeItem } from "./node-dto";
-import { driverForAccount, lockAccountForWrite } from "./volume.service";
+import { lockedLocationsForChange } from "./node/location";
+import { requireNode, type NodeOwner } from "./node/access";
+import { toNodeItem } from "./node/dto";
+import { driverForAccount, withAccountWrite } from "./volume.service";
 
 
 /** Renames in the database and on disk; a taken name is refused with a suggestion (design wording). */
@@ -43,8 +42,7 @@ export async function renameNode(owner: NodeOwner, nodeId: string, requested: st
   if (!row.parentId) return toNodeItem(await updateNode(db(), row.id, { name }));
   const driver = await driverForAccount(owner, "write");
   try {
-    const updated = await withStorageTransaction(db(), async (tx, undo) => {
-      await lockAccountForWrite(tx, owner.id, driver.volumeId);
+    const updated = await withAccountWrite(owner, driver, async (tx, undo) => {
       // Where it is now, read under its folders' locks: a rename or move above it since it was
       // read must not send the disk rename to the old path.
       const from = (await lockedLocationsForChange(tx, owner.id, [row.id])).get(row.id);
@@ -107,8 +105,7 @@ export async function deleteItems(
   const chosen = await topLevel(owner.id, ids);
   if (chosen.length === 0) throw new ApiError("NOT_FOUND");
   const driver = await driverForAccount(owner, "write");
-  const { files, trashIds, deleted: count } = await withStorageTransaction(db(), async (tx, undo) => {
-    await lockAccountForWrite(tx, owner.id, driver.volumeId);
+  const { files, trashIds, deleted: count } = await withAccountWrite(owner, driver, async (tx, undo) => {
     // Their paths, read under their folders' locks: a rename or move above them since they were
     // chosen must not send them to the trash from the old path.
     const paths = await lockedLocationsForChange(tx, owner.id, chosen.map(({ row }) => row.id));

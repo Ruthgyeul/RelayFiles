@@ -15,12 +15,13 @@ import { carriedSettingsOf, createFileNode, deleteNodes, findNode, updateNode, t
 import { recordTrashed } from "../repositories/trash.repo";
 import { StorageTargetExistsError, type ByteSource, type StorageDriver, type StorageLocation } from "../storage/driver";
 import { driverFor } from "../storage/registry";
-import { withStorageTransaction, type UndoStack } from "../storage/storage-transaction";
+import type { UndoStack } from "../storage/storage-transaction";
 import { findVolume } from "../repositories/volume.repo";
-import { locationOf } from "./node-location";
-import { driverForAccount, lockAccountForWrite } from "./volume.service";
-import type { NodeOwner } from "./node-access";
-import { dbKindOfMime, isProcessedKind } from "./node-dto";
+import { locationOf } from "./node/location";
+import { driverForAccount, withAccountWrite } from "./volume.service";
+import type { NodeOwner } from "./node/access";
+import { isProcessedKind } from "@/domain/media";
+import { dbKindOfMime } from "./node/dto";
 
 
 /** Days an earlier version is kept (FILE_VERSIONS_DAYS); 0 keeps none. */
@@ -83,8 +84,7 @@ export async function moveOverFile(owner: NodeOwner, source: NodeRow, target: No
   if (source.type !== "FILE" || target.type !== "FILE" || !parentId) throw new ApiError("CONFLICT", "Only a file can replace a file.");
   const driver = await driverForAccount(owner, "write");
   const [from, to] = await Promise.all([locationOf(owner.id, source.id), locationOf(owner.id, target.id)]);
-  await withStorageTransaction(db(), async (tx, undo) => {
-    await lockAccountForWrite(tx, owner.id, driver.volumeId);
+  await withAccountWrite(owner, driver, async (tx, undo) => {
     const aside = await setAside(tx, driver, undo, owner.id, target, to);
     // One place in Favorites per file: the replaced file's place wins.
     if ((await favoriteFoldersOf(tx, [target.id])).has(target.id)) await removeFavorites(tx, owner.id, [source.id]);
@@ -150,8 +150,7 @@ export async function restoreFileVersion(owner: NodeOwner, nodeId: string, versi
   const ref = { accountId: owner.id, versionId: version.id };
   const current = { accountId: owner.id, versionId: newFileVersionId() };
   try {
-    const placed = await withStorageTransaction(db(), async (tx, undo) => {
-      await lockAccountForWrite(tx, owner.id, driver.volumeId);
+    const placed = await withAccountWrite(owner, driver, async (tx, undo) => {
       // Read again under the lock: a second restore or an upload may have replaced it meanwhile.
       const now = await findNode(tx, owner.id, row.id);
       if (!now || now.type !== "FILE" || !(await deleteFileVersion(tx, owner.id, version.id))) throw new ApiError("CONFLICT", "This file changed. Reload and try again.");

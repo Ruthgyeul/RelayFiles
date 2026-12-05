@@ -1,8 +1,8 @@
 import "server-only";
-import { db } from "../db/client";
-import { ApiError } from "../http/api-error";
-import type { AccountRow } from "../repositories/account.repo";
-import { findNode, findRootFolder, type NodeRow } from "../repositories/node.repo";
+import { db } from "../../db/client";
+import { ApiError } from "../../http/api-error";
+import type { AccountRow } from "../../repositories/account.repo";
+import { findNode, findRootFolder, type NodeRow } from "../../repositories/node.repo";
 
 /** The account an item operation acts for (its own items only), with what space checks need. */
 export type NodeOwner = Pick<AccountRow, "id" | "volumeId" | "isAdmin" | "quotaBytes">;

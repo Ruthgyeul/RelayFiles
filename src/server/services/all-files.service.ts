@@ -5,7 +5,7 @@ import { allFilesOrder, allFilesSortValue, decodeAllFilesCursor, encodeAllFilesC
 import { parseSearchQuery, type SearchKind } from "@/domain/search";
 import { db } from "../db/client";
 import { ApiError } from "../http/api-error";
-import { countFilesByKind, filesPage, type FilesFilter } from "../repositories/node.repo";
+import { countFilesByKind, filesPage, type FilesFilter } from "../repositories/node-search.repo";
 import { withPaths } from "./node.service";
 
 type FileKind = Exclude<SearchKind, "folder">;

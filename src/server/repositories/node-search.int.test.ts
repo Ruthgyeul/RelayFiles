@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { MS, SEARCH } from "@/config/policy";
 import { newLinkId, newNodeId } from "@/domain/ids";
 import { fileFixtures } from "../../../test/file-fixtures";
-import { searchNodes } from "./node.repo";
+import { searchNodes } from "./node-search.repo";
 
 const byName = (text: string) => ({ text, tags: [], kinds: [], newerThan: null, olderThan: null });
 

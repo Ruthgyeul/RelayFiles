@@ -17,20 +17,20 @@ import { findVolume } from "../repositories/volume.repo";
 import { sha256Of } from "../storage/hash";
 import { driverFor, stagingDriverFor } from "../storage/registry";
 import type { StorageDriver } from "../storage/driver";
-import { withStorageTransaction } from "../storage/storage-transaction";
 import { loadBatch, saveBatch, type UploadBatch } from "../upload/batches";
 import { handOver, setAside } from "./file-version.service";
 import { assertItemRoom } from "./item-limit.service";
 import { createFolder } from "./node.service";
 import { assertSpace, reserveSpace, spaceOf, type SpaceOwner } from "./space.service";
 import { resumableUploads } from "../upload/resume";
-import { assertAccountWritable, driverForAccount, lockAccountForWrite } from "./volume.service";
+import { assertAccountWritable, driverForAccount, requireVolume, withAccountWrite } from "./volume.service";
 import { enqueueMedia, enqueueScan } from "../jobs/queue";
 import { countOne } from "../metrics/counters";
-import { lockedLocationOf, lockedLocationsForChange } from "./node-location";
+import { lockedLocationOf, lockedLocationsForChange } from "./node/location";
 import { logger } from "../logger";
 import { scanningEnabled } from "../scan/clamd";
-import { dbKindOfMime, isProcessedKind } from "./node-dto";
+import { isProcessedKind } from "@/domain/media";
+import { dbKindOfMime } from "./node/dto";
 
 type Owner = SpaceOwner;
 
@@ -71,8 +71,7 @@ async function assertBatchSpace(owner: Owner, files: readonly { rel: string; siz
 export async function prepareUpload(owner: Owner, input: PrepareUploadInput, { apiTokenId }: { apiTokenId?: string } = {}): Promise<PrepareUploadResult> {
   input.files.forEach((file) => checkRelPath(file.rel));
   await assertAccountWritable(owner.id);
-  const volume = await findVolume(db(), owner.volumeId);
-  if (!volume) throw new ApiError("STORAGE_OFFLINE");
+  const volume = await requireVolume(owner.volumeId);
   const driver = driverFor(volume);
   const space = { id: volume.id, reservePct: volume.reservePct, driver };
 
@@ -128,8 +127,7 @@ export async function checkUploadStart(owner: Owner, batchId: string, slot: numb
   // against it, and tus then refuses any byte past it.
   if (size !== entry.size) throw new ApiError("BAD_REQUEST", "The file changed since the upload started.");
   await assertAccountWritable(owner.id);
-  const volume = await findVolume(db(), batch.volumeId);
-  if (!volume) throw new ApiError("STORAGE_OFFLINE");
+  const volume = await requireVolume(batch.volumeId);
   await reserveSpace(owner, uploadId, entry.size, spaceOf(volume));
   return { batch, rel: entry.rel };
 }
@@ -144,9 +142,8 @@ async function ensureFolders(owner: Owner, driver: StorageDriver, baseId: string
       if (existing?.type === "FOLDER") return existing.id;
       // A file already has this name: put the folder next to it as "Name (2)".
       const name = existing ? uniqName(await listSiblingNames(db(), parentId), dir, false) : dir;
-      const created = await withStorageTransaction(db(), async (tx, undo) => {
-        // Waits for and blocks a move of the account to another volume (docs/architecture.md "쓰기 잠금").
-        await lockAccountForWrite(tx, owner.id, driver.volumeId);
+      // Waits for and blocks a move of the account to another volume (docs/architecture.md "쓰기 잠금").
+      const created = await withAccountWrite(owner, driver, async (tx, undo) => {
         // The parent's path is read under its folders' locks: a rename meanwhile cannot put the new
         // folder on the disk under the old name.
         const parent = await lockedLocationOf(tx, owner.id, parentId);
@@ -173,9 +170,8 @@ async function ensureFolders(owner: Owner, driver: StorageDriver, baseId: string
 export async function finalizeUpload(owner: Owner, batch: UploadBatch, slot: number, uploadId: string, modifiedAt: Date | null = null): Promise<UploadedFile> {
   const entry = batch.files[slot];
   if (!entry) throw new ApiError("NOT_FOUND");
-  const volume = await findVolume(db(), batch.volumeId);
   // Without its volume the received bytes cannot be reached (nor removed) from here.
-  if (!volume) throw new ApiError("STORAGE_OFFLINE");
+  const volume = await requireVolume(batch.volumeId);
   // Not driverFor: an OFFLINE volume refuses the upload below, and its received bytes still go.
   const staging = stagingDriverFor(volume);
   try {
@@ -208,8 +204,7 @@ async function placeUpload(owner: Owner, driver: StorageDriver, batch: UploadBat
   const scanned = Boolean(batch.requestId) && scanningEnabled();
   let linked = false;
 
-  const { row, replace } = await withStorageTransaction(db(), async (tx, undo) => {
-    await lockAccountForWrite(tx, owner.id, driver.volumeId);
+  const { row, replace } = await withAccountWrite(owner, driver, async (tx, undo) => {
     // The name is chosen under the folder's lock: two uploads of one name finishing together take
     // turns, and the second one sees the first and becomes "name (2)" instead of failing on the
     // unique (parentId, name) index and losing what it received.

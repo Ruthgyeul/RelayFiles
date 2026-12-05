@@ -16,7 +16,18 @@ export function redact(value: unknown, depth = 0): unknown {
   if (value === null || typeof value !== "object") return value;
   if (depth > REDACT_MAX_DEPTH) return TRUNCATED;
   if (Array.isArray(value)) return value.map((item) => redact(item, depth + 1));
-  if (value instanceof Error) return { name: value.name, message: value.message, stack: value.stack };
+  if (value instanceof Error) {
+    // A driver's or the system's error code ("ECONNREFUSED", "P2002") and the error it wraps say
+    // what failed; both go through the same redaction as any other field.
+    const { code } = value as { code?: unknown };
+    return {
+      name: value.name,
+      message: value.message,
+      stack: value.stack,
+      ...(code === undefined ? {} : { code: redact(code, depth + 1) }),
+      ...(value.cause === undefined ? {} : { cause: redact(value.cause, depth + 1) }),
+    };
+  }
   return Object.fromEntries(
     Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, SENSITIVE_KEY.test(key) ? REDACTED : redact(item, depth + 1)]),
   );

@@ -6,11 +6,11 @@ import { db } from "../db/client";
 import { ApiError } from "../http/api-error";
 import { findNode, findRootFolder } from "../repositories/node.repo";
 import { relativePaths } from "../repositories/node-tree.repo";
-import { findVolume } from "../repositories/volume.repo";
 import type { UploadBatch } from "../upload/batches";
 import { assertSpace, spaceOf } from "./space.service";
 import { checkRelPath, finalizeUpload } from "./upload.service";
-import type { NodeOwner } from "./node-access";
+import type { NodeOwner } from "./node/access";
+import { requireVolume } from "./volume.service";
 
 
 export interface ImportTarget {
@@ -46,8 +46,7 @@ export async function importFile(target: ImportTarget, rel: string, size: number
     return { status: "skipped" };
   }
 
-  const volume = await findVolume(db(), target.volumeId);
-  if (!volume) throw new ApiError("STORAGE_OFFLINE");
+  const volume = await requireVolume(target.volumeId);
   const space = spaceOf(volume);
   await assertSpace(target.owner, size, space, { quotas: !target.ignoreQuota });
 

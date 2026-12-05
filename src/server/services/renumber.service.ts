@@ -8,11 +8,10 @@ import { isUniqueViolation } from "../db/errors";
 import { ApiError } from "../http/api-error";
 import { listChildrenForRenumber, lockFolderForRenumber } from "../repositories/node.repo";
 import { StorageTargetExistsError, type StorageLocation } from "../storage/driver";
-import { withStorageTransaction } from "../storage/storage-transaction";
-import { renameInFolder } from "./folder-rename";
-import { locationOf } from "./node-location";
-import { requireFolder, type NodeOwner } from "./node-access";
-import { driverForAccount, lockAccountForWrite } from "./volume.service";
+import { renameInFolder } from "./node/folder-rename";
+import { locationOf } from "./node/location";
+import { requireFolder, type NodeOwner } from "./node/access";
+import { driverForAccount, withAccountWrite } from "./volume.service";
 
 const CHANGED_MESSAGE = "This folder changed. Review the new order.";
 const count = (value: number) => value.toLocaleString("en-US");
@@ -72,8 +71,7 @@ export async function applyRenumber(owner: NodeOwner, folderRef: string, input: 
   const at = (name: string): StorageLocation => ({ accountId: owner.id, segments: [...base.segments, name] });
 
   try {
-    return await withStorageTransaction(db(), async (tx, undo) => {
-      await lockAccountForWrite(tx, owner.id, driver.volumeId);
+    return await withAccountWrite(owner, driver, async (tx, undo) => {
       // Plans again after the lock: a second run waits here and sees the names the first one left.
       await lockFolderForRenumber(tx, folder.id);
       const { plan, names } = await planFor(tx, folder.id, input.sort, input.order);
