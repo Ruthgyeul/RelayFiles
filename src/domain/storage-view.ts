@@ -1,6 +1,5 @@
 /** "Storage" page: the bars for what the top of the root holds. */
-
-const PERCENT = 100;
+import { PERCENT } from "@/config/policy";
 
 export interface StorageEntry {
   id: string;

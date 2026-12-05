@@ -1,3 +1,4 @@
+import { PERCENT } from "@/config/policy";
 import Link from "next/link";
 import type { ProfileData } from "@/contracts/profile";
 import { formatSize } from "@/domain/format";
@@ -9,8 +10,6 @@ import { LineChart } from "@/shared/ui/LineChart";
 import { CardTitle } from "./Section";
 
 const card = "flex flex-col gap-3 rounded-2xl border border-card-line bg-card p-[18px]";
-const PERCENT = 100;
-
 function ContentTile({ icon, color, value, label }: { icon: "file" | "folder-simple"; color: string; value: number; label: string }) {
   return (
     <div className="flex flex-col items-center gap-0.5 rounded-xl border border-ctrl bg-elev p-3">

@@ -1,9 +1,8 @@
 "use client";
 
+import { PERCENT } from "@/config/policy";
 import type { UsageRow } from "@/contracts/admin";
 import { formatSize } from "@/domain/format";
-
-const PERCENT = 100;
 
 const countText = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
 

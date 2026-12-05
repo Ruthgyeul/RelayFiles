@@ -21,6 +21,23 @@ export const K3S = {
   postgresMemoryRequest: "1G",
 } as const;
 
+/** Defaults of the container limits (compose and k3s; the *_MEMORY_MAX, *_CPUS and DOCKER_LOG_* keys). */
+export const CONTAINERS = {
+  appMemory: "2G",
+  appCpus: 3,
+  workerMemory: "2G",
+  workerCpus: 2,
+  /** clamd (compose profile clamav): the virus signatures take about 1.5 GB. */
+  clamavMemory: "2G",
+  davMemory: "512M",
+  /** k3s media workers on other nodes: one video conversion on a Pi. */
+  mediaMemory: "1G",
+  mediaCpus: 2,
+  /** json-file log rotation: size per file and files kept. */
+  logMaxSize: "10m",
+  logMaxFiles: 5,
+} as const;
+
 /** What the release and backup scripts keep (defaults of BACKUP_KEEP, IMAGE_KEEP). */
 export const RETENTION = {
   /** Database dumps in DATA_DIR/backups. */
