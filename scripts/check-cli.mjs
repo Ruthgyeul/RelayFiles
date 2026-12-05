@@ -2,18 +2,15 @@
 /**
  * The CI "CLI" job, locally: the CLI's API types (cli/src/openapi.ts) are generated from
  * docs/openapi.json and must be committed with any API change, then the CLI typechecks, its
- * tests pass and it builds. Needs the CLI's own dependencies (npm --prefix cli ci). Usage: npm run check:cli
+ * tests pass and it builds. Installs the CLI's own dependencies (npm --prefix cli ci) the first
+ * time, so a fresh clone passes too. Usage: npm run check:cli
  */
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 
-if (!existsSync("cli/node_modules")) {
-  console.error("cli/node_modules is missing: run `npm --prefix cli ci` once, then npm run check:cli");
-  process.exit(1);
-}
-
 const run = (command, args) => execFileSync(command, args, { cwd: "cli", stdio: "inherit" });
 try {
+  if (!existsSync("cli/node_modules")) run("npm", ["ci", "--no-audit", "--no-fund"]);
   run("npm", ["run", "-s", "generate"]);
   // The types written just now must be the committed ones.
   run("git", ["diff", "--exit-code", "--", "src/openapi.ts"]);

@@ -46,6 +46,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 ### Changed
 
 - Server logs keep a logged error's code (`ECONNREFUSED`, `P2002`) and the error it wraps (`cause`), redacted like other fields
+- A version tag no longer rebuilds the images: it gives the `sha-<commit>` images CI built, tested and attested for that commit their `vX.Y.Z` and `latest` tags. CI also starts the compose stack from its images (migrations, `volume:init`, `nginx -t`, `/api/health` through Nginx), caches image layers, and audits the CLI's dependencies
 - `docs/openapi.json` takes the query parameters of `/api/v1` from the schemas the routes parse, so it now shows their real rules (folder ids, `"root"`); the enums of the contracts come from one list each in `src/domain/tree.ts`
 - `release.sh` shows the maintenance page only when the new code has something to migrate (`npm run migrate:pending`: schema, data or storage layout). Otherwise the old containers keep serving until the new ones replace them
 - `release.sh` refuses a checkout with uncommitted changes (`RELEASE_ALLOW_DIRTY=1` to go ahead), and `release.sh`/`rollback.sh` check health on the address compose publishes Nginx on (`NGINX_LISTEN_HOST`)
@@ -71,12 +72,14 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Removed
 
+- The reserved `S3` value of the storage driver enum, which no release implemented (a contract migration; it stops if a volume was registered with it)
 - The "Disk health" row of the Server page and `DISK_DEVICE`: the app containers cannot read SMART data, so it always said "unavailable". `smartmontools` is no longer in the app image; check SMART on the host (`sudo smartctl -H <disk>`)
 - The systemd deployment (`deploy/systemd`, `deploy/scripts/systemd`, the host Nginx templates, `docs/deploy-systemd.md`) and `BUNDLE_KEEP`: Docker Compose is the main deployment and k3s stays; `docs/upgrade/v1.6.0.md` moves a systemd server to Compose (`npm run env:check` warns if `BUNDLE_KEEP` is still set)
 - The server color theme picker: every page uses Slate Sky, and `DEFAULT_THEME` is no longer read (`npm run env:check` warns if it is still set)
 
 ### Fixed
 
+- `volume:migrate` compares the SHA-256 of kept file versions after copying them, like the files themselves, instead of only copying them
 - The app container no longer shows as unhealthy (Docker Compose) or fails its startup and liveness probes (k3s) while it runs fine: the healthcheck script's folder in the image let only root in, so the check could not open it
 - Backup cron examples log to `DATA_DIR/logs` (made by `setup-docker.sh`), which the deploy user can write: logging to `/var/log/relayfiles` kept the daily backup from running at all. Release, rollback, k3s deploy, backup and offsite backup scripts take a lock (`DATA_DIR/locks`) and refuse to run twice at once
 - The daily cleanup queues virus scans and thumbnails again when their job was lost (Redis down, attempts used up), runs each step on its own so one failure no longer skips the rest, and names failed steps on the Server page and after "Run cleanup now"; files still waiting for their scan or found infected are never decoded for thumbnails
