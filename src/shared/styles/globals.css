@@ -1,6 +1,5 @@
 @import "tailwindcss";
 @import "./tokens.css";
-@import "./document.css";
 
 /*
  * Design tokens (docs/design/spec.md).

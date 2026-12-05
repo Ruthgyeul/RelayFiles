@@ -5,7 +5,7 @@ import { THEME_COLOR } from "@/shared/styles/palette";
 
 /** Pulsing placeholder block (bg btn, `skel` 1.4s). Size and radius come from the caller. */
 export function Skeleton({ className, style }: { className?: string; style?: CSSProperties }) {
-  return <span aria-hidden className={cn("block rounded-md bg-btn animate-skel", className)} style={style} />;
+  return <span aria-hidden className={cn("block rounded-md bg-btn animate-skel motion-reduce:animate-none", className)} style={style} />;
 }
 
 export interface StatTileProps {
@@ -56,7 +56,7 @@ export function Meter({ value, height = 6, color = THEME_COLOR.accent, label, an
       className={cn("overflow-hidden bg-line", height === 4 ? "h-1 rounded-[2px]" : "h-1.5 rounded-[3px]", className)}
     >
       <div
-        className={cn("h-full", height === 4 ? "rounded-[2px]" : "rounded-[3px]", animated && "transition-[width] duration-[600ms]")}
+        className={cn("h-full", height === 4 ? "rounded-[2px]" : "rounded-[3px]", animated && "transition-[width] duration-[600ms] motion-reduce:transition-none")}
         style={{ width: `${pct}%`, background: color }}
       />
     </div>

@@ -45,6 +45,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Changed
 
+- File Manager dialogs (Move, Tags, Settings, Activity, File requests and the folder tools) load when first opened, view settings stay in sync across tabs, status polling pauses while the tab is hidden, and skeletons respect reduced motion
 - A version tag no longer rebuilds the images: it gives the `sha-<commit>` images CI built, tested and attested for that commit their `vX.Y.Z` and `latest` tags. CI also starts the compose stack from its images (migrations, `volume:init`, `nginx -t`, `/api/health` through Nginx), caches image layers, and audits the CLI's dependencies
 - `docs/openapi.json` takes the query parameters of `/api/v1` from the schemas the routes parse, so it now shows their real rules (folder ids, `"root"`); the enums of the contracts come from one list each in `src/domain/tree.ts`
 - `release.sh` shows the maintenance page only when the new code has something to migrate (`npm run migrate:pending`: schema, data or storage layout). Otherwise the old containers keep serving until the new ones replace them

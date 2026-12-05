@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { normalizeTag } from "@/domain/tags";
 import { useApiQuery } from "@/shared/hooks/useApiQuery";
 import { errorMessage } from "@/shared/lib/api-client";
@@ -23,21 +23,19 @@ const MAX_SUGGESTIONS = 8;
 
 /** Tag editor (440px). Changes are saved as they are made; several items are edited together. */
 export function TagsDialog({ request, onClose }: { request: TagsRequest | null; onClose: () => void }) {
-  const [tags, setTags] = useState<string[]>([]);
+  const [tags, setTags] = useState<string[]>(request?.tags ?? []);
   const [input, setInput] = useState("");
   // Suggestions only: without them the starter tags are shown.
   const usage = useApiQuery(request ? "usage" : null, () => filesApi.tagUsage());
   const used = usage.data ?? [];
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (!request) return;
-    let cancelled = false;
-    queueMicrotask(() => !cancelled && setTags(request.tags));
-    return () => {
-      cancelled = true;
-    };
-  }, [request]);
+  // A new request starts from its items' tags (state adjusted while rendering, not in an effect).
+  const [shownFor, setShownFor] = useState(request);
+  if (request !== shownFor) {
+    setShownFor(request);
+    if (request) setTags(request.tags);
+  }
 
   const save = async (add: string[], remove: string[], next: string[]) => {
     if (!request) return;
