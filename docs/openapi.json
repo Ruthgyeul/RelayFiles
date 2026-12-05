@@ -260,8 +260,8 @@
                             "type": {
                               "type": "string",
                               "enum": [
-                                "folder",
-                                "file"
+                                "file",
+                                "folder"
                               ]
                             },
                             "name": {
@@ -534,8 +534,8 @@
                               "type": {
                                 "type": "string",
                                 "enum": [
-                                  "folder",
-                                  "file"
+                                  "file",
+                                  "folder"
                                 ]
                               },
                               "name": {
@@ -913,8 +913,8 @@
                             "type": {
                               "type": "string",
                               "enum": [
-                                "folder",
-                                "file"
+                                "file",
+                                "folder"
                               ]
                             },
                             "name": {
@@ -1232,7 +1232,16 @@
             "schema": {
               "default": "root",
               "description": "\"root\" or a folder id",
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "root"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]{12}$"
+                }
+              ]
             }
           },
           {
@@ -1992,8 +2001,8 @@
                         "type": {
                           "type": "string",
                           "enum": [
-                            "folder",
-                            "file"
+                            "file",
+                            "folder"
                           ]
                         },
                         "name": {
@@ -3073,7 +3082,8 @@
             "description": "Organizing folder id",
             "schema": {
               "description": "Organizing folder id",
-              "type": "string"
+              "type": "string",
+              "pattern": "^[a-z0-9]{12}$"
             }
           }
         ],
@@ -3197,8 +3207,8 @@
                               "type": {
                                 "type": "string",
                                 "enum": [
-                                  "folder",
-                                  "file"
+                                  "file",
+                                  "folder"
                                 ]
                               },
                               "name": {
@@ -3582,8 +3592,8 @@
                               "type": {
                                 "type": "string",
                                 "enum": [
-                                  "folder",
-                                  "file"
+                                  "file",
+                                  "folder"
                                 ]
                               },
                               "name": {
@@ -4464,8 +4474,8 @@
                           "type": {
                             "type": "string",
                             "enum": [
-                              "folder",
-                              "file"
+                              "file",
+                              "folder"
                             ]
                           },
                           "name": {
