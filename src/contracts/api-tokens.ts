@@ -47,8 +47,8 @@ export interface CreatedApiToken {
 
 /** `POST /api/v1/files?folder=<root|id>&name=<file name>`; the body is the file. */
 export const apiV1UploadQuerySchema = z.object({
-  folder: folderRefSchema.default("root"),
-  name: z.string().min(1).max(MAX_NAME_BYTES),
+  folder: folderRefSchema.default("root").describe('"root" or a folder id'),
+  name: z.string().min(1).max(MAX_NAME_BYTES).describe("File name"),
 });
 
 /** GET /api/v1/me */
