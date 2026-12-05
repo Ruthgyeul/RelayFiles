@@ -78,11 +78,6 @@ export async function deleteCollection(db: DbClient, accountId: string, id: stri
   return (await db.shareCollection.deleteMany({ where: { id, accountId } })).count;
 }
 
-/** Deletes every collection of the account ("Make all private" in Shared by me). */
-export async function deleteCollectionsOf(db: DbClient, accountId: string): Promise<number> {
-  return (await db.shareCollection.deleteMany({ where: { accountId } })).count;
-}
-
 /** A node's place in a collection, kept in Recently deleted to put it back on restore. */
 export interface CollectionPlace {
   collectionId: string;

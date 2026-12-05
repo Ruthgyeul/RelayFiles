@@ -1,7 +1,7 @@
 import "server-only";
 import { BYTES_PER_GB } from "@/domain/quota";
 import { clientModifiedAt } from "@/domain/upload";
-import { FileStore } from "@tus/file-store";
+import type { FileStore } from "@tus/file-store";
 import { EVENTS, Server, type Upload } from "@tus/server";
 import { getEnv } from "@/config/env";
 import { API } from "@/config/policy";
@@ -11,7 +11,6 @@ import { deviceOfRequest } from "../auth/current";
 import { ApiError, DISK_IN_THE_WAY_MESSAGE } from "../http/api-error";
 import { StorageTargetExistsError } from "../storage/driver";
 import { logger } from "../logger";
-import { layoutOf } from "../storage/layout";
 import { requireApiCaller } from "../services/api-token.service";
 import { releaseSpace } from "../services/space.service";
 import { checkUploadStart, finalizeUpload } from "../services/upload.service";
@@ -21,6 +20,7 @@ import { noteRequestArrival } from "../jobs/notify-queue";
 import { publishAccountChange } from "../events/account-events";
 import { markActive } from "../metrics/activity";
 import { RedisLocker } from "./redis-locker";
+import { uploadStoreAt } from "./store";
 
 /** Error object the tus server turns into a response. */
 function tusError(code: keyof typeof ERRORS, message: string = ERRORS[code].message) {
@@ -94,7 +94,7 @@ async function discardUpload(datastore: FileStore, uploadId: string, volumeId: s
 
 function createServer(volumeId: string, mountPath: string): Server {
   const maxGb = getEnv("uploads").UPLOAD_MAX_FILE_SIZE_GB;
-  const datastore = new FileStore({ directory: layoutOf(mountPath).uploads });
+  const datastore = uploadStoreAt(mountPath);
   return new Server({
     path: `/api/uploads/tus/${volumeId}`,
     datastore,
@@ -224,16 +224,4 @@ export function tusServerFor(volume: { id: string; mountPath: string }): Server 
   const server = releaseOnTerminate(createServer(volume.id, volume.mountPath), volume.id);
   servers.set(volume.id, { mountPath: volume.mountPath, server });
   return server;
-}
-
-/** An upload still in a volume's upload area: bytes received, declared length and file name; or null. */
-export async function storedUpload(volume: { id: string; mountPath: string }, uploadId: string): Promise<{ offset: number; size: number; fileName: string | null } | null> {
-  try {
-    const upload = await tusServerFor(volume).datastore.getUpload(uploadId);
-    if (upload.size === undefined) return null;
-    return { offset: upload.offset, size: upload.size, fileName: upload.metadata?.[UPLOAD_METADATA.filename] ?? null };
-  } catch {
-    // Unknown, removed by the maintenance job, or its data file is gone.
-    return null;
-  }
 }

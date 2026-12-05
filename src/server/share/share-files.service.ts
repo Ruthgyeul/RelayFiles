@@ -33,7 +33,7 @@ import { kindOf, type ShareViewer } from "./share-link";
 import { driverForAccount } from "../services/volume.service";
 import { markActive } from "../metrics/activity";
 import { BUSY } from "@/domain/share";
-import { isProcessedKind } from "../services/node-dto";
+import { isProcessedKind } from "@/domain/media";
 
 
 /** Whether visitors get this photo or video as the worker's copy without metadata (SHARE_METADATA_STRIP and the owner's setting). */

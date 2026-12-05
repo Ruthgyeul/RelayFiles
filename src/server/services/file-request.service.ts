@@ -17,15 +17,14 @@ import { ApiError } from "../http/api-error";
 import { countInWindow } from "../redis";
 import type { AccountRow } from "../repositories/account.repo";
 import { countFileRequests, createFileRequestRow, deleteFileRequest, findFileRequest, listFileRequestRows, type FileRequestRow } from "../repositories/file-request.repo";
-import { findVolume } from "../repositories/volume.repo";
 import { addUnlock, isUnlocked, type Unlocks } from "../share/unlock-cookie";
 import { countUnlockGuess, refundUnlockGuess } from "../share/unlock-limit";
 import { currentUnlocks } from "../share/viewer";
 import { saveBatch } from "../upload/batches";
 import { assertItemRoom } from "./item-limit.service";
-import { requireFolder } from "./node-access";
+import { requireFolder } from "./node/access";
 import { assertSpace, spaceOf } from "./space.service";
-import { assertAccountWritable } from "./volume.service";
+import { assertAccountWritable, requireVolume } from "./volume.service";
 
 /** Same length as an upload batch of the web app. */
 const HOUR_SEC = MS.hour / MS.second;
@@ -154,8 +153,7 @@ export async function prepareRequestUpload(id: string, input: RequestUploadInput
   await assertAccountWritable(owner.id);
   const folder = await requireFolder(owner.id, row.folderId);
   await assertItemRoom(owner, input.files.length);
-  const volume = await findVolume(db(), owner.volumeId);
-  if (!volume) throw new ApiError("STORAGE_OFFLINE");
+  const volume = await requireVolume(owner.volumeId);
   await assertSpace(owner, input.files.reduce((sum, file) => sum + file.size, 0), spaceOf(volume));
 
   const batchId = randomString(UPLOAD.batchIdLength, ID_ALPHABET);

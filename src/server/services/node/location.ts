@@ -1,10 +1,10 @@
 import "server-only";
 import { STORAGE } from "@/config/policy";
 import { segmentsBelowRoot } from "@/domain/tree";
-import { db, type DbClient } from "../db/client";
-import { ApiError } from "../http/api-error";
-import { ancestorChain, lockAncestorChain, lockNodesForChange } from "../repositories/node-tree.repo";
-import type { StorageLocation } from "../storage/driver";
+import { db, type DbClient } from "../../db/client";
+import { ApiError } from "../../http/api-error";
+import { ancestorChain, lockAncestorChain, lockNodesForChange } from "../../repositories/node-tree.repo";
+import type { StorageLocation } from "../../storage/driver";
 
 /** Storage location of a node: its folder names below the account root. */
 export async function locationOf(accountId: string, nodeId: string): Promise<StorageLocation> {

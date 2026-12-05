@@ -5,12 +5,11 @@ import { isUniqueViolation } from "../db/errors";
 import { ApiError } from "../http/api-error";
 import { findNodes, listChildrenForRenumber, lockFolderForRenumber } from "../repositories/node.repo";
 import { StorageTargetExistsError, type StorageLocation } from "../storage/driver";
-import { withStorageTransaction } from "../storage/storage-transaction";
-import { renameInFolder, type ChildRename } from "./folder-rename";
-import { locationOf } from "./node-location";
-import type { NodeOwner } from "./node-access";
+import { renameInFolder, type ChildRename } from "./node/folder-rename";
+import { locationOf } from "./node/location";
+import type { NodeOwner } from "./node/access";
 import { renumberTimeoutMs } from "./renumber.service";
-import { driverForAccount, lockAccountForWrite } from "./volume.service";
+import { driverForAccount, withAccountWrite } from "./volume.service";
 
 const CHANGED_MESSAGE = "This folder changed. Review the new names.";
 
@@ -48,24 +47,19 @@ export async function renameBatch(owner: NodeOwner, items: readonly { id: string
   const at = (name: string): StorageLocation => ({ accountId: owner.id, segments: [...base.segments, name] });
   const wanted = new Map(items.map((item) => [item.id, item.name]));
   try {
-    return await withStorageTransaction(
-      db(),
-      async (tx, undo) => {
-        await lockAccountForWrite(tx, owner.id, driver.volumeId);
-        await lockFolderForRenumber(tx, folderId);
-        // Read again under the lock: the names now, not the ones the request was made from.
-        const children = await listChildrenForRenumber(tx, folderId);
-        const current = new Map(children.filter((child) => wanted.has(child.id)).map((child) => [child.id, child.name]));
-        if (current.size !== wanted.size) throw new ApiError("CONFLICT", CHANGED_MESSAGE);
-        const kept = new Set(children.filter((child) => !wanted.has(child.id)).map((child) => child.name));
-        const taken = [...wanted.values()].find((name) => kept.has(name));
-        if (taken !== undefined) throw new ApiError("CONFLICT", `"${taken}" already exists here.`);
-        const changes: ChildRename[] = [...wanted].flatMap(([id, to]) => (current.get(id) === to ? [] : [{ id, from: current.get(id)!, to }]));
-        await renameInFolder(tx, folderId, driver, undo, at, changes, new Set(children.map((child) => child.name)), CHANGED_MESSAGE);
-        return { renamed: changes.length };
-      },
-      { timeoutMs: renumberTimeoutMs(items.length) },
-    );
+    return await withAccountWrite(owner, driver, async (tx, undo) => {
+      await lockFolderForRenumber(tx, folderId);
+      // Read again under the lock: the names now, not the ones the request was made from.
+      const children = await listChildrenForRenumber(tx, folderId);
+      const current = new Map(children.filter((child) => wanted.has(child.id)).map((child) => [child.id, child.name]));
+      if (current.size !== wanted.size) throw new ApiError("CONFLICT", CHANGED_MESSAGE);
+      const kept = new Set(children.filter((child) => !wanted.has(child.id)).map((child) => child.name));
+      const taken = [...wanted.values()].find((name) => kept.has(name));
+      if (taken !== undefined) throw new ApiError("CONFLICT", `"${taken}" already exists here.`);
+      const changes: ChildRename[] = [...wanted].flatMap(([id, to]) => (current.get(id) === to ? [] : [{ id, from: current.get(id)!, to }]));
+      await renameInFolder(tx, folderId, driver, undo, at, changes, new Set(children.map((child) => child.name)), CHANGED_MESSAGE);
+      return { renamed: changes.length };
+    }, { timeoutMs: renumberTimeoutMs(items.length) });
   } catch (caught) {
     if (caught instanceof StorageTargetExistsError || isUniqueViolation(caught)) throw new ApiError("CONFLICT", `${CHANGED_MESSAGE} Nothing was renamed.`);
     throw caught;

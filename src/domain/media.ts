@@ -1,4 +1,10 @@
+import { MEDIA } from "@/config/policy";
 import type { NodeKind } from "./tree";
+
+/** Whether the worker makes generated files (thumbnail, preview, stripped copy) for this stored kind ("IMAGE"). */
+export function isProcessedKind(kind: string | null | undefined): boolean {
+  return kind != null && (MEDIA.processedKinds as readonly string[]).includes(kind);
+}
 
 export type PreviewKind = "image" | "video" | "audio";
 

@@ -13,7 +13,7 @@ import { findNodeForJob, updateNode } from "../repositories/node.repo";
 import { setFileFacts } from "../repositories/node-backfill.repo";
 import { findVolume } from "../repositories/volume.repo";
 import { driverForAccount } from "../services/volume.service";
-import { locationOf } from "../services/node-location";
+import { locationOf } from "../services/node/location";
 import { checkVolume } from "../storage/volume";
 import { dateTaken } from "./date-taken";
 import { shareStripMode, storedStripMode } from "./strip-mode";

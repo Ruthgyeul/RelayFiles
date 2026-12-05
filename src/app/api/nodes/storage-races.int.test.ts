@@ -14,7 +14,7 @@ import { LocalVolumeDriver } from "@/server/storage/local-volume";
 import { callRoute } from "../../../../test/route-call";
 import { fileFixtures, type FixtureMember } from "../../../../test/file-fixtures";
 import { runFsck } from "@/server/services/fsck.service";
-import { lockedLocationOf } from "@/server/services/node-location";
+import { lockedLocationOf } from "@/server/services/node/location";
 import { endMaintenanceHold, startAccountMove, startMaintenanceHold } from "@/server/services/volume.service";
 
 const { prisma, member, addFile, cleanup } = fileFixtures();

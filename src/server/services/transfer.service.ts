@@ -14,15 +14,13 @@ import { enqueueScan, queueMediaFor, type MediaCandidate } from "../jobs/queue";
 import { logger } from "../logger";
 import { insertNodes, listSiblingNames, moveIntoFolder } from "../repositories/node.repo";
 import { ancestorChain, subtreeHeight, subtreeRowsOf } from "../repositories/node-tree.repo";
-import { findVolume } from "../repositories/volume.repo";
 import { StorageEntryMissingError, type CopyEntry, type StorageLocation } from "../storage/driver";
-import { withStorageTransaction } from "../storage/storage-transaction";
 import { assertItemRoom } from "./item-limit.service";
-import { lockedLocationOf, lockedLocationsForChange } from "./node-location";
+import { lockedLocationOf, lockedLocationsForChange } from "./node/location";
 import { topLevel, topLocation } from "./node-ops.service";
-import { requireFolder, type NodeOwner } from "./node-access";
+import { requireFolder, type NodeOwner } from "./node/access";
 import { releaseSpace, reserveSpace } from "./space.service";
-import { driverForAccount, lockAccountForWrite } from "./volume.service";
+import { driverForAccount, requireVolume, withAccountWrite } from "./volume.service";
 
 const NAME_TAKEN_MESSAGE = "Something with the same name was just added there. Try again.";
 const CHANGED_MESSAGE = "Some items changed while they were being copied. Try again.";
@@ -77,8 +75,7 @@ export async function moveNodes(owner: NodeOwner, ids: string[], targetRef: stri
   });
   const renamed = plan.filter((move, index) => move.name !== (names?.get(items[index]!.row.id) ?? items[index]!.row.name)).length;
   try {
-    await withStorageTransaction(db(), async (tx, undo) => {
-      await lockAccountForWrite(tx, owner.id, driver.volumeId);
+    await withAccountWrite(owner, driver, async (tx, undo) => {
       // Where the target and the items are now, read under their folders' locks: a rename or move
       // above them since they were read must not send the disk renames to old paths.
       const into = await lockedLocationOf(tx, owner.id, target.id);
@@ -158,8 +155,7 @@ export async function copyNodes(owner: NodeOwner, ids: string[], targetRef: stri
   await assertItemRoom(owner, trees.reduce((sum, tree) => sum + tree.length, 0));
   const bytes = trees.flat().reduce((sum, row) => sum + (row.type === "FILE" ? row.size : 0n), 0n);
   const driver = await driverForAccount(owner, "write");
-  const volume = await findVolume(db(), owner.volumeId);
-  if (!volume) throw new ApiError("STORAGE_OFFLINE");
+  const volume = await requireVolume(owner.volumeId);
   const reservation = `copy-${randomUUID()}`;
   await reserveSpace(owner, reservation, Number(bytes), { id: volume.id, reservePct: volume.reservePct, driver });
 
@@ -176,9 +172,8 @@ export async function copyNodes(owner: NodeOwner, ids: string[], targetRef: stri
     // A copy of a file still waiting for its virus scan gets a new id: the scan job of the
     // original never covers it, so it is queued again (and its thumbnails wait for the result).
     const unscanned: string[] = [];
-    await withStorageTransaction(db(), async (tx, undo) => {
-      // Staging can take long: the account may have started moving to another volume meanwhile.
-      await lockAccountForWrite(tx, owner.id, driver.volumeId);
+    // Staging can take long: the account may have started moving to another volume meanwhile.
+    await withAccountWrite(owner, driver, async (tx, undo) => {
       // The target's path, read under its folders' locks, and the sources still where they were
       // staged from: a rename above them during staging (and a new folder of the old name) would
       // otherwise have staged other files than the rows below describe.

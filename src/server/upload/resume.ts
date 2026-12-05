@@ -7,7 +7,7 @@ import { reserveSpace, spaceOf, type SpaceOwner } from "../services/space.servic
 import { assertAccountWritable } from "../services/volume.service";
 import { claimSlot, loadBatch, reboundSlot, rebindUpload, releaseSlot, setUploadOwner, uploadOwner, uploadRequest } from "./batches";
 import { liveReservations } from "./reservations";
-import { storedUpload } from "./tus";
+import { storedUpload } from "./store";
 
 const fileNameOf = (rel: string) => rel.split("/").at(-1) ?? rel;
 
