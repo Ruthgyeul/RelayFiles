@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import type { Route } from "next";
 import { useEffect, useState } from "react";
 import type { SessionAccount } from "@/contracts/auth";
 import { formatShortDate } from "@/domain/format";
@@ -44,14 +43,14 @@ export function AccountList({ variant, collapsed = false, onNavigate }: AccountL
     setMenuFor(null);
     onNavigate?.();
     if (account.id !== session.activeAccountId) await switchTo(account.id);
-    router.push("/settings" as Route);
+    router.push("/settings");
   };
 
   const select = (account: SessionAccount) => {
     setMenuFor(null);
     onNavigate?.();
     // Clicking the active account opens its profile; another account becomes active.
-    if (account.id === session.activeAccountId) router.push("/settings" as Route);
+    if (account.id === session.activeAccountId) router.push("/settings");
     else void switchTo(account.id);
   };
 

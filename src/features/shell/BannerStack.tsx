@@ -1,8 +1,8 @@
 "use client";
 
+import { folderHref } from "@/shared/lib/routes";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { Route } from "next";
 import { useState } from "react";
 import { formatShortDate, formatSize } from "@/domain/format";
 import { quotaLevel, usedPercent } from "@/domain/quota";
@@ -62,7 +62,7 @@ export function BannerStack({ announcement }: { announcement: AnnouncementDto | 
           titleColor={level === 2 ? FIXED_COLOR.dangerText : FIXED_COLOR.warnText}
           iconColor={level === 2 ? FIXED_COLOR.dangerText : FIXED_COLOR.warnText}
           actions={
-            <Link href={"/files" as Route} className={buttonClassName({ variant: "secondary", size: 32 })}>
+            <Link href={folderHref("root")} className={buttonClassName({ variant: "secondary", size: 32 })}>
               Manage files
             </Link>
           }

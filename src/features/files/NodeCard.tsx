@@ -9,9 +9,9 @@ import { Pill } from "@/shared/ui/Pill";
 import { Icon } from "@/shared/ui/icon/Icon";
 import { kindOf } from "@/shared/ui/node-kind";
 import { MediaThumb, ResumeBar } from "./MediaThumb";
-import { MenuButton } from "./ItemButtons";
+import { MenuButton } from "@/features/file-list/ItemButtons";
 import { itemMeta, NAME_BUTTON, type CardProps } from "./item-props";
-import { NAV_ITEM_ATTR } from "./useListKeyboard";
+import { NAV_ITEM_ATTR } from "@/features/file-list/useListKeyboard";
 
 /** Grid card: 4:3 preview area with the type icon (a folder: the cover of a photo or video inside, if any), corner checkbox, name, meta and menu (memoized like NodeRow). */
 export const NodeCard = memo(function NodeCard({ item, parentPath, selected, onToggle, onPrimary, onPreview, onMenu, menuOpen, drag, drop, dropOver, lazy }: CardProps) {

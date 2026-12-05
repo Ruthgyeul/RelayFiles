@@ -8,7 +8,7 @@ import { EmptyFolder, NodeCard } from "./NodeCard";
 import { cardProps, type ItemProps } from "./item-props";
 import { NodeRow } from "./NodeRow";
 import type { ListedItem } from "./useFolderItems";
-import { useListKeyboard } from "./useListKeyboard";
+import { useListKeyboard } from "@/features/file-list/useListKeyboard";
 import { useStableRowProps } from "./useStableRowProps";
 
 interface FileListProps {

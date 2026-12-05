@@ -1,14 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import type { Route } from "next";
 import type { TaggedItem } from "@/contracts/nodes";
 import { formatSize } from "@/domain/format";
-import { folderHref } from "@/shared/lib/routes";
+import { fileInFolderHref } from "@/shared/lib/routes";
 import { Icon } from "@/shared/ui/icon/Icon";
 
 /** The file opened in its folder's viewer. */
-const showHref = (item: TaggedItem) => `${folderHref(item.parentId, item.parentIsRoot)}?view=${item.id}` as Route;
 
 interface StorageFileListProps {
   label: string;
@@ -45,7 +43,7 @@ export function StorageFileList({ label, items, empty, selected, onToggle }: Sto
             </div>
             <span className="shrink-0 text-[13px] text-t2">{formatSize(Number(item.size))}</span>
             <Link
-              href={showHref(item)}
+              href={fileInFolderHref(item)}
               title="Show in folder"
               aria-label={`Show ${item.name} in its folder`}
               className="flex size-8 shrink-0 items-center justify-center rounded-lg text-t3 no-underline hover:bg-btn hover:text-t3"
