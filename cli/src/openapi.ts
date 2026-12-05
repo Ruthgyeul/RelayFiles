@@ -148,6 +148,13 @@ export interface paths {
                                     tags: string[];
                                     linkId: string;
                                     hasThumb: boolean;
+                                    /** @description Folders: id of a photo or video inside whose thumbnail stands for the folder in grid view */
+                                    cover?: string;
+                                    /**
+                                     * @description Folders: how the cover is picked (auto: first photo or video uploaded inside, file: chosen by the owner, icon: none)
+                                     * @enum {string}
+                                     */
+                                    coverMode?: "auto" | "file" | "icon";
                                     settings: {
                                         /** @enum {string} */
                                         visibility: "inherit" | "private" | "public";
@@ -211,6 +218,13 @@ export interface paths {
                                     tags: string[];
                                     linkId: string;
                                     hasThumb: boolean;
+                                    /** @description Folders: id of a photo or video inside whose thumbnail stands for the folder in grid view */
+                                    cover?: string;
+                                    /**
+                                     * @description Folders: how the cover is picked (auto: first photo or video uploaded inside, file: chosen by the owner, icon: none)
+                                     * @enum {string}
+                                     */
+                                    coverMode?: "auto" | "file" | "icon";
                                     settings: {
                                         /** @enum {string} */
                                         visibility: "inherit" | "private" | "public";
@@ -366,6 +380,13 @@ export interface paths {
                                     tags: string[];
                                     linkId: string;
                                     hasThumb: boolean;
+                                    /** @description Folders: id of a photo or video inside whose thumbnail stands for the folder in grid view */
+                                    cover?: string;
+                                    /**
+                                     * @description Folders: how the cover is picked (auto: first photo or video uploaded inside, file: chosen by the owner, icon: none)
+                                     * @enum {string}
+                                     */
+                                    coverMode?: "auto" | "file" | "icon";
                                     settings: {
                                         /** @enum {string} */
                                         visibility: "inherit" | "private" | "public";
@@ -1076,6 +1097,13 @@ export interface paths {
                                 tags: string[];
                                 linkId: string;
                                 hasThumb: boolean;
+                                /** @description Folders: id of a photo or video inside whose thumbnail stands for the folder in grid view */
+                                cover?: string;
+                                /**
+                                 * @description Folders: how the cover is picked (auto: first photo or video uploaded inside, file: chosen by the owner, icon: none)
+                                 * @enum {string}
+                                 */
+                                coverMode?: "auto" | "file" | "icon";
                                 settings: {
                                     /** @enum {string} */
                                     visibility: "inherit" | "private" | "public";
@@ -1561,6 +1589,13 @@ export interface paths {
                                     tags: string[];
                                     linkId: string;
                                     hasThumb: boolean;
+                                    /** @description Folders: id of a photo or video inside whose thumbnail stands for the folder in grid view */
+                                    cover?: string;
+                                    /**
+                                     * @description Folders: how the cover is picked (auto: first photo or video uploaded inside, file: chosen by the owner, icon: none)
+                                     * @enum {string}
+                                     */
+                                    coverMode?: "auto" | "file" | "icon";
                                     settings: {
                                         /** @enum {string} */
                                         visibility: "inherit" | "private" | "public";
@@ -1717,6 +1752,13 @@ export interface paths {
                                     tags: string[];
                                     linkId: string;
                                     hasThumb: boolean;
+                                    /** @description Folders: id of a photo or video inside whose thumbnail stands for the folder in grid view */
+                                    cover?: string;
+                                    /**
+                                     * @description Folders: how the cover is picked (auto: first photo or video uploaded inside, file: chosen by the owner, icon: none)
+                                     * @enum {string}
+                                     */
+                                    coverMode?: "auto" | "file" | "icon";
                                     settings: {
                                         /** @enum {string} */
                                         visibility: "inherit" | "private" | "public";
@@ -2102,6 +2144,13 @@ export interface paths {
                                 tags: string[];
                                 linkId: string;
                                 hasThumb: boolean;
+                                /** @description Folders: id of a photo or video inside whose thumbnail stands for the folder in grid view */
+                                cover?: string;
+                                /**
+                                 * @description Folders: how the cover is picked (auto: first photo or video uploaded inside, file: chosen by the owner, icon: none)
+                                 * @enum {string}
+                                 */
+                                coverMode?: "auto" | "file" | "icon";
                                 settings: {
                                     /** @enum {string} */
                                     visibility: "inherit" | "private" | "public";

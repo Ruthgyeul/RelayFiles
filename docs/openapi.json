@@ -325,6 +325,19 @@
                             "hasThumb": {
                               "type": "boolean"
                             },
+                            "cover": {
+                              "description": "Folders: id of a photo or video inside whose thumbnail stands for the folder in grid view",
+                              "type": "string"
+                            },
+                            "coverMode": {
+                              "description": "Folders: how the cover is picked (auto: first photo or video uploaded inside, file: chosen by the owner, icon: none)",
+                              "type": "string",
+                              "enum": [
+                                "auto",
+                                "file",
+                                "icon"
+                              ]
+                            },
                             "settings": {
                               "type": "object",
                               "properties": {
@@ -585,6 +598,19 @@
                               },
                               "hasThumb": {
                                 "type": "boolean"
+                              },
+                              "cover": {
+                                "description": "Folders: id of a photo or video inside whose thumbnail stands for the folder in grid view",
+                                "type": "string"
+                              },
+                              "coverMode": {
+                                "description": "Folders: how the cover is picked (auto: first photo or video uploaded inside, file: chosen by the owner, icon: none)",
+                                "type": "string",
+                                "enum": [
+                                  "auto",
+                                  "file",
+                                  "icon"
+                                ]
                               },
                               "settings": {
                                 "type": "object",
@@ -951,6 +977,19 @@
                             },
                             "hasThumb": {
                               "type": "boolean"
+                            },
+                            "cover": {
+                              "description": "Folders: id of a photo or video inside whose thumbnail stands for the folder in grid view",
+                              "type": "string"
+                            },
+                            "coverMode": {
+                              "description": "Folders: how the cover is picked (auto: first photo or video uploaded inside, file: chosen by the owner, icon: none)",
+                              "type": "string",
+                              "enum": [
+                                "auto",
+                                "file",
+                                "icon"
+                              ]
                             },
                             "settings": {
                               "type": "object",
@@ -2026,6 +2065,19 @@
                         },
                         "hasThumb": {
                           "type": "boolean"
+                        },
+                        "cover": {
+                          "description": "Folders: id of a photo or video inside whose thumbnail stands for the folder in grid view",
+                          "type": "string"
+                        },
+                        "coverMode": {
+                          "description": "Folders: how the cover is picked (auto: first photo or video uploaded inside, file: chosen by the owner, icon: none)",
+                          "type": "string",
+                          "enum": [
+                            "auto",
+                            "file",
+                            "icon"
+                          ]
                         },
                         "settings": {
                           "type": "object",
@@ -3220,6 +3272,19 @@
                               "hasThumb": {
                                 "type": "boolean"
                               },
+                              "cover": {
+                                "description": "Folders: id of a photo or video inside whose thumbnail stands for the folder in grid view",
+                                "type": "string"
+                              },
+                              "coverMode": {
+                                "description": "Folders: how the cover is picked (auto: first photo or video uploaded inside, file: chosen by the owner, icon: none)",
+                                "type": "string",
+                                "enum": [
+                                  "auto",
+                                  "file",
+                                  "icon"
+                                ]
+                              },
                               "settings": {
                                 "type": "object",
                                 "properties": {
@@ -3591,6 +3656,19 @@
                               },
                               "hasThumb": {
                                 "type": "boolean"
+                              },
+                              "cover": {
+                                "description": "Folders: id of a photo or video inside whose thumbnail stands for the folder in grid view",
+                                "type": "string"
+                              },
+                              "coverMode": {
+                                "description": "Folders: how the cover is picked (auto: first photo or video uploaded inside, file: chosen by the owner, icon: none)",
+                                "type": "string",
+                                "enum": [
+                                  "auto",
+                                  "file",
+                                  "icon"
+                                ]
                               },
                               "settings": {
                                 "type": "object",
@@ -4460,6 +4538,19 @@
                           },
                           "hasThumb": {
                             "type": "boolean"
+                          },
+                          "cover": {
+                            "description": "Folders: id of a photo or video inside whose thumbnail stands for the folder in grid view",
+                            "type": "string"
+                          },
+                          "coverMode": {
+                            "description": "Folders: how the cover is picked (auto: first photo or video uploaded inside, file: chosen by the owner, icon: none)",
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "file",
+                              "icon"
+                            ]
                           },
                           "settings": {
                             "type": "object",

@@ -1,4 +1,4 @@
-import { MS, STATUS } from "@/config/policy";
+import { MS, PERCENT, STATUS } from "@/config/policy";
 import { UI_LOCALE, utcDay } from "./format";
 
 /**
@@ -42,8 +42,6 @@ export interface ConnectionStats {
   checks: number;
   okChecks: number;
 }
-
-const PERCENT = 100;
 
 export function connectionStats(pings: readonly Ping[]): ConnectionStats {
   const ok = pings.filter((ping) => ping.ok);

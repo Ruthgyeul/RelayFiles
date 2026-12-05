@@ -47,12 +47,14 @@ RUN npm run build
 FROM base AS app
 ARG STORAGE_UID=10001
 ARG STORAGE_GID=10001
-# smartctl for the Server page's Disk health (needs the disk passed into the container);
 # ffmpeg converts videos browsers cannot play while they stream (VIDEO_TRANSCODE_MAX).
-ARG APP_PACKAGES="smartmontools ffmpeg"
+ARG APP_PACKAGES="ffmpeg"
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
+# The healthcheck's folder is made here: COPY --chmod gives the mode to the parent folders it
+# creates too, and a 0644 folder (no search bit) keeps relayfiles from opening the script.
 RUN groupadd --system --gid ${STORAGE_GID} relayfiles \
  && useradd --system --uid ${STORAGE_UID} --gid relayfiles --no-create-home relayfiles \
+ && install -d -m 0755 /usr/local/lib/relayfiles \
  && if [ -n "${APP_PACKAGES}" ]; then apt-get update && apt-get install -y --no-install-recommends ${APP_PACKAGES} && rm -rf /var/lib/apt/lists/*; fi
 COPY --from=build --chown=relayfiles:relayfiles /app/.next/standalone ./
 COPY --chmod=0755 deploy/docker-entrypoint.sh /usr/local/bin/relayfiles-entrypoint

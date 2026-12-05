@@ -175,6 +175,15 @@ enum StripMode {
   ALL
 }
 
+/// A folder's own choice of grid card picture (folders only; none: the first photo or video uploaded
+/// inside, FOLDER_COVER.maxDepth levels down).
+enum CoverMode {
+  /// The file the owner chose (coverId), while it is still a usable photo or video inside; else automatic.
+  FILE
+  /// The plain folder icon.
+  ICON
+}
+
 enum Access {
   BOTH
   STREAM
@@ -227,6 +236,12 @@ model Node {
   modifiedAt    DateTime?
   /// When the photo or video was taken, from its metadata (EXIF DateTimeOriginal, video creation_time); null when it has none or the worker has not read it yet.
   takenAt       DateTime?
+  /// Folders: the owner's cover choice (see CoverMode); null picks one automatically. Nullable without a
+  /// default so createMany does not send it for every row (bind parameters per INSERT are limited).
+  coverMode     CoverMode?
+  /// Folders with coverMode FILE: the chosen photo or video. No foreign key: it is checked when covers are read
+  /// (still inside the folder and usable), so a file moved out or deleted makes the folder fall back to automatic.
+  coverId       String?
   events        LinkEvent[]
   fileRequests  FileRequest[]
   favorite      Favorite?

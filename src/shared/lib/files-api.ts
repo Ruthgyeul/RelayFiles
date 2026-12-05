@@ -2,6 +2,7 @@ import { CONVERSION } from "@/contracts/api";
 import type { AutoCleanView } from "@/contracts/auto-clean";
 import type { CleanRule } from "@/domain/auto-clean";
 import type {
+  CoverSetting,
   CreatedFolder,
   DuplicatesResult,
   FileVersionDto,
@@ -62,6 +63,7 @@ export const filesApi = {
   restoreVersion: (id: string, versionId: string) => apiFetch<{ nodeId: string }>(`${node(id)}/versions/${encodeURIComponent(versionId)}/restore`, { method: "POST" }),
   deleteVersion: (id: string, versionId: string) => apiFetch<{ deleted: true }>(`${node(id)}/versions/${encodeURIComponent(versionId)}`, { method: "DELETE" }),
   rescan: (id: string) => apiFetch<{ queued: true }>(`${node(id)}/scan`, { method: "POST" }),
+  setCover: (folderId: string, setting: CoverSetting) => apiFetch<NodeItem>(`${node(folderId)}/cover`, { method: "PUT", json: setting }),
   setPaused: (id: string, paused: boolean) => apiFetch<NodeItem>(`${node(id)}/pause`, { method: "PUT", json: { paused } }),
   renumberPreview: (folderId: string, sort: RenumberSort, order: RenumberOrder) => apiFetch<RenumberPreview>(`${node(folderId)}/renumber?sort=${sort}&order=${order}`),
   /** `expect` = the files whose name changes (plan order), `count` = files the plan numbered. */

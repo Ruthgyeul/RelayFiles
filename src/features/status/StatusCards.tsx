@@ -1,7 +1,7 @@
 "use client";
 
 import { formatTimeOfDay, formatWeekdayHour } from "@/domain/format";
-import { STATUS } from "@/config/policy";
+import { PERCENT, STATUS } from "@/config/policy";
 import type { LatencyHourDto } from "@/contracts/status";
 import { jitterRating, latencyRating, latencySummary, latencyTone, lossTone, STATUS_TITLE, type ConnectionStats, type StatusLevel, type Tone } from "@/domain/status";
 import { useMounted } from "@/shared/hooks/useMounted";
@@ -10,8 +10,6 @@ import { BarChart, StatTile } from "@/shared/ui/Display";
 import { Icon, type IconName } from "@/shared/ui/icon/Icon";
 import { TONE_TEXT } from "./tone";
 import { FIXED_COLOR } from "@/shared/styles/palette";
-
-const PERCENT = 100;
 
 const LEVEL_LOOK: Record<StatusLevel, { box: string; color: string; icon: IconName }> = {
   ok: { box: "bg-ok-bg-strong border-ok-line", color: "text-ok-text", icon: "check-circle" },

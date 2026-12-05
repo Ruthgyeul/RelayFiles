@@ -1,5 +1,6 @@
 "use client";
 
+import { PERCENT } from "@/config/policy";
 import { useEffect, useState } from "react";
 import type { ServerSnapshot, ServiceStatus } from "@/contracts/server-metrics";
 import { formatMetricSize, formatPercent, roundDecimals } from "@/domain/format";
@@ -10,7 +11,6 @@ import { Icon, type IconName } from "@/shared/ui/icon/Icon";
 import { DiskActivity } from "./DiskActivity";
 import { RateChart } from "./RateChart";
 
-const PERCENT = 100;
 const BITS_PER_BYTE = 8;
 const BYTES_PER_MBPS = 1_000_000 / BITS_PER_BYTE;
 
