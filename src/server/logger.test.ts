@@ -34,4 +34,13 @@ describe("redact", () => {
     expect(redact("plain")).toBe("plain");
     expect(redact(null)).toBeNull();
   });
+
+  it("keeps an error's code and cause, redacting inside them", () => {
+    const cause = Object.assign(new Error("connect refused"), { code: "ECONNREFUSED" });
+    const error = new Error("query failed", { cause });
+    const redacted = redact(Object.assign(error, { code: "P1001" })) as Record<string, unknown>;
+    expect(redacted).toMatchObject({ code: "P1001", cause: { message: "connect refused", code: "ECONNREFUSED" } });
+    expect(redact(new Error("plain"))).not.toHaveProperty("cause");
+    expect(redact(new Error("x", { cause: { password: "hunter2" } }))).toMatchObject({ cause: { password: "[redacted]" } });
+  });
 });

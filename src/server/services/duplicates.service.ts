@@ -6,8 +6,8 @@ import { groupDuplicates } from "@/domain/duplicates";
 import { db } from "../db/client";
 import { filesInFolders, findRootFolder } from "../repositories/node.repo";
 import { folderPathsBelow } from "../repositories/node-tree.repo";
-import { requireFolder, type NodeOwner } from "./node-access";
-import { kindOf } from "./node-dto";
+import { requireFolder, type NodeOwner } from "./node/access";
+import { kindOf } from "./node/dto";
 
 /**
  * Files with the same content (SHA-256 and size) in a folder, or in its whole tree. Read only:

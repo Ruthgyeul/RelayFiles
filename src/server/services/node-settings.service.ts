@@ -12,8 +12,8 @@ import { ApiError } from "../http/api-error";
 import { addLinkEvent, listLinkEventsBelow } from "../repositories/link-event.repo";
 import { findNodes, setTagsEach, updateNode } from "../repositories/node.repo";
 import { inheritVisibilityBelow } from "../repositories/node-tree.repo";
-import { requireNode, type NodeOwner } from "./node-access";
-import { toNodeItem, VISIBILITY_TO_DB } from "./node-dto";
+import { requireNode, type NodeOwner } from "./node/access";
+import { toNodeItem, VISIBILITY_TO_DB } from "./node/dto";
 
 /** Adds and removes tags on one or many items (the tags dialog edits common tags in bulk). */
 export async function updateTags(owner: NodeOwner, ids: string[], add: string[], remove: string[]): Promise<{ updated: number }> {

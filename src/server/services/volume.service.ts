@@ -2,13 +2,14 @@ import "server-only";
 import { MS, STORAGE } from "@/config/policy";
 import { setAccountMigrating, storageBusyOf, switchAccountVolume } from "../repositories/account.repo";
 import { ApiError } from "../http/api-error";
-import { db, type DbClient } from "../db/client";
+import { db, type DbClient, type Prisma } from "../db/client";
 import { isLockTimeout } from "../db/errors";
 import type { VolumeStatus } from "../db/generated/client";
 import { logger } from "../logger";
 import { lockAccountWritesExclusive, lockVolumeWritesExclusive, lockWritesShared, writeStateOf } from "../repositories/advisory-lock.repo";
-import { endVolumeHold, findVolume, holdVolumeReadOnly, listActiveVolumes } from "../repositories/volume.repo";
+import { endVolumeHold, findVolume, holdVolumeReadOnly, listActiveVolumes, type VolumeRow } from "../repositories/volume.repo";
 import type { StorageDriver } from "../storage/driver";
+import { withStorageTransaction, type UndoStack } from "../storage/storage-transaction";
 import { availableAboveReserve, driverFor, pickVolumeForNewAccount, type VolumeCandidate } from "../storage/registry";
 import { checkVolume } from "../storage/volume";
 
@@ -73,6 +74,26 @@ export async function lockAccountForWrite(tx: DbClient, accountId: string, volum
   if (state.migrating || state.volumeStatus === "READONLY" || state.volumeId !== volumeId) throw new ApiError("STORAGE_BUSY");
 }
 
+/**
+ * A storage transaction that changes an account's files on `driver`'s volume: takes the write
+ * locks with {@link lockAccountForWrite} first, then runs `fn` (see withStorageTransaction).
+ */
+export function withAccountWrite<R>(
+  account: { id: string },
+  driver: { volumeId: string },
+  fn: (tx: Prisma.TransactionClient, undo: UndoStack) => Promise<R>,
+  options?: { timeoutMs?: number },
+): Promise<R> {
+  return withStorageTransaction(
+    db(),
+    async (tx, undo) => {
+      await lockAccountForWrite(tx, account.id, driver.volumeId);
+      return fn(tx, undo);
+    },
+    options,
+  );
+}
+
 /** Runs `step` in a transaction that may wait STORAGE.writeDrainTimeoutSec for running writes to end. */
 async function afterRunningWrites(what: string, step: (tx: DbClient) => Promise<void>): Promise<void> {
   try {
@@ -119,7 +140,12 @@ export async function endMaintenanceHold(volumeId: string, status: VolumeStatus)
 /** Storage driver of the volume an account lives on; `write` also checks that changes are allowed. */
 export async function driverForAccount(account: { id: string; volumeId: string }, mode: "read" | "write" = "read"): Promise<StorageDriver> {
   if (mode === "write") await assertAccountWritable(account.id);
-  const volume = await findVolume(db(), account.volumeId);
+  return driverFor(await requireVolume(account.volumeId));
+}
+
+/** A registered volume, or STORAGE_OFFLINE when it is not (any longer). */
+export async function requireVolume(volumeId: string): Promise<VolumeRow> {
+  const volume = await findVolume(db(), volumeId);
   if (!volume) throw new ApiError("STORAGE_OFFLINE");
-  return driverFor(volume);
+  return volume;
 }
