@@ -66,7 +66,7 @@ export interface SpaceInfo {
 
 /**
  * Storage backend contract (docs/architecture.md "교체 가능한 인터페이스"). Services use only this interface,
- * so a second SSD or an S3/MinIO backend can be added without changing them.
+ * so a second SSD can be added without changing them.
  */
 export interface StorageDriver {
   readonly volumeId: string;

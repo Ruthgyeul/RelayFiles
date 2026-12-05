@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -48,10 +48,15 @@ describe("moving an account to another volume", () => {
     const file = await addFile(m, folder, ["Trip"], "notes.txt", "see you there", "text/plain");
     const linkBefore = (await prisma.node.findUniqueOrThrow({ where: { id: file } })).linkId;
     const modeBefore = (await stat(join(userRootOf(sourceRoot, m.id), "Trip", "notes.txt"))).mode;
+    // A kept earlier version (named by its 16-character version id) moves with the account.
+    const versionId = "v".repeat(16);
+    await mkdir(join(layoutOf(sourceRoot).versions, m.id), { recursive: true });
+    await writeFile(join(layoutOf(sourceRoot).versions, m.id, versionId), "see you soon");
 
     const target = await extraVolume("ACTIVE");
     const report = await moveAccountToVolume(m.id, target.id);
-    expect(report).toMatchObject({ accountId: m.id, from: before.volumeId, to: target.id, files: 1 });
+    expect(report).toMatchObject({ accountId: m.id, from: before.volumeId, to: target.id, files: 1, versions: 1 });
+    expect(await readFile(join(layoutOf(target.root).versions, m.id, versionId), "utf8")).toBe("see you soon");
 
     const after = await prisma.account.findUniqueOrThrow({ where: { id: m.id } });
     expect(after).toMatchObject({ volumeId: target.id, migrating: false });
