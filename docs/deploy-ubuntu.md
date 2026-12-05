@@ -181,6 +181,8 @@ nano .env
 
 출력된 다섯 줄(`POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `TOKEN_ENC_KEY`, `TOKEN_HMAC_KEY`, `COOKIE_SECRET`)을 `.env`의 같은 키에 붙여 넣는다. 이 값들은 처음 정한 뒤 바꾸지 않는다. 특히 `TOKEN_*`와 `COOKIE_SECRET`을 그냥 바꾸면 모든 계정이 로그인할 수 없게 된다. 바꿀 때는 [runbook.md "비밀값 교체"](runbook.md#비밀값-교체)를 따른다. `.env`는 서버 밖(비밀번호 관리자 등)에도 보관한다.
 
+`.env.example`에서 `# KEY=값`으로 적힌 줄은 기본값이다. 바꿀 키만 `# `를 지우고 값을 고친다. 주석으로 남긴 키는 다음 릴리스가 기본값을 바꾸면 그 값을 따른다.
+
 운영에서 꼭 바꿀 값:
 
 | 키 | 값 |

@@ -108,7 +108,7 @@ npm run volume:remove    # -- <vol> 비운(DRAINING, 계정 0) 볼륨 등록 해
 - 커밋되는 env 파일은 `.env.example` 하나다. 사용자가 복사해서 `.env`를 직접 만든다(`npm run env:secrets`로 비밀값 생성, `npm run env:check`로 검증).
 - 포트, 호스트, 경로, 도메인, 비밀값을 코드·compose·nginx 설정에 하드코딩하지 않는다.
 - 앱은 `src/config/env.ts`의 그룹별 getter(`getAppEnv()`, `getEnv("database")` 등)로만 읽는다. 그룹은 처음 쓰일 때 검증된다.
-- 새 설정은 `src/config/env/`의 그룹 스키마와 `.env.example`을 같은 PR에서 함께 바꾼다(`env.test.ts`가 두 목록이 같은지 검사).
+- 새 설정은 `src/config/env/`의 그룹 스키마와 `.env.example`을 같은 PR에서 함께 바꾼다(`env.test.ts`가 두 목록이 같은지 검사). 기본값이 있는 키는 `# KEY=기본값` 주석으로 적는다(`NODE_ENV`·`PUBLIC_URL`·`STORAGE_ROOT`만 예외, `env.test.ts`가 주석의 값이 실제 기본값인지도 검사).
 
 ## API · 보안
 

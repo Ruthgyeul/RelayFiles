@@ -45,6 +45,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Changed
 
+- `.env.example` lists every key that has a default commented out with that default (`# KEY=value`), so a new `.env` follows later default changes; `npm run env:check` names the keys an existing `.env` only repeats at their default, which can be deleted
 - `docs/openapi.json` takes the query parameters of `/api/v1` from the schemas the routes parse, so it now shows their real rules (folder ids, `"root"`); the enums of the contracts come from one list each in `src/domain/tree.ts`
 - `release.sh` shows the maintenance page only when the new code has something to migrate (`npm run migrate:pending`: schema, data or storage layout). Otherwise the old containers keep serving until the new ones replace them
 - `release.sh` refuses a checkout with uncommitted changes (`RELEASE_ALLOW_DIRTY=1` to go ahead), and `release.sh`/`rollback.sh` check health on the address compose publishes Nginx on (`NGINX_LISTEN_HOST`)
