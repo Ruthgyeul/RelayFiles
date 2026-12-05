@@ -191,10 +191,10 @@ services:
     user: "${STORAGE_UID:-10001}:${STORAGE_GID:-10001}"
     command: *worker-command
     # Unhealthy once the heartbeat it refreshes every METRICS_SAMPLE_INTERVAL_SEC has expired
-    # (scripts/worker-health.mts). Compose does not restart an unhealthy container: `docker
+    # (scripts/worker-health.mjs: plain Node, one Redis read). Compose does not restart an unhealthy container: `docker
     # compose ps` shows it, and the app sends the "worker stopped" notification.
     healthcheck:
-      test: ["CMD", "node", "--import", "tsx", "--conditions=react-server", "scripts/worker-health.mts"]
+      test: ["CMD", "node", "scripts/worker-health.mjs"]
       interval: 60s
       timeout: 20s
       start_period: 240s

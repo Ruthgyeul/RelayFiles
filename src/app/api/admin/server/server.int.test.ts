@@ -8,7 +8,6 @@ import type { ServerSnapshot } from "@/contracts/server-metrics";
 import { SESSION_COOKIE } from "@/server/auth/session-cookie";
 import { activeCount, markActive } from "@/server/metrics/activity";
 import { readDiskHistory, readHistory, recordSample } from "@/server/metrics/history";
-import { parseSmart } from "@/server/metrics/services";
 import { createAdminAccount } from "@/server/services/auth.service";
 import { serverSnapshot } from "@/server/services/server-metrics.service";
 import { callRoute } from "../../../../../test/route-call";
@@ -57,7 +56,7 @@ describe("server metrics", () => {
     expect(snapshot.memory.totalBytes).toBeGreaterThan(snapshot.memory.usedBytes);
     expect(snapshot.disk?.totalBytes).toBeGreaterThan(0);
     expect(snapshot.live.accounts).toBeGreaterThan(0);
-    expect(snapshot.services.map((service) => service.name)).toEqual(["Web server", "Media streaming", "Cleanup job", "Media tools", "Disk health", "Backup check"]);
+    expect(snapshot.services.map((service) => service.name)).toEqual(["Web server", "Media streaming", "Cleanup job", "Media tools", "Backup check"]);
     expect(snapshot.services[1]!.status).toBe("running");
   });
 
@@ -82,14 +81,6 @@ describe("server metrics", () => {
     expect(await activeCount("stream", now)).toBe(before + 1);
   });
 
-  it("reads SMART health from smartctl JSON", () => {
-    const ok = parseSmart(JSON.stringify({ smart_status: { passed: true }, temperature: { current: 38 }, user_capacity: { bytes: 2_000_000_000_000 }, model_name: "Samsung T7" }), "/dev/sda");
-    expect(ok).toEqual({ name: "Disk health", detail: "SMART OK · 38°C · 2.0 TB Samsung T7", status: "healthy" });
-    expect(parseSmart(JSON.stringify({ smart_status: { passed: false } }), "/dev/sda").status).toBe("failing");
-    expect(parseSmart("{}", "/dev/sda")).toMatchObject({ status: "unknown", detail: "SMART data unavailable for /dev/sda" });
-    expect(parseSmart("not json", "/dev/sda").status).toBe("unknown");
-  });
-
   it("streams snapshots to admins only", async () => {
     const m = await member();
     expect((await firstEvent(m.cookie)).status).toBe(403);
@@ -98,7 +89,7 @@ describe("server metrics", () => {
     expect(status).toBe(200);
     expect(type).toBe("text/event-stream");
     const snapshot = JSON.parse(event.replace(/^data: /, "").trim()) as ServerSnapshot;
-    expect(snapshot.services).toHaveLength(6);
+    expect(snapshot.services).toHaveLength(5);
   });
 
   it("holds at most METRICS.streamMaxPerAccount streams per account", async () => {

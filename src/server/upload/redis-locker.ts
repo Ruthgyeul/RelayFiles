@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { ERRORS, type Lock, type Locker, type RequestRelease } from "@tus/server";
 import type { Redis } from "ioredis";
-import { UPLOAD } from "@/config/policy";
+import { LEASES, UPLOAD } from "@/config/policy";
 import { logger } from "../logger";
 import { channelName, redis } from "../redis";
 
@@ -18,9 +18,6 @@ const RENEW_SCRIPT = `
 if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("PEXPIRE", KEYS[1], ARGV[2]) end
 return 0
 `;
-
-/** How many times per lease a held lock is renewed. */
-const RENEWALS_PER_LEASE = 3;
 
 const lockKey = (id: string) => `tus:lock:${id}`;
 const releaseChannel = (id: string) => channelName(`tus:release:${id}`);
@@ -87,7 +84,7 @@ class RedisLock implements Lock {
           redis()
             .eval(RENEW_SCRIPT, 1, lockKey(this.id), this.holder, UPLOAD.lockLeaseMs)
             .catch((error: unknown) => logger.warn("tus lock not renewed", { error }));
-        }, UPLOAD.lockLeaseMs / RENEWALS_PER_LEASE);
+        }, UPLOAD.lockLeaseMs / LEASES.renewalsPerLease);
         this.renew.unref();
         return;
       }

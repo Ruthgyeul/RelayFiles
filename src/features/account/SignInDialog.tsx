@@ -1,5 +1,6 @@
 "use client";
 
+import { MS } from "@/config/policy";
 import { useState, type FormEvent } from "react";
 import type { CreatedAccount, SessionState, SignupMode } from "@/contracts/auth";
 import { formatCountdown } from "@/domain/format";
@@ -22,8 +23,6 @@ export interface SignInDialogProps {
   api?: Pick<AccountApi, "signInWithToken" | "createAnonymous">;
 }
 
-const MS_PER_SECOND = 1_000;
-
 /** "Sign in" dialog from the design: token sign-in with lockout, or a new anonymous account. */
 export function SignInDialog({ open, onClose, signupMode, onSignedIn, onCreated, api = accountApi }: SignInDialogProps) {
   const [token, setToken] = useState("");
@@ -33,13 +32,13 @@ export function SignInDialog({ open, onClose, signupMode, onSignedIn, onCreated,
   const [busy, setBusy] = useState(false);
   const now = useNow(open && lock.until > 0);
   // `now` may predate the lock until the first tick; never count from before it started.
-  const lockLeft = Math.max(0, lock.until - Math.max(now, lock.from)) / MS_PER_SECOND;
+  const lockLeft = Math.max(0, lock.until - Math.max(now, lock.from)) / MS.second;
   const locked = lockLeft > 0;
 
   const fail = (caught: unknown) => {
     if (caught instanceof ApiClientError && caught.code === "RATE_LIMITED" && caught.retryAfter) {
       const from = Date.now();
-      setLock({ from, until: from + caught.retryAfter * MS_PER_SECOND });
+      setLock({ from, until: from + caught.retryAfter * MS.second });
       setError("");
       return;
     }

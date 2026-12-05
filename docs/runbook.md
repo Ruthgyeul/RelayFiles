@@ -23,7 +23,7 @@ sudo tail -f /var/log/relayfiles/app-error.log      # 워커: worker-error.log, 
 
 ### 좀비 프로세스 점검
 
-app·tools 이미지는 tini를 PID 1로 실행한다(Dockerfile `ENTRYPOINT`). tini는 고아가 된 자식 프로세스(ffmpeg, smartctl, 헬스체크)를 회수한다. 이미지를 다시 빌드한 뒤 확인한다.
+app·tools 이미지는 tini를 PID 1로 실행한다(Dockerfile `ENTRYPOINT`). tini는 고아가 된 자식 프로세스(ffmpeg, 헬스체크)를 회수한다. 이미지를 다시 빌드한 뒤 확인한다.
 
 ```bash
 docker top relayfiles-app-1 | head -3          # 첫 프로세스가 /usr/bin/tini
