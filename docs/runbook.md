@@ -8,6 +8,25 @@ C="docker compose --env-file .env -f deploy/docker-compose.yml"
 [ -f deploy/docker-compose.volumes.yml ] && C="$C -f deploy/docker-compose.volumes.yml"
 ```
 
+## 재해 복구 (한 장 요약)
+
+무엇이 망가졌는지에 따라 아래 절로 간다. 각 절이 자세한 명령을 갖고 있다.
+
+**미리 서버 밖에 둘 것**(없으면 아래 절차 대부분이 불가능하다): `.env` 사본, `/etc/relayfiles/ssd.key`, `RESTIC_PASSWORD`(오프사이트 백업을 쓰면), 지금 운영 중인 커밋(`tail -1 /srv/relayfiles/releases.log`). `ssd.key`를 잃으면 SSD의 파일은 되살릴 수 없고 백업에서만 복원된다.
+
+| 상황 | 먼저 확인 | 절차 | 잃는 것 |
+|---|---|---|---|
+| 새 릴리스 뒤 오류 | `$C ps`, `$C logs --tail 100 app worker`, `/api/health` | ["롤백"](#롤백) | 없음 |
+| 앱·워커가 계속 재시작 | 위와 같음, Status 페이지 | 원인을 고치거나 ["롤백"](#롤백). 워커만이면 ["워커 감시"](#워커-감시) | 없음 |
+| SSD가 안 보임(Storage offline) | `lsblk`, `sudo cryptsetup status relayfilesDB` | ["SSD가 빠졌을 때"](#ssd가-빠졌을-때) | 없음 |
+| DB 손상·실수로 지운 데이터 | 최근 덤프(`ls -t /srv/relayfiles/backups \| head`) | ["DB 복구"](#db-복구) → ["DB와 디스크 대조"](#db와-디스크-대조-storagefsck) | 마지막 덤프 뒤의 목록 변경 |
+| SSD 고장 | 백업 디스크 또는 오프사이트 스냅숏이 있는지 | 새 SSD를 ["SSD 추가"](#ssd-추가)처럼 준비 → 백업 디스크에서 `rsync -aHAX` 또는 ["오프사이트 백업"](#오프사이트-백업)의 복원 → `storage:fsck` → `npm run media:backfill` | 마지막 파일 백업 뒤의 파일 |
+| 서버 고장(SSD는 멀쩡) | — | ["서버 이전"](#서버-이전-n95--새-서버) (SSD와 `ssd.key`를 옮긴다) | 마지막 덤프 뒤의 목록 변경(옛 서버 DB를 못 꺼내면) |
+| 서버·SSD 모두 잃음(화재·도난) | 오프사이트 저장소에 접근되는지(`restic snapshots`) | 새 서버를 [deploy-ubuntu.md](deploy-ubuntu.md)로 준비(`.env` 사본 사용) → ["오프사이트 백업"](#오프사이트-백업)의 복원 → ["DB 복구"](#db-복구) → `storage:fsck` → `media:backfill` | 마지막 오프사이트 백업 뒤의 모든 변경 |
+| 침입이 의심됨 | 감사 로그(["감사 로그 보기"](#감사-로그-보기)), 낯선 API 토큰 | 서버를 네트워크에서 떼고, 깨끗한 서버에 침입 전 스냅숏으로 복원 → ["비밀값 교체"](#비밀값-교체) 전부 → 계정 토큰 재발급 | 침입 전 스냅숏 뒤의 변경 |
+
+복원한 뒤에는 항상 `/api/health`, `npm run volume:list`, 파일 하나 내려받아 해시 비교, 공유 링크 하나 열기로 확인한다.
+
 ## 상태 확인
 
 ```bash
@@ -221,7 +240,7 @@ rm deploy/maintenance/on
 
 ## 롤백
 
-릴리스마다 이미지가 git 커밋 태그로 남는다(`DATA_DIR/releases.log`에 기록). `autoclean.sh`가 최근 `IMAGE_KEEP`(기본 3)개 릴리스만 남기므로 그 안에서 되돌린다.
+릴리스마다 이미지가 git 커밋 태그(커밋 해시 12자, GHCR의 `sha-<12자>`와 같은 길이)로 남는다(`DATA_DIR/releases.log`에 기록). `autoclean.sh`가 최근 `IMAGE_KEEP`(기본 3)개 릴리스만 남기므로 그 안에서 되돌린다.
 
 ```bash
 tail -5 /srv/relayfiles/releases.log           # 이전 태그 확인

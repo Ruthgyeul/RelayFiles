@@ -45,6 +45,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Changed
 
+- Docker Compose releases are tagged with 12 characters of the commit, like the `sha-<12>` images k3s pulls, instead of git's shortest unique prefix; older tags in `releases.log` still roll back
 - `release.sh` shows the maintenance page only when the new code has something to migrate (`npm run migrate:pending`: schema, data or storage layout). Otherwise the old containers keep serving until the new ones replace them
 - `release.sh` refuses a checkout with uncommitted changes (`RELEASE_ALLOW_DIRTY=1` to go ahead), and `release.sh`/`rollback.sh` check health on the address compose publishes Nginx on (`NGINX_LISTEN_HOST`)
 - The worker health check (`npm run worker:health`, compose healthcheck, k3s livenessProbe) is plain Node reading one Redis key instead of loading the app's code through tsx every minute
