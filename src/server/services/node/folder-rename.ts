@@ -1,11 +1,11 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { renumberTempName } from "@/domain/renumber";
-import type { DbClient } from "../db/client";
-import { ApiError } from "../http/api-error";
-import { renameChildren } from "../repositories/node.repo";
-import type { StorageDriver, StorageLocation } from "../storage/driver";
-import type { UndoStack } from "../storage/storage-transaction";
+import type { DbClient } from "../../db/client";
+import { ApiError } from "../../http/api-error";
+import { renameChildren } from "../../repositories/node.repo";
+import type { StorageDriver, StorageLocation } from "../../storage/driver";
+import type { UndoStack } from "../../storage/storage-transaction";
 
 /** Random part of the temporary names of one run (hex). */
 const TEMP_TOKEN_BYTES = 6;

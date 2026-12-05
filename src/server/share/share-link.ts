@@ -13,7 +13,7 @@ import { findCollectionByLinkId, type CollectionWithItems } from "../repositorie
 import type { NodeRow } from "../repositories/node.repo";
 import { findByLinkId, sharedChain, type ChainRow, type SharedRow } from "../repositories/share.repo";
 import { isUnlocked, type Unlocks } from "./unlock-cookie";
-import { kindOf as kindOfValue, VISIBILITY } from "../services/node-dto";
+import { kindOf as kindOfValue, VISIBILITY } from "../services/node/dto";
 
 /** Who is looking at a share link. */
 export interface ShareViewer {

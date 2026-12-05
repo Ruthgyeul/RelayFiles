@@ -51,7 +51,7 @@
 ### 1-2 `fix(storage): compute disk paths under the folder locks` (SRV-H1)
 
 - **문제**: 업로드·복사의 디스크 경로를 트랜잭션 밖에서 계산해, 해시나 스테이징 도중 상위 폴더 이름이 바뀌면 DB와 디스크가 어긋난다.
-- **재사용**: `lockedLocationOf(tx, accountId, nodeId)` (`src/server/services/node-location.ts:19`)
+- **재사용**: `lockedLocationOf(tx, accountId, nodeId)` (`src/server/services/node/location.ts:19`)
 - **변경**
   - `upload.service.ts` `placeUpload`: 트랜잭션 안의 `lockFolderForNames` 다음에 `lockedLocationOf(tx, owner.id, folder.id)`로 segments를 다시 계산한다. 경로가 없으면(폴더 삭제) 기존 실패 처리를 따른다. `ensureFolders`의 segments는 폴더 생성에만 쓴다.
   - `transfer.service.ts` 복사(`:144-189`)와 `moveNodes`(`:67`)도 같은 방식으로 대상 경로를 다시 계산한다.
@@ -300,7 +300,7 @@
 
 | 쓸 곳 | 재사용할 것 |
 |---|---|
-| 1-2 경로 재계산 | `lockedLocationOf`, `lockAncestorChain` (`src/server/services/node-location.ts`) |
+| 1-2 경로 재계산 | `lockedLocationOf`, `lockAncestorChain` (`src/server/services/node/location.ts`) |
 | 스토리지 변경 트랜잭션 | `withStorageTransaction`, `UndoStack` |
 | 동시성 회귀 테스트 | `storage-races.int.test.ts` |
 | 쿼리 수 고정 | `test/query-counter.ts` |

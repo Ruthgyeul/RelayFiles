@@ -13,14 +13,13 @@ import { collectionsOfSnapshot, favoritesOfSnapshot, findDeletedItem, fromSnapsh
 import { findNode, findRootFolder, insertNodes, listSiblingNames } from "../repositories/node.repo";
 import { removeTrashedBytes } from "../repositories/trash.repo";
 import { StorageEntryMissingError, StorageTargetExistsError } from "../storage/driver";
-import { withStorageTransaction } from "../storage/storage-transaction";
 import { relistFavorites } from "./favorites.service";
 import { assertItemRoom } from "./item-limit.service";
-import { lockedLocationOf } from "./node-location";
-import type { NodeOwner } from "./node-access";
-import { driverForAccount, lockAccountForWrite } from "./volume.service";
+import { lockedLocationOf } from "./node/location";
+import type { NodeOwner } from "./node/access";
+import { driverForAccount, withAccountWrite } from "./volume.service";
 import { trashRetentionHours } from "../storage/trash-retention";
-import { kindOf } from "./node-dto";
+import { kindOf } from "./node/dto";
 import { relistCollectionItems } from "../repositories/collection.repo";
 
 const MOVED_MESSAGE = "This item was deleted before your files moved to new storage, so it can't be restored. It is removed for good with the rest of the old storage's trash.";
@@ -95,8 +94,7 @@ export async function restoreDeletedItem(owner: NodeOwner, id: string): Promise<
   await assertItemRoom(owner, rows.length);
   const top = rows[0]!;
   try {
-    const restored = await withStorageTransaction(db(), async (tx, undo) => {
-      await lockAccountForWrite(tx, owner.id, driver.volumeId);
+    const restored = await withAccountWrite(owner, driver, async (tx, undo) => {
       // Locks the row: a second restore (or a delete forever) of the item waits, then finds nothing.
       if (!(await takeDeletedItem(tx, owner.id, item.id))) throw new ApiError("NOT_FOUND");
       const target = await restoreTarget(tx, owner.id, item.originalParentId);
@@ -141,8 +139,7 @@ export async function restoreDeletedItem(owner: NodeOwner, id: string): Promise<
 export async function deleteForever(owner: NodeOwner, id: string): Promise<void> {
   const item = await requireDeletedItem(owner, id);
   const driver = await driverForAccount(owner, "write");
-  await withStorageTransaction(db(), async (tx) => {
-    await lockAccountForWrite(tx, owner.id, driver.volumeId);
+  await withAccountWrite(owner, driver, async (tx) => {
     if (!(await takeDeletedItem(tx, owner.id, item.id))) throw new ApiError("NOT_FOUND");
     if (item.trashedBytesId) await removeTrashedBytes(tx, owner.id, item.trashedBytesId);
   });

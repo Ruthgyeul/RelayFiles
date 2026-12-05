@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { previewKindOf, videoNeedsTranscode } from "./media";
+import { isProcessedKind, previewKindOf, videoNeedsTranscode } from "./media";
+
+describe("isProcessedKind", () => {
+  it("is true for the stored kinds the worker processes", () => {
+    expect(isProcessedKind("IMAGE")).toBe(true);
+    expect(isProcessedKind("VIDEO")).toBe(true);
+  });
+
+  it("is false for other kinds, folders and lower-case API kinds", () => {
+    expect(isProcessedKind("AUDIO")).toBe(false);
+    expect(isProcessedKind(null)).toBe(false);
+    expect(isProcessedKind(undefined)).toBe(false);
+    expect(isProcessedKind("image")).toBe(false);
+  });
+});
 
 describe("previewKindOf", () => {
   it("previews images, videos and audio files", () => {

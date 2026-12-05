@@ -9,13 +9,12 @@ import { db } from "../db/client";
 import { ApiError } from "../http/api-error";
 import { logger } from "../logger";
 import { findChildByName } from "../repositories/node.repo";
-import { findVolume } from "../repositories/volume.repo";
 import type { UploadBatch } from "../upload/batches";
 import { assertItemRoom } from "./item-limit.service";
-import { requireFolder, type NodeOwner } from "./node-access";
+import { requireFolder, type NodeOwner } from "./node/access";
 import { releaseSpace, reserveSpace, spaceOf } from "./space.service";
 import { finalizeUpload } from "./upload.service";
-import { assertAccountWritable } from "./volume.service";
+import { assertAccountWritable, requireVolume } from "./volume.service";
 
 /** Fails as soon as more than `limit` bytes arrive (the client promised `limit` in Content-Length). */
 class ByteLimit extends Transform {
@@ -49,8 +48,7 @@ export async function uploadWholeFile(owner: NodeOwner, folderRef: string, reque
   // A replacement adds no item (placeUpload checks again once the bytes are in).
   const replaces = dup === "replace" && (await findChildByName(db(), folder.id, name))?.type === "FILE";
   if (!replaces) await assertItemRoom(owner, 1);
-  const volume = await findVolume(db(), owner.volumeId);
-  if (!volume) throw new ApiError("STORAGE_OFFLINE");
+  const volume = await requireVolume(owner.volumeId);
 
   const uploadId = `api-${randomUUID()}`;
   const space = spaceOf(volume);

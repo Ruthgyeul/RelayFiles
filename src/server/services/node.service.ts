@@ -11,15 +11,15 @@ import { db } from "../db/client";
 import { isUniqueViolation } from "../db/errors";
 import { ApiError } from "../http/api-error";
 import { countFavorites, favoriteFoldersOf } from "../repositories/favorite.repo";
-import { childCounts, countFiles, createFolderNode, findByTags, listChildren, listFolders, listSiblingNames, recentFiles, searchNodes, NO_FILTER, type NodeRow } from "../repositories/node.repo";
+import { childCounts, createFolderNode, listChildren, listFolders, listSiblingNames, type NodeRow } from "../repositories/node.repo";
+import { countFiles, findByTags, recentFiles, searchNodes, NO_FILTER } from "../repositories/node-search.repo";
 import { tagUsage } from "../repositories/node-usage.repo";
 import { ancestorChain, ancestorChains, childStats, childFolderCovers, descendantCounts, folderCovers, folderSizes, type AncestorRow, type ChildStats } from "../repositories/node-tree.repo";
 import { busyLevels } from "../share/busy";
-import { withStorageTransaction } from "../storage/storage-transaction";
 import { assertItemRoom } from "./item-limit.service";
-import { requireFolder, requireNode } from "./node-access";
-import { toNodeItem, VISIBILITY } from "./node-dto";
-import { driverForAccount, lockAccountForWrite } from "./volume.service";
+import { requireFolder, requireNode } from "./node/access";
+import { toNodeItem, VISIBILITY } from "./node/dto";
+import { driverForAccount, withAccountWrite } from "./volume.service";
 
 
 /** What a list needs besides the rows: busy levels and which rows are in Favorites. */
@@ -171,8 +171,7 @@ export async function createFolder(account: Pick<AccountRow, "id" | "volumeId" |
   for (let attempt = 0; ; attempt++) {
     const name = uniqName(await listSiblingNames(db(), parent.id), wanted, false);
     try {
-      const row = await withStorageTransaction(db(), async (tx, undo) => {
-        await lockAccountForWrite(tx, account.id, driver.volumeId);
+      const row = await withAccountWrite(account, driver, async (tx, undo) => {
         const created = await createFolderNode(tx, { id: newNodeId(), accountId: account.id, parentId: parent.id, name, linkId: newLinkId() });
         const location = { accountId: account.id, segments: [...parentSegments, name] };
         await driver.createFolder(location);

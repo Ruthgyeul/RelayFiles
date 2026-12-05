@@ -5,8 +5,8 @@ import { db } from "../db/client";
 import { ApiError } from "../http/api-error";
 import { updateNode } from "../repositories/node.repo";
 import { ancestorChain } from "../repositories/node-tree.repo";
-import { requireFolder, requireNode, type NodeOwner } from "./node-access";
-import { COVER_MODE_TO_DB, toNodeItem } from "./node-dto";
+import { requireFolder, requireNode, type NodeOwner } from "./node/access";
+import { COVER_MODE_TO_DB, toNodeItem } from "./node/dto";
 
 /** Levels `fileId` is below `folderId` (1 = directly inside), or null when it is not inside. */
 async function depthBelow(folderId: string, fileId: string): Promise<number | null> {
