@@ -22,6 +22,10 @@ type Log = (message: string) => void;
 /** Volumes storage:migrate brings to the current layout (an OFFLINE one is migrated once it is back). */
 export const MIGRATED_VOLUME_STATES = ["ACTIVE", "READONLY", "DRAINING"] as const;
 const exists = (path: string) => stat(path).then(() => true, () => false);
+type Hashes = Awaited<ReturnType<typeof hashTree>>;
+/** The hashes of a tree that may not exist yet (an account without kept versions). */
+const hashIfPresent = async (root: string): Promise<Hashes> => ((await exists(root)) ? hashTree(root) : new Map());
+const sizeOf = (tree: Hashes) => [...tree.values()].reduce((sum, file) => sum + file.size, 0);
 
 /** Files of an account's folder that differ from `hashed` now: added, removed or resized since it was hashed. */
 async function changedSince(hashed: ReadonlyMap<string, { size: number }>, volume: VolumeRecord, accountId: string): Promise<string[]> {
@@ -91,13 +95,15 @@ export interface MoveReport {
   from: string;
   to: string;
   files: number;
+  /** Kept earlier versions of files, copied and compared like the files themselves. */
+  versions: number;
   bytes: number;
 }
 
 /**
  * Moves one account's files to another volume (npm run volume:migrate): wait for the account's
  * running writes and mark it as migrating (changes are refused, reads keep working) → copy →
- * compare every file's SHA-256 → check the original and the database rows against the copy once
+ * compare every file's SHA-256, kept versions included → check the original and the database rows against the copy once
  * more → switch the account in one update → move the old copy to the source trash,
  * where it stays for TRASH_RETENTION_HOURS before it is purged.
  * Share links, tokens and node ids do not change.
@@ -116,19 +122,25 @@ export async function moveAccountToVolume(accountId: string, targetVolumeId: str
 
   const from = userRootOf(source.mountPath, accountId);
   const to = userRootOf(target.mountPath, accountId);
+  // Kept versions are user data like the files: they are verified too. The other asset folders
+  // (thumbnails, previews, conversions) can be made again, so they are only copied.
+  const versionsFrom = join(layoutOf(source.mountPath).versions, accountId);
+  const versionsTo = join(layoutOf(target.mountPath).versions, accountId);
   // Changes stop before the original is hashed, so the copy is compared with a fixed tree: this
   // waits for the account's running storage transactions, and every later one sees `migrating`.
   await startAccountMove(accountId);
-  let files: Awaited<ReturnType<typeof hashTree>>;
+  let files: Hashes;
+  let versions: Hashes;
   let bytes: number;
   try {
     files = await hashTree(from);
-    bytes = [...files.values()].reduce((sum, file) => sum + file.size, 0);
+    versions = await hashIfPresent(versionsFrom);
+    bytes = sizeOf(files) + sizeOf(versions);
     const space = await driverFor(target).space();
     if (availableAboveReserve(space.total, space.available, target.reservePct) < BigInt(bytes)) throw new Error(`Not enough free space on ${target.id} for ${bytes} bytes.`);
     // A copy left behind by an earlier failed attempt is not referenced by anything.
     await rm(to, { recursive: true, force: true });
-    log(`${accountId}: copying ${files.size} files (${bytes} bytes) ${source.id} → ${target.id}`);
+    log(`${accountId}: copying ${files.size} files and ${versions.size} versions (${bytes} bytes) ${source.id} → ${target.id}`);
     await copyTree(from, to);
     for (const dir of Object.values(ASSET_DIRS)) {
       const assets = join(layoutOf(source.mountPath)[dir], accountId);
@@ -139,7 +151,7 @@ export async function moveAccountToVolume(accountId: string, targetVolumeId: str
         await copyTree(assets, copy);
       }
     }
-    const problems = treeDifferences(files, await hashTree(to));
+    const problems = [...treeDifferences(files, await hashTree(to)), ...treeDifferences(versions, await hashIfPresent(versionsTo)).map((problem) => `version ${problem}`)];
     if (problems.length > 0) throw new Error(`Copy does not match the original (${problems.length}): ${problems.slice(0, 5).join(", ")}`);
     // Last check before the switch: the original still holds what was hashed (nothing was written
     // past the lock), and every item the database lists is in the copy.
@@ -160,7 +172,7 @@ export async function moveAccountToVolume(accountId: string, targetVolumeId: str
   const trashed = await old.moveToTrash({ accountId, segments: [] });
   await old.removeAccountAssets(accountId);
   log(`${accountId}: switched to ${target.id}; old copy in ${trashed}`);
-  return { accountId, from: source.id, to: target.id, files: files.size, bytes };
+  return { accountId, from: source.id, to: target.id, files: files.size, versions: versions.size, bytes };
 }
 
 /**

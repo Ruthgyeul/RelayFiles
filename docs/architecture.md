@@ -23,7 +23,8 @@ src/app ──────────► features ─► shared ─┐
 | config | `src/config` | env 검증, 정책 상수, 앱 창 색 | config |
 
 - 위 표는 `eslint.config.mjs`의 `boundaries/dependencies` 정책과 같다. 위반하면 `npm run lint`가 실패한다.
-- 기능 사이 import는 순환하지 않는다. `scripts/check-feature-cycles.mjs`(`npm run check:cycles`)가 기능 단위로, `import/no-cycle`이 파일 단위로 검사한다. 여러 기능이 쓰는 노드 종류 아이콘(`shared/ui/node-kind.ts`), 경로(`shared/lib/routes.ts`), 파일 API(`shared/lib/files-api.ts`)는 `src/shared`에 있고, 셸·전송 패널 조립은 `src/app/(app)/layout.tsx`가 한다.
+- 기능 사이 import는 순환하지 않는다. `scripts/check-feature-cycles.mjs`(`npm run check:cycles`)가 기능 단위로(동적 `import()` 포함), `import/no-cycle`이 파일 단위로(`src/server` 포함) 검사한다.
+- `src/domain`은 react·next·Prisma·Redis·Node 내장 모듈을 import하지 않는다(ESLint `no-restricted-imports`). `src`와 `scripts`의 promise는 await, return, `.catch()` 중 하나로 처리하거나 `void`로 표시한다(`@typescript-eslint/no-floating-promises`, 타입 정보로 검사). 여러 기능이 쓰는 노드 종류 아이콘(`shared/ui/node-kind.ts`), 경로(`shared/lib/routes.ts`), 파일 API(`shared/lib/files-api.ts`)는 `src/shared`에 있고, 셸·전송 패널 조립은 `src/app/(app)/layout.tsx`가 한다.
 - npm 패키지와 Node 내장 모듈은 레이어 규칙 대상이 아니다. 대신 `src/server` 밖에서 서버 전용 패키지(Prisma, ioredis, fs)를 쓰지 않는다.
 
 ## 서버 요청 흐름
@@ -131,7 +132,7 @@ route handler (src/app/api/**/route.ts): 인증(apiHandler({ auth: "active" | "a
 
 | 인터페이스 | 현재 구현 | 확장 |
 |---|---|---|
-| `StorageDriver` | `LocalVolumeDriver` (외장 SSD, 볼륨 여러 개) | `S3Driver` (MinIO/R2). 예약만 되어 있고 구현은 없다: DB enum에 `S3` 값이 있지만 그 값으로 볼륨을 등록하는 경로가 없고(`volume:init`은 `LOCAL`만 만든다), 그런 행이 있으면 `driverFor()`가 거부한다 |
+| `StorageDriver` | `LocalVolumeDriver` (외장 SSD, 볼륨 여러 개) | 객체 저장소(S3·R2)는 지원하지 않는다. 계약이 로컬 경로, 하드 링크, O(1) rename, X-Accel, tus FileStore를 전제로 해서 재설계가 필요하다. 예약해 두었던 DB enum 값 `S3`는 v1.6.0에서 삭제했다 |
 
 `LocalVolumeDriver`(`storage/local-volume.ts`)는 볼륨 레이아웃을 묶는 조립만 한다. 실제 작업은 `storage/local/`에 영역별로 있다: `locations.ts`(계정 트리 안의 경로 확인·읽기·이름 변경·복사), `staging.ts`(업로드 영역에서 준비한 바이트를 제자리로, 복사 준비), `trash.ts`(휴지통), `assets.ts`(썸네일·제거본·미리보기·변환본), `maintenance.ts`(매일 정리, 쓰기 확인, 여유 공간), `listing.ts`(fsck용 디스크 목록), 공용 `copy.ts`(하드 링크·reflink·복사)와 `fs-errors.ts`. 메서드는 클래스 프로토타입에 남아 있어 테스트가 그대로 바꿔 끼울 수 있다.
 

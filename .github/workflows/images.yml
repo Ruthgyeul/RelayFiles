@@ -2,11 +2,13 @@ name: Images
 
 # The Raspberry Pi nodes (Pi 5 / Pi 4) run arm64 and the N95 server amd64. Building under QEMU is
 # slow, so pull requests only build arm64 when they change what goes into the images. A push to
-# main publishes from its CI run (ci.yml calls this workflow once every check has passed), and a
-# version tag (made on a main commit that passed) publishes right away: both architectures go to
-# GHCR as one multi-arch image each (docs/deploy-k3s.md): ghcr.io/<owner>/relayfiles-app and
-# ghcr.io/<owner>/relayfiles-tools. Called from CI, the run keeps CI's commit (github.sha), so the
-# tags, the revision label and the signed provenance all name the commit that was tested.
+# main publishes from its CI run (ci.yml calls this workflow once every check has passed): both
+# architectures go to GHCR as one multi-arch image each (docs/deploy-k3s.md),
+# ghcr.io/<owner>/relayfiles-app and ghcr.io/<owner>/relayfiles-tools, tagged sha-<12 hex>. Called
+# from CI, the run keeps CI's commit (github.sha), so the tags, the revision label and the signed
+# provenance all name the commit that was tested. A version tag (made on a main commit that
+# passed) builds nothing: it gives that commit's sha-<12 hex> image its version and "latest", so
+# the release is the very image CI tested and attested.
 on:
   workflow_call:
   push:
@@ -52,7 +54,7 @@ jobs:
             --tag "relayfiles-${{ matrix.target }}:arm64-ci" .
 
   publish:
-    name: Publish ${{ matrix.target }} (linux/amd64 + linux/arm64)
+    name: ${{ github.ref_type == 'tag' && 'Promote' || 'Publish' }} ${{ matrix.target }} (linux/amd64 + linux/arm64)
     # A version tag, or a push to main whose CI called this workflow after passing.
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -69,12 +71,16 @@ jobs:
         target: [app, tools]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nothing here pushes to the repository; the GHCR login below uses the token itself.
+          persist-credentials: false
       # A version tag publishes "vX.Y.Z" and "latest": it must name the version the code carries
       # and that version must have its CHANGELOG.md section (docs/runbook.md "릴리스 만들기").
       - name: Check the tag against package.json and CHANGELOG.md
         if: github.ref_type == 'tag'
         run: node scripts/check-changelog.mjs --tag "$GITHUB_REF_NAME"
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        if: github.ref_type != 'tag'
         with:
           platforms: arm64
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -82,18 +88,16 @@ jobs:
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-      # sha-<12 hex> for every push (what deploy/scripts/k3s/deploy.sh pins), plus the version and
-      # "latest" for a v* tag ("main" is the next step). GHCR names must be lowercase.
+      # sha-<12 hex> for every commit of main that passed CI (what deploy/scripts/k3s/deploy.sh
+      # pins; "main" is the next step). GHCR names must be lowercase.
       - name: Build and push
         id: push
+        if: github.ref_type != 'tag'
         env:
           TARGET: ${{ matrix.target }}
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/relayfiles-${TARGET}"
           tags=(--tag "${image}:sha-${GITHUB_SHA::12}")
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
-            tags+=(--tag "${image}:${GITHUB_REF_NAME}" --tag "${image}:latest")
-          fi
           docker buildx build --platform linux/amd64,linux/arm64 --target "$TARGET" \
             --cache-from "type=gha,scope=arm64-${TARGET}" \
             --cache-from "type=gha,scope=multi-${TARGET}" \
@@ -116,8 +120,9 @@ jobs:
         env:
           IMAGE: ${{ steps.push.outputs.image }}
           DIGEST: ${{ steps.push.outputs.digest }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          tip="$(git ls-remote origin refs/heads/main | cut -f1)"
+          tip="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
           if [ "$tip" != "$GITHUB_SHA" ]; then
             echo "main has moved on to ${tip::12}; \"main\" stays where it is." >> "$GITHUB_STEP_SUMMARY"
             exit 0
@@ -126,8 +131,26 @@ jobs:
       # Signed SLSA provenance stored next to the image in GHCR. Verify before deploying with
       # `gh attestation verify oci://<image>@<digest> --owner <owner>` (docs/deploy-k3s.md).
       - name: Attest build provenance
+        if: github.ref_type != 'tag'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ steps.push.outputs.image }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
+      # A version tag: the image CI built, tested and attested for this commit gets the version
+      # and "latest" (same digest, so its provenance stays valid). No image yet means this
+      # commit's CI on main has not passed or not finished: re-run this job once it has.
+      - name: Promote the tested image
+        if: github.ref_type == 'tag'
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/relayfiles-${TARGET}"
+          tested="${image}:sha-${GITHUB_SHA::12}"
+          if ! digest="$(docker buildx imagetools inspect "$tested" --format '{{json .Manifest}}' | jq -r .digest)"; then
+            echo "::error::No ${tested}. Tag a main commit whose CI passed (it publishes that image), or re-run this job once its CI has finished."
+            exit 1
+          fi
+          [[ "$digest" == sha256:* ]] || { echo "::error::No digest for ${tested}"; exit 1; }
+          docker buildx imagetools create --tag "${image}:${GITHUB_REF_NAME}" --tag "${image}:latest" "${image}@${digest}"
+          echo "${image}:${GITHUB_REF_NAME} → ${image}@${digest}" >> "$GITHUB_STEP_SUMMARY"
