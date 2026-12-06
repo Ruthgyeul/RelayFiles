@@ -48,6 +48,17 @@ npm run dev            # http://localhost:3000
 npm run worker         # thumbnails, previews, cleanup (needs ffmpeg)
 ```
 
+## Deployment
+
+| | Docker Compose (main) | k3s |
+|---|---|---|
+| For | One server with the storage SSD attached (the usual setup) | A cluster that already runs k3s, with media jobs spread over Raspberry Pi nodes |
+| Images | Built on the server by `deploy/scripts/release.sh` | Pulled from GHCR (`sha-<12>` tags built and tested by CI) |
+| Updates | `git pull && deploy/scripts/release.sh` | `deploy/scripts/k3s/deploy.sh [tag]` |
+| Guide | [docs/deploy-ubuntu.md](docs/deploy-ubuntu.md) | [docs/deploy-k3s.md](docs/deploy-k3s.md) |
+
+Pick Docker Compose unless you already run k3s. In both, the database, Redis and the files stay on the server the SSD is attached to; operations (backups, rollbacks, volumes, disaster recovery) are in the [runbook](docs/runbook.md).
+
 ## Scripts
 
 Every npm script (development, checks, storage, volumes, keys) is listed with what it does in [CLAUDE.md "명령어"](CLAUDE.md#명령어). Before a change goes in, `npm run check` must pass (and `npm run test:integration` when it touches the database or storage).
@@ -57,5 +68,5 @@ Every npm script (development, checks, storage, volumes, keys) is listed with wh
 - [Deployment (Docker)](docs/deploy-ubuntu.md) · [Deployment (k3s)](docs/deploy-k3s.md) · [Runbook](docs/runbook.md)
 - [Architecture](docs/architecture.md) · [Security](docs/security.md) · [API](docs/api.md)
 - [Design spec](docs/design/spec.md)
-- [Changelog](CHANGELOG.md) · [Upgrade notes](docs/upgrade/README.md)
+- [Changelog](CHANGELOG.md) · [Upgrade notes](docs/upgrade/README.md) · [Security policy](SECURITY.md)
 - [Project rules for contributors and agents](CLAUDE.md)
