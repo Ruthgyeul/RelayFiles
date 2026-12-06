@@ -11,6 +11,7 @@ export ENV_FILE="$WORK/.env"
 PORT="${SMOKE_PORT:-8088}"
 UID_=10001
 HEALTH_TRIES=60
+NGINX_TRIES=30
 
 mkdir -p "$WORK"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -64,6 +65,11 @@ log "App, worker and Nginx"
 
 log "nginx -t on the rendered templates"
 "${COMPOSE[@]}" exec -T nginx nginx -t
+
+log "Nginx's own health (the k3s probes' path)"
+# Nginx was started a moment ago: until it listens, the published port resets connections.
+curl -fsS --retry "$NGINX_TRIES" --retry-delay 1 --retry-all-errors \
+  -H "Host: 127.0.0.1" "http://127.0.0.1:$PORT/_nginx/health"
 
 log "Health through Nginx"
 url="http://127.0.0.1:$PORT/api/health"
