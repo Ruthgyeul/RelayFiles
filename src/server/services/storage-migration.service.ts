@@ -21,7 +21,15 @@ type Log = (message: string) => void;
 
 /** Volumes storage:migrate brings to the current layout (an OFFLINE one is migrated once it is back). */
 export const MIGRATED_VOLUME_STATES = ["ACTIVE", "READONLY", "DRAINING"] as const;
-const exists = (path: string) => stat(path).then(() => true, () => false);
+/** Whether `path` exists; only "not there" is false, so an unreadable tree stops the caller instead of looking empty. */
+const exists = (path: string) =>
+  stat(path).then(
+    () => true,
+    (error: unknown) => {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+      throw error;
+    },
+  );
 type Hashes = Awaited<ReturnType<typeof hashTree>>;
 /** The hashes of a tree that may not exist yet (an account without kept versions). */
 const hashIfPresent = async (root: string): Promise<Hashes> => ((await exists(root)) ? hashTree(root) : new Map());
