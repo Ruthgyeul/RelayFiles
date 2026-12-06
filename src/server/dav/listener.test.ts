@@ -70,6 +70,24 @@ describe("davListener", () => {
     expect(answer.toLowerCase()).toContain("connection: keep-alive");
   });
 
+  it("answers 413 to a PROPFIND whose body went past the limit", async () => {
+    // The handler answers after the oversized body arrived, as a slow lookup would.
+    const port = await serve(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return new Response("<multistatus/>", { status: 207 });
+    });
+    const body = "x".repeat(DAV.discardedBodyMaxBytes + 1);
+    const answer = await raw(port, `PROPFIND /dav/ HTTP/1.1\r\nHost: x\r\nContent-Length: ${body.length + 10}\r\n\r\n${body}`);
+    expect(answer).toMatch(/^HTTP\/1\.1 413/);
+    expect(answer.toLowerCase()).toContain("connection: close");
+  });
+
+  it("answers a PROPFIND with a small body", async () => {
+    const port = await serve(async () => new Response("<multistatus/>", { status: 207 }));
+    const answer = await raw(port, "PROPFIND /dav/ HTTP/1.1\r\nHost: x\r\nContent-Length: 4\r\nConnection: close\r\n\r\n<a/>");
+    expect(answer).toMatch(/^HTTP\/1\.1 207/);
+  });
+
   it("answers 500 when the handler fails", async () => {
     const port = await serve(async () => {
       throw new Error("boom");

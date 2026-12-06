@@ -16,21 +16,30 @@ const LOCAL_ORIGIN = "http://dav.invalid";
 
 /**
  * Reads a body nobody needs (PROPFIND: every answer has the same set of properties) up to the
- * discard limit; past it, reading stops and the answer closes the connection.
+ * discard limit; past it, reading stops and the answer closes the connection. Returns whether
+ * the body went past the limit so far.
  */
-function discardBody(incoming: IncomingMessage): void {
+function discardBody(incoming: IncomingMessage): () => boolean {
   let seen = 0;
+  let overflowed = false;
   const onData = (chunk: Buffer) => {
     seen += chunk.length;
     if (seen <= DAV.discardedBodyMaxBytes) return;
+    overflowed = true;
     incoming.off("data", onData);
     incoming.pause();
   };
   incoming.on("data", onData);
+  return () => overflowed;
 }
 
-/** The Fetch API request for a Node request (throws on a request target that is not a URL). */
-function toRequest(incoming: IncomingMessage): Request {
+const NOT_TOO_LARGE = () => false;
+
+/**
+ * The Fetch API request for a Node request (throws on a request target that is not a URL), and
+ * whether a body the listener reads itself (PROPFIND) went past its limit.
+ */
+function toRequest(incoming: IncomingMessage): { request: Request; tooLarge: () => boolean } {
   const headers = new Headers();
   for (const [name, value] of Object.entries(incoming.headers)) {
     if (typeof value === "string") headers.set(name, value);
@@ -38,13 +47,14 @@ function toRequest(incoming: IncomingMessage): Request {
   }
   const method = incoming.method ?? "GET";
   const url = new URL(incoming.url ?? "/", LOCAL_ORIGIN);
-  if (method === "PROPFIND") discardBody(incoming);
-  return new Request(new URL(`${url.pathname}${url.search}`, LOCAL_ORIGIN), {
+  const tooLarge = method === "PROPFIND" ? discardBody(incoming) : NOT_TOO_LARGE;
+  const request = new Request(new URL(`${url.pathname}${url.search}`, LOCAL_ORIGIN), {
     method,
     headers,
     body: NO_BODY.has(method) ? undefined : (Readable.toWeb(incoming) as ReadableStream),
     duplex: "half",
   } as RequestInit);
+  return { request, tooLarge };
 }
 
 /** Response headers, closing the connection when the request body was not read to its end. */
@@ -64,8 +74,9 @@ function responseHeaders(incoming: IncomingMessage, response: Response): Record<
 export function davListener(handle: (request: Request) => Promise<Response>) {
   return (incoming: IncomingMessage, outgoing: ServerResponse): void => {
     let request: Request;
+    let tooLarge: () => boolean;
     try {
-      request = toRequest(incoming);
+      ({ request, tooLarge } = toRequest(incoming));
     } catch (error) {
       logger.warn("dav request refused", { error });
       outgoing.writeHead(400, { "content-type": "text/plain; charset=utf-8", connection: "close" });
@@ -74,7 +85,14 @@ export function davListener(handle: (request: Request) => Promise<Response>) {
     }
     const method = request.method;
     handle(request)
-      .then((response) => {
+      .then(async (response) => {
+        // The answer was made without the body; one past the limit is refused like drainBody does.
+        if (tooLarge()) {
+          await response.body?.cancel();
+          outgoing.writeHead(413, { "content-type": "text/plain; charset=utf-8", connection: "close" });
+          outgoing.end("This request body is too large.");
+          return;
+        }
         outgoing.writeHead(response.status, responseHeaders(incoming, response));
         if (!response.body || method === "HEAD") outgoing.end();
         // pipeline, not pipe: a client that goes away mid-download closes the file, and a read
