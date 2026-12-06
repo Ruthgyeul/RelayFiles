@@ -1,7 +1,7 @@
 import type { NodeItem } from "@/contracts/nodes";
 import { hasPreview } from "@/domain/file-format";
 import type { IconName } from "@/shared/ui/icon/Icon";
-import type { MenuEntry } from "./ActionMenu";
+import type { MenuEntry } from "@/shared/ui/ActionMenu";
 
 /** What an action is shown for: the item, and whether it is the account root and the viewer an admin. */
 export type ActionItem = Pick<NodeItem, "type" | "kind" | "name" | "settings" | "favorite" | "scan" | "coverMode">;

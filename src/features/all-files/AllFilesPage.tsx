@@ -1,25 +1,24 @@
 "use client";
 
-import { useState } from "react";
 import type { AllFilesPage as AllFilesData } from "@/contracts/all-files";
-import type { TaggedItem } from "@/contracts/nodes";
 import { ALL_FILES_SORT_KEYS, ALL_FILES_SORT_OPTION_LABEL, ALL_FILES_SORT_SHORT_LABEL, type AllFilesSort } from "@/domain/all-files";
 import { plural } from "@/domain/format";
 import { parseTags } from "@/domain/tags";
 import { emptyTitle } from "@/domain/tree";
-import { ActionMenu, anchorOf, type AnchorRect } from "@/features/files/ActionMenu";
+import { ActionMenu } from "@/shared/ui/ActionMenu";
+import { useItemMenu } from "@/features/file-list/useItemMenu";
 import { FileList } from "@/features/files/FileList";
 import { ListChrome } from "@/features/files/ListChrome";
 import { ALL_FILES_MENU, ALL_FILES_TOOLBAR, buildMenu, toolbarButtons } from "@/features/files/item-actions";
 import type { ItemProps } from "@/features/files/item-props";
-import { PathBar } from "@/features/files/PathBar";
+import { PathBar } from "@/features/file-list/PathBar";
 import { PropertiesDialog } from "@/features/files/PropertiesDialog";
-import { ToolButton, Toolbar, type SortOptions } from "@/features/files/Toolbar";
+import { ToolButton, Toolbar, type SortOptions } from "@/features/file-list/Toolbar";
 import { useFileSearch } from "@/features/files/useFileSearch";
 import { useFileShortcuts } from "@/features/files/useFileShortcuts";
 import { useFolderTools } from "@/features/files/useFolderTools";
 import { useListPage } from "@/features/files/useListPage";
-import { useViewPrefs, type ViewPrefs } from "@/features/files/usePrefs";
+import { useViewPrefs, type ViewPrefs } from "@/features/file-list/usePrefs";
 import { allFilesHref, folderHref } from "@/shared/lib/routes";
 import { Button } from "@/shared/ui/Button";
 import { allFilesActions } from "./all-files-actions";
@@ -50,8 +49,8 @@ export function AllFilesPage({ initial, isAdmin, initialView }: Props) {
   const items = list.items;
   const { router, selection, linkOf, media, files, copyLink, copyText, propertiesFor, setPropertiesFor, refresh } = useListPage({ items, title: "All Files", isAdmin, initialView });
   const folderTools = useFolderTools(selection.clear);
-  const [menu, setMenu] = useState<{ id: string; anchor: AnchorRect } | null>(null);
   const byId = new Map(items.map((item) => [item.id, item]));
+  const menu = useItemMenu((id) => byId.get(id));
   const actionsFor = allFilesActions({ dialogs: files.open, folderTools: folderTools.open, media, linkOf, copyLink, onProperties: setPropertiesFor, push: router.push });
   const changed = <T,>(run: (value: T) => void) => (value: T) => (run(value), selection.clear());
   const toggleView = () => setPrefs({ view: prefs.view === "grid" ? "list" : "grid" });
@@ -81,12 +80,12 @@ export function AllFilesPage({ initial, isAdmin, initialView }: Props) {
       onToggle: (range) => selection.toggle(item.id, range),
       onPrimary: () => media.preview(item),
       onPreview: () => media.preview(item),
-      onMenu: (anchor) => setMenu((current) => (current?.id === item.id ? null : { id: item.id, anchor: anchorOf(anchor) })),
+      onMenu: (anchor) => menu.toggle(item.id, anchor),
       onTag: changed(search.searchTag),
-      menuOpen: menu?.id === item.id,
+      menuOpen: menu.isOpenFor(item.id),
     };
   };
-  const menuItem: TaggedItem | undefined = menu ? byId.get(menu.id) : undefined;
+  const menuItem = menu.menuItem;
   const searching = tagMode || search.query.trim() !== "" || search.filter !== "all";
   const total = list.counts?.[kind];
 
@@ -148,8 +147,8 @@ export function AllFilesPage({ initial, isAdmin, initialView }: Props) {
           {list.moreStatus === "error" ? "Try again" : "Load more"}
         </Button>
       )}
-      {menu && menuItem && (
-        <ActionMenu anchor={menu.anchor} label={`Actions for ${menuItem.name}`} entries={buildMenu(ALL_FILES_MENU, menuItem, { isRoot: false, isAdmin }, actionsFor(menuItem))} onClose={() => setMenu(null)} />
+      {menu.menu && menuItem && (
+        <ActionMenu anchor={menu.menu.anchor} label={`Actions for ${menuItem.name}`} entries={buildMenu(ALL_FILES_MENU, menuItem, { isRoot: false, isAdmin }, actionsFor(menuItem))} onClose={menu.close} />
       )}
       <PropertiesDialog
         nodeId={propertiesFor}

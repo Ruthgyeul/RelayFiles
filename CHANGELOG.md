@@ -46,6 +46,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 ### Changed
 
 - `.env.example` lists every key that has a default commented out with that default (`# KEY=value`), so a new `.env` follows later default changes; `npm run env:check` names the keys an existing `.env` only repeats at their default, which can be deleted
+- Docker Compose releases are tagged with 12 characters of the commit, like the `sha-<12>` images k3s pulls, instead of git's shortest unique prefix; older tags in `releases.log` still roll back
 - Server logs keep a logged error's code (`ECONNREFUSED`, `P2002`) and the error it wraps (`cause`), redacted like other fields
 - A version tag no longer rebuilds the images: it gives the `sha-<commit>` images CI built, tested and attested for that commit their `vX.Y.Z` and `latest` tags. CI also starts the compose stack from its images (migrations, `volume:init`, `nginx -t`, `/api/health` through Nginx), caches image layers, and audits the CLI's dependencies
 - `docs/openapi.json` takes the query parameters of `/api/v1` from the schemas the routes parse, so it now shows their real rules (folder ids, `"root"`); the enums of the contracts come from one list each in `src/domain/tree.ts`
@@ -80,6 +81,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Fixed
 
+- Moving an account to another volume stops when it cannot read the account's kept versions (a mount I/O error), instead of treating them as absent and switching the account without them
 - `volume:migrate` compares the SHA-256 of kept file versions after copying them, like the files themselves, instead of only copying them
 - The app container no longer shows as unhealthy (Docker Compose) or fails its startup and liveness probes (k3s) while it runs fine: the healthcheck script's folder in the image let only root in, so the check could not open it
 - Backup cron examples log to `DATA_DIR/logs` (made by `setup-docker.sh`), which the deploy user can write: logging to `/var/log/relayfiles` kept the daily backup from running at all. Release, rollback, k3s deploy, backup and offsite backup scripts take a lock (`DATA_DIR/locks`) and refuse to run twice at once
@@ -136,6 +138,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Security
 
+- Dependencies updated to their latest patch and minor releases (BullMQ, ioredis, sharp, DOMPurify, ESLint, Vitest, Playwright and others); `npm audit` reports nothing, including the minimatch advisories reached through ESLint and the zip library
 - DOMPurify 3.5.1 (sanitizes SVG and Word previews in the viewer) fixes GHSA-hrxw-jjj6-2g2j
 - Nginx accepts large request bodies only where files are uploaded (tus, `POST /api/v1/files`, WebDAV, the share sheet), caps the rest at `NGINX_REQUEST_BODY_MB` (2 MB), limits open connections per address (`NGINX_CONN_PER_ADDRESS`) and the container's memory (`NGINX_MEMORY_MAX`), and serves stored files with a sandboxing Content-Security-Policy, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`
 - Sign-ups are also limited per network (IPv4 /24, IPv6 /48, `SIGNUPS_PER_NETWORK_HOUR`, default 30 an hour), so changing addresses inside one range no longer gets around the per-address limit

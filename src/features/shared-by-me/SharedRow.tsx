@@ -6,7 +6,7 @@ import type { SharedItem } from "@/contracts/shared-items";
 import { formatDateTime } from "@/domain/format";
 import { settingTags } from "@/domain/tree";
 import { toShareSettings } from "@/features/files/settings";
-import { folderHref } from "@/shared/lib/routes";
+import { fileInFolderHref, folderHref } from "@/shared/lib/routes";
 import { Icon } from "@/shared/ui/icon/Icon";
 import { LocalDate } from "@/shared/ui/LocalDate";
 import { Tag } from "@/shared/ui/Tag";
@@ -18,7 +18,7 @@ const iconButton = "flex size-8 shrink-0 items-center justify-center rounded-lg 
 /** Where the item is: a folder opens itself, a file opens in its folder's viewer. */
 function showHref(item: SharedItem): Route {
   if (item.type === "folder") return folderHref(item.id);
-  return `${folderHref(item.parentId, item.parentIsRoot)}?view=${item.id}` as Route;
+  return fileInFolderHref(item);
 }
 
 interface SharedRowProps {

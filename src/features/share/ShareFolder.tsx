@@ -2,12 +2,12 @@
 
 import { ERROR_NOTICE, type Notify } from "@/shared/hooks/useNotice";
 import Link from "next/link";
-import type { Route } from "next";
 import { useState } from "react";
 import type { ShareItem, ShareView } from "@/contracts/share";
 import { formatDateTime, formatSize } from "@/domain/format";
 import { itemCount } from "@/domain/tree";
 import { COPY_FAILED, copyText } from "@/shared/lib/clipboard";
+import { shareFolderHref } from "@/shared/lib/routes";
 import { kindOf } from "@/shared/ui/node-kind";
 import { MediaViewer } from "@/features/viewer/MediaViewer";
 import { withSubtitles } from "@/features/viewer/subtitle-tracks";
@@ -16,7 +16,7 @@ import { Icon } from "@/shared/ui/icon/Icon";
 import { LocalDate } from "@/shared/ui/LocalDate";
 import { Tag } from "@/shared/ui/Tag";
 import { shareApi, shareUrls } from "./api";
-import { SearchBox } from "@/features/files/SearchBox";
+import { SearchBox } from "@/features/file-list/SearchBox";
 import { ShareGrid } from "./ShareGrid";
 import { ShareRows } from "./ShareItems";
 import { ShareToolbar } from "./ShareToolbar";
@@ -34,7 +34,7 @@ interface ShareFolderProps {
 export function ShareFolder({ linkId, url, view, notify }: ShareFolderProps) {
   const [viewing, setViewing] = useState<string | null>(null);
   const { folder, root } = view;
-  const folderHref = (folderId: string) => (folderId === root.id ? `/d/${linkId}` : `/d/${linkId}?f=${folderId}`) as Route;
+  const folderHref = (folderId: string) => shareFolderHref(linkId, folderId, root.id);
   const fileLink = root.type === "file";
   const list = useShareList(view.items);
   // The viewer steps through the files in the order and search shown.

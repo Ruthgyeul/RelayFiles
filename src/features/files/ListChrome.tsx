@@ -2,7 +2,7 @@
 
 import { itemCount, type FilterKey } from "@/domain/tree";
 import { FilterBar } from "./FilterBar";
-import { SearchBox, TagModeBar } from "./SearchBox";
+import { SearchBox, TagModeBar } from "@/features/file-list/SearchBox";
 import type { useFileSearch } from "./useFileSearch";
 
 interface ListChromeProps {

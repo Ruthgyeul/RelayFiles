@@ -4,7 +4,7 @@ import { useState } from "react";
 import { THEME_COLOR } from "@/shared/styles/palette";
 import { Icon } from "@/shared/ui/icon/Icon";
 import { MenuItem, MenuLabel } from "@/shared/ui/Menu";
-import { ActionMenu, anchorOf, type AnchorRect } from "./ActionMenu";
+import { ActionMenu, anchorOf, type AnchorRect } from "@/shared/ui/ActionMenu";
 
 /** The sort keys a list offers, with the "SORT BY" menu labels and the short toolbar labels. */
 export interface SortOptions<S extends string> {

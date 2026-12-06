@@ -2,7 +2,6 @@
 
 import { ERROR_NOTICE } from "@/shared/hooks/useNotice";
 import { useRouter } from "next/navigation";
-import type { Route } from "next";
 import { useState } from "react";
 import type { DeviceDto, ProfileData } from "@/contracts/profile";
 import { usePageTitle } from "@/features/shell/usePageTitle";
@@ -74,7 +73,7 @@ export function ProfilePage({ data }: { data: ProfileData }) {
     if (confirm?.kind === "delete")
       void run(async () => {
         const session = await profileApi.deleteAccount();
-        router.push("/" as Route);
+        router.push("/");
         applySession(session);
         return "Account deleted";
       });

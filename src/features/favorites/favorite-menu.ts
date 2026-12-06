@@ -1,6 +1,6 @@
 import type { FavoriteFolderDto } from "@/contracts/favorites";
 import type { CoverSetting, TaggedItem } from "@/contracts/nodes";
-import type { MenuEntry } from "@/features/files/ActionMenu";
+import type { MenuEntry } from "@/shared/ui/ActionMenu";
 import { buildMenu, FAVORITE_MENU } from "@/features/files/item-actions";
 
 /** What the Favorites page does with a favorite (it acts on the item itself, where it is). */

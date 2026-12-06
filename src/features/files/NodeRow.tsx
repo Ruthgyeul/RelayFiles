@@ -17,9 +17,9 @@ import { Tag } from "@/shared/ui/Tag";
 import { fileUrls } from "@/shared/lib/files-api";
 import { kindOf } from "@/shared/ui/node-kind";
 import { toShareSettings } from "./settings";
-import { MenuButton, RowButton } from "./ItemButtons";
+import { MenuButton, RowButton } from "@/features/file-list/ItemButtons";
 import { itemMeta, NAME_BUTTON, type ItemProps } from "./item-props";
-import { NAV_ITEM_ATTR } from "./useListKeyboard";
+import { NAV_ITEM_ATTR } from "@/features/file-list/useListKeyboard";
 
 /** "1:12 / 4:05" when a video or audio file has a saved position. */
 function ResumeMeta({ id }: { id: string }) {
