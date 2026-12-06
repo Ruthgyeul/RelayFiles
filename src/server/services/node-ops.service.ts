@@ -17,7 +17,7 @@ import { deleteNodes, findNodes, listSiblingNames, updateNode, type NodeRow } fr
 import { ancestorChains, lockSubtrees, type AncestorRow } from "../repositories/node-tree.repo";
 import { addTrashedBytesEach, recordTrashed } from "../repositories/trash.repo";
 import type { StorageLocation } from "../storage/driver";
-import { lockedLocationsForChange } from "./node/location";
+import { ITEMS_CHANGING_MESSAGE, lockedChainsForChange, lockedLocationsForChange } from "./node/location";
 import { requireNode, type NodeOwner } from "./node/access";
 import { toNodeItem } from "./node/dto";
 import { driverForAccount, withAccountWrite } from "./volume.service";
@@ -107,11 +107,12 @@ export async function deleteItems(
   const driver = await driverForAccount(owner, "write");
   const { files, trashIds, deleted: count } = await withAccountWrite(owner, driver, async (tx, undo) => {
     // Their paths, read under their folders' locks: a rename or move above them since they were
-    // chosen must not send them to the trash from the old path.
-    const paths = await lockedLocationsForChange(tx, owner.id, chosen.map(({ row }) => row.id));
+    // chosen must not send them to the trash from the old path, nor record the old place for a restore.
+    const chains = await lockedChainsForChange(tx, chosen.map(({ row }) => row.id));
+    const paths = new Map([...chains].map(([id, chain]) => [id, { accountId: owner.id, segments: segmentsBelowRoot(chain) }]));
     // Counted from the rows this transaction deletes: nothing can be added below them meanwhile.
     let rows = await lockSubtrees(tx, chosen.map(({ row }) => row.id), STORAGE.subtreeLockAttempts);
-    if (!rows) throw new ApiError("CONFLICT", "These items are changing. Try again.");
+    if (!rows) throw new ApiError("CONFLICT", ITEMS_CHANGING_MESSAGE);
     let items = chosen.filter(({ row }) => paths.has(row.id));
     if (items.length === 0) return { files: [], trashIds: [], deleted: 0 };
     if (onlyIf) {
@@ -141,7 +142,10 @@ export async function deleteItems(
     }
     const deleted = rows.filter((row) => row.type === "FILE");
     // The bytes stay on disk until the daily job empties the trash, and count until then.
-    if (recoverable) return { files: deleted, trashIds: await recordDeletedItems(tx, owner.id, driver.volumeId, { items, trashed, rows, full, favorites, collections, malware }), deleted: items.length };
+    if (recoverable) {
+      const trashIds = await recordDeletedItems(tx, owner.id, driver.volumeId, { items, chains, trashed, rows, full, favorites, collections, malware });
+      return { files: deleted, trashIds, deleted: items.length };
+    }
     await recordTrashed(
       tx,
       owner.id,
@@ -157,6 +161,8 @@ export async function deleteItems(
 
 interface DeletedTrees {
   items: TopItem[];
+  /** Each item's chain read under the locks (where it is now, also when it moved since it was chosen). */
+  chains: ReadonlyMap<string, readonly AncestorRow[]>;
   /** Where each item went in the trash. */
   trashed: string[];
   /** The locked rows in lock order (parents before children). */
@@ -195,23 +201,28 @@ async function recordDeletedItems(tx: DbClient, accountId: string, volumeId: str
   const ids = trees.items.map(() => newDeletedItemId());
   await createDeletedItems(
     tx,
-    trees.items.map(({ row, chain }, index) => ({
-      id: ids[index]!,
-      accountId,
-      volumeId,
-      trashPath: trees.trashed[index]!,
-      trashedBytesId: trashedBytesIds[index]!,
-      name: row.name,
-      type: row.type,
-      kind: row.kind,
-      size: deleted[index]!.bytes,
-      itemCount: deleted[index]!.tree.length,
-      originalParentId: row.parentId,
-      originalPath: chain.slice(0, -1).map((ancestor) => ancestor.name),
-      deletedAt: at,
-      ...(trees.malware ? { reason: "INFECTED" as const, malware: trees.malware } : {}),
-      nodes: toSnapshot(deleted[index]!.tree, trees.favorites, trees.collections),
-    })),
+    trees.items.map(({ row: chosen }, index) => {
+      // Its row and chain as locked: the place a restore puts it back, not where it was chosen.
+      const row = byId.get(chosen.id)!;
+      const chain = trees.chains.get(chosen.id)!;
+      return {
+        id: ids[index]!,
+        accountId,
+        volumeId,
+        trashPath: trees.trashed[index]!,
+        trashedBytesId: trashedBytesIds[index]!,
+        name: row.name,
+        type: row.type,
+        kind: row.kind,
+        size: deleted[index]!.bytes,
+        itemCount: deleted[index]!.tree.length,
+        originalParentId: row.parentId,
+        originalPath: chain.slice(0, -1).map((ancestor) => ancestor.name),
+        deletedAt: at,
+        ...(trees.malware ? { reason: "INFECTED" as const, malware: trees.malware } : {}),
+        nodes: toSnapshot(deleted[index]!.tree, trees.favorites, trees.collections),
+      };
+    }),
   );
   return ids;
 }
