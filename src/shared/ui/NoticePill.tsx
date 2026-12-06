@@ -14,7 +14,8 @@ export function NoticeRegion({ notice }: { notice: Notice | null }) {
       <div role="status" aria-live="polite" aria-atomic="true">
         {notice && !error && <NoticePill notice={notice} />}
       </div>
-      <div role="alert" aria-live="assertive" aria-atomic="true">
+      {/* role="alert" is assertive already; a second aria-live makes VoiceOver on iOS read it twice. */}
+      <div role="alert" aria-atomic="true">
         {notice && error && <NoticePill notice={notice} />}
       </div>
     </>

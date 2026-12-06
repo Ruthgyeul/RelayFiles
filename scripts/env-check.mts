@@ -3,7 +3,7 @@
  * without starting the server. Usage: npm run env:check [-- --production]
  */
 import nextEnv from "@next/env";
-import { checkAllEnv, ENV_KEYS } from "../src/config/env";
+import { checkAllEnv, ENV_KEYS, keysAtDefault } from "../src/config/env";
 
 const production = process.argv.includes("--production");
 const { loadedEnvFiles } = nextEnv.loadEnvConfig(process.cwd(), !production);
@@ -23,6 +23,11 @@ const RETIRED: Record<string, string> = {
 };
 const retired = Object.keys(RETIRED).filter((key) => key in process.env);
 for (const key of retired) console.warn(`${key} is no longer used and can be removed: ${RETIRED[key]}`);
+// .env.example lists defaults commented out; an older .env may still set them, which pins today's
+// value when a later release changes the default. Only the loaded files count: in a container the
+// environment also holds values compose sets itself.
+const atDefault = keysAtDefault(Object.assign({}, ...loadedEnvFiles.map((file) => file.env)));
+if (atDefault.length) console.log(`Set to their default (can be deleted from .env, so later defaults apply): ${atDefault.join(", ")}`);
 
 const issues = checkAllEnv(process.env);
 if (issues.length) {
