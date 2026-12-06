@@ -325,12 +325,33 @@ describe("paths read under the folder locks", () => {
     await someoneWaitsForALock();
     await held.commit();
     expect((await deleting).status).toBe(200);
+    // Recently deleted remembers the folder as it is now, so a restore finds it.
+    const trashed = await prisma.deletedItem.findFirstOrThrow({ where: { accountId: m.id, name: "a.txt" } });
+    expect(trashed.originalParentId).toBe(box);
+    expect(trashed.originalPath.at(-1)).toBe("Crate");
     held = await holdFolderRename(m, box, "Crate", "Chest");
     const renaming = callRoute(rename, { method: "PATCH", cookie: m.cookie, params: { id: b }, body: { name: "c.txt" } });
     await someoneWaitsForALock();
     await held.commit();
     expect((await renaming).status).toBe(200);
     expect(await readdir(join(m.dir, "Chest"))).toEqual(["c.txt"]);
+    expect(await fsckIssues(m)).toEqual([]);
+  });
+
+  it("never nests two folders moved into each other at once", async () => {
+    const m = await member();
+    const a = await folder(m, "A");
+    const b = await folder(m, "B");
+    const move = (ids: string[], targetId: string) => callRoute(transfer, { method: "POST", cookie: m.cookie, body: { ids, targetId, mode: "move" } });
+    // Each locks its target, then its item (the other's target): PostgreSQL ends one of them
+    // (a 409 to try again), or the later one sees the target is now inside its item.
+    const results = await Promise.all([move([a], b), move([b], a)]);
+    const statuses = results.map((res) => res.status).sort();
+    expect(statuses[0]).toBe(200);
+    expect([400, 409]).toContain(statuses[1]);
+    const rows = await prisma.node.findMany({ where: { id: { in: [a, b] } }, select: { id: true, parentId: true } });
+    const parentOf = new Map(rows.map((row) => [row.id, row.parentId]));
+    expect(parentOf.get(a) === b && parentOf.get(b) === a).toBe(false);
     expect(await fsckIssues(m)).toEqual([]);
   });
 
