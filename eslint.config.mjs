@@ -2,6 +2,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import { readFileSync } from "node:fs";
+import { builtinModules } from "node:module";
 import boundaries from "eslint-plugin-boundaries";
 
 /** Prisma model delegates (`db.account`, `tx.node`), read from the schema so new models are covered. */
@@ -86,7 +87,8 @@ const eslintConfig = defineConfig([
         {
           patterns: [
             {
-              group: ["react", "react/*", "react-dom", "react-dom/*", "next", "next/*", "@prisma/*", "ioredis", "bullmq", "server-only", "node:*", "fs", "fs/*", "path", "crypto", "os", "child_process", "stream", "stream/*", "url", "util", "zlib"],
+              // Node's built-ins by every name: "node:fs", "fs" and subpaths such as "fs/promises".
+              group: ["react", "react/*", "react-dom", "react-dom/*", "next", "next/*", "@prisma/*", "ioredis", "bullmq", "server-only", "node:*", ...builtinModules.flatMap((name) => [name, `${name}/*`])],
               message: "src/domain is pure: take values as arguments and keep framework, database and Node code in src/server or src/features.",
             },
           ],
