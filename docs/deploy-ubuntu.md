@@ -28,7 +28,7 @@ Docker Compose(이 문서)가 주력이다. Node, PostgreSQL, Redis, Nginx, ffmp
 
 | 항목 | 기준 |
 |---|---|
-| OS | Ubuntu Server LTS (24.04 이상 권장), amd64 또는 arm64 |
+| OS | Ubuntu Server 26.04 LTS 권장, 24.04 LTS 지원. amd64 또는 arm64 |
 | 메모리 | 8GB 이상 권장 (기본 상한: app 2G + worker 2G + PostgreSQL·Redis·Nginx). 이미지 빌드(`next build`) 중에 메모리를 가장 많이 쓴다 |
 | 디스크 | 시스템 디스크와 별개의 저장 디스크(외장 SSD/HDD). 파일, DB, Docker 이미지를 모두 이 디스크에 둔다 |
 | 네트워크 | 서버에 고정 LAN 주소 (공유기 DHCP 예약). 외부 공개는 Cloudflare Tunnel을 권장하므로 공유기 포트를 열 필요가 없다 |
