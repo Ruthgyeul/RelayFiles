@@ -2,7 +2,7 @@
 
 import { ERROR_NOTICE } from "@/shared/hooks/useNotice";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import type { CoverSetting, NodeItem } from "@/contracts/nodes";
 import { deleteText, itemsLabel } from "@/domain/trash";
 import { nameError, splitExtension } from "@/domain/names";
@@ -10,15 +10,22 @@ import { useShell } from "@/features/shell/ShellProvider";
 import { errorMessage } from "@/shared/lib/api-client";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { PromptDialog } from "@/shared/ui/PromptDialog";
-import { ActivityDialog, type ActivityRequest } from "./ActivityDialog";
-import { FileRequestsDialog, type FileRequestsRequest } from "./FileRequestsDialog";
+import type { ActivityRequest } from "./ActivityDialog";
+import type { FileRequestsRequest } from "./FileRequestsDialog";
 import { favoritesApi } from "@/shared/lib/favorites-api";
 import { filesApi } from "@/shared/lib/files-api";
 import { kindOf } from "@/shared/ui/node-kind";
-import { MoveDialog, type MoveRequest } from "./MoveDialog";
-import { SettingsDialog, type SettingsRequest } from "./SettingsDialog";
-import { TagsDialog, type TagsRequest } from "./TagsDialog";
+import type { MoveRequest } from "./MoveDialog";
+import type { SettingsRequest } from "./SettingsDialog";
+import type { TagsRequest } from "./TagsDialog";
 import { undoDelete } from "./undo-delete";
+
+/** Loaded when first opened: the dialogs are not part of the list's first load. */
+const ActivityDialog = lazy(() => import("./ActivityDialog").then((module) => ({ default: module.ActivityDialog })));
+const FileRequestsDialog = lazy(() => import("./FileRequestsDialog").then((module) => ({ default: module.FileRequestsDialog })));
+const MoveDialog = lazy(() => import("./MoveDialog").then((module) => ({ default: module.MoveDialog })));
+const SettingsDialog = lazy(() => import("./SettingsDialog").then((module) => ({ default: module.SettingsDialog })));
+const TagsDialog = lazy(() => import("./TagsDialog").then((module) => ({ default: module.TagsDialog })));
 
 interface Context {
   isAdmin: boolean;
@@ -119,7 +126,7 @@ export function useFileDialogs({ isAdmin, accountDeletesAt, linkOf, onChanged }:
 
   const removal = remove ? deleteText(remove, config.trashRetentionHours) : null;
   const dialogs: ReactNode = (
-    <>
+    <Suspense fallback={null}>
       {rename && (
         <PromptDialog
           key={rename.item.id}
@@ -146,7 +153,7 @@ export function useFileDialogs({ isAdmin, accountDeletesAt, linkOf, onChanged }:
           }}
         />
       )}
-      <MoveDialog request={move} onClose={() => setMove(null)} onDone={(message) => changed(message)} />
+      {move && <MoveDialog request={move} onClose={() => setMove(null)} onDone={(message) => changed(message)} />}
       <ConfirmDialog
         open={remove !== null}
         tone="danger"
@@ -164,13 +171,15 @@ export function useFileDialogs({ isAdmin, accountDeletesAt, linkOf, onChanged }:
           }, () => setRemove(null))
         }
       />
-      <TagsDialog
-        request={tags}
-        onClose={() => {
-          setTags(null);
-          changed();
-        }}
-      />
+      {tags && (
+        <TagsDialog
+          request={tags}
+          onClose={() => {
+            setTags(null);
+            changed();
+          }}
+        />
+      )}
       {settings && (
         <SettingsDialog
           key={settings.item.id}
@@ -184,7 +193,7 @@ export function useFileDialogs({ isAdmin, accountDeletesAt, linkOf, onChanged }:
           }}
         />
       )}
-      <ActivityDialog request={activity} onClose={() => setActivity(null)} />
+      {activity && <ActivityDialog request={activity} onClose={() => setActivity(null)} />}
       {uploadLinks && <FileRequestsDialog key={uploadLinks.folderId} request={uploadLinks} notify={notify} onClose={() => setUploadLinks(null)} />}
       <ConfirmDialog
         open={relink !== null}
@@ -202,7 +211,7 @@ export function useFileDialogs({ isAdmin, accountDeletesAt, linkOf, onChanged }:
           }, () => setRelink(null))
         }
       />
-    </>
+    </Suspense>
   );
 
   return { open, dialogs };

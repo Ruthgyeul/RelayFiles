@@ -1,18 +1,26 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import type { DuplicateFile, NodeItem } from "@/contracts/nodes";
 import { useShell } from "@/features/shell/ShellProvider";
 import { folderHref } from "@/shared/lib/routes";
 import { collectionNameFor } from "@/domain/collection";
-import { CollectionDialog, type CollectionRequest } from "@/features/collections/CollectionDialog";
-import { AutoCleanDialog, type AutoCleanRequest } from "./AutoCleanDialog";
-import { BatchRenameDialog, type BatchRenameRequest } from "./BatchRenameDialog";
-import { DuplicatesDialog, type DuplicatesRequest } from "./DuplicatesDialog";
-import { RenumberDialog, type RenumberRequest } from "./RenumberDialog";
+import type { CollectionRequest } from "@/features/collections/CollectionDialog";
+import type { AutoCleanRequest } from "./AutoCleanDialog";
+import type { BatchRenameRequest } from "./BatchRenameDialog";
+import type { DuplicatesRequest } from "./DuplicatesDialog";
+import type { RenumberRequest } from "./RenumberDialog";
 import { useCopyLink } from "./useCopyLink";
-import { VersionsDialog, type VersionsRequest } from "./VersionsDialog";
+import type { VersionsRequest } from "./VersionsDialog";
+
+/** Loaded when first opened: the dialogs are not part of the list's first load. */
+const CollectionDialog = lazy(() => import("@/features/collections/CollectionDialog").then((module) => ({ default: module.CollectionDialog })));
+const AutoCleanDialog = lazy(() => import("./AutoCleanDialog").then((module) => ({ default: module.AutoCleanDialog })));
+const BatchRenameDialog = lazy(() => import("./BatchRenameDialog").then((module) => ({ default: module.BatchRenameDialog })));
+const DuplicatesDialog = lazy(() => import("./DuplicatesDialog").then((module) => ({ default: module.DuplicatesDialog })));
+const RenumberDialog = lazy(() => import("./RenumberDialog").then((module) => ({ default: module.RenumberDialog })));
+const VersionsDialog = lazy(() => import("./VersionsDialog").then((module) => ({ default: module.VersionsDialog })));
 
 interface FolderToolsOpen {
   renumber: (folder: NodeItem) => void;
@@ -61,13 +69,13 @@ export function useFolderTools(onChanged: () => void): { open: FolderToolsOpen; 
       },
     },
     dialogs: (
-      <>
-        <RenumberDialog request={renumber} onClose={() => setRenumber(null)} onDone={changed} />
-        <BatchRenameDialog request={rename} onClose={() => setRename(null)} onDone={changed} />
-        <VersionsDialog request={versions} onClose={() => setVersions(null)} onDone={changed} />
+      <Suspense fallback={null}>
+        {renumber && <RenumberDialog request={renumber} onClose={() => setRenumber(null)} onDone={changed} />}
+        {rename && <BatchRenameDialog request={rename} onClose={() => setRename(null)} onDone={changed} />}
+        {versions && <VersionsDialog request={versions} onClose={() => setVersions(null)} onDone={changed} />}
         {/* Mounted per folder, so each opening reads the saved rule afresh. */}
         {autoClean && <AutoCleanDialog key={autoClean.folderId} request={autoClean} onClose={() => setAutoClean(null)} onDone={changed} />}
-        <DuplicatesDialog request={duplicates} onClose={() => setDuplicates(null)} onDone={changed} onReveal={reveal} />
+        {duplicates && <DuplicatesDialog request={duplicates} onClose={() => setDuplicates(null)} onDone={changed} onReveal={reveal} />}
         {collection && (
           <CollectionDialog
             request={collection}
@@ -80,7 +88,7 @@ export function useFolderTools(onChanged: () => void): { open: FolderToolsOpen; 
             }}
           />
         )}
-      </>
+      </Suspense>
     ),
   };
 }

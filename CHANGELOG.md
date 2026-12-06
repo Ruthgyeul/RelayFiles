@@ -45,6 +45,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Changed
 
+- File Manager dialogs (Move, Tags, Settings, Activity, File requests and the folder tools) load when first opened, view settings stay in sync across tabs, status polling pauses while the tab is hidden, and skeletons respect reduced motion
 - `.env.example` lists every key that has a default commented out with that default (`# KEY=value`), so a new `.env` follows later default changes; `npm run env:check` names the keys an existing `.env` only repeats at their default, which can be deleted
 - Docker Compose releases are tagged with 12 characters of the commit, like the `sha-<12>` images k3s pulls, instead of git's shortest unique prefix; older tags in `releases.log` still roll back
 - Server logs keep a logged error's code (`ECONNREFUSED`, `P2002`) and the error it wraps (`cause`), redacted like other fields
@@ -82,6 +83,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 ### Fixed
 
 - k3s: Nginx's probes ask Nginx for an answer (`/_nginx/health`) instead of only opening its port, a media worker with `K3S_MEDIA_CPUS` below 1 is no longer refused for requesting more CPU than its limit, and PostgreSQL's default memory request is 2G so it is not the first pod evicted (raise `K3S_POSTGRES_MEMORY_REQUEST` with `POSTGRES_SHARED_BUFFERS`)
+- Two folders moved into each other at the same moment no longer end in a server error or a loop (one move gets 409 or is refused), an item moved just before it is deleted is restored to where it was, and a folder whose path kept changing while an upload finished answers 409 instead of "folder deleted"
 - Error notices are read once by VoiceOver on iOS (not twice), and an upload link created without copying its address shows the error notice instead of a confirmation
 - Moving an account to another volume stops when it cannot read the account's kept versions (a mount I/O error), instead of treating them as absent and switching the account without them
 - `volume:migrate` compares the SHA-256 of kept file versions after copying them, like the files themselves, instead of only copying them

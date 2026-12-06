@@ -5,10 +5,19 @@
  */
 const VERSION = 1;
 
-export function readLocalSetting<T>(key: string, isValid: (value: unknown) => value is T): T | undefined {
+/** The stored text of a setting, or null (none, or storage blocked). */
+export function readLocalRaw(key: string): string | null {
   try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return undefined;
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/** A setting's value from its stored text; undefined when missing, of another version or invalid. */
+export function parseLocalSetting<T>(raw: string | null, isValid: (value: unknown) => value is T): T | undefined {
+  if (!raw) return undefined;
+  try {
     const parsed = JSON.parse(raw) as { v?: unknown; data?: unknown };
     return parsed.v === VERSION && isValid(parsed.data) ? parsed.data : undefined;
   } catch {
@@ -16,11 +25,23 @@ export function readLocalSetting<T>(key: string, isValid: (value: unknown) => va
   }
 }
 
-export function writeLocalSetting(key: string, data: unknown): void {
+/** The stored text of a value. */
+export function encodeLocalSetting(data: unknown): string {
+  return JSON.stringify({ v: VERSION, data });
+}
+
+export function readLocalSetting<T>(key: string, isValid: (value: unknown) => value is T): T | undefined {
+  return parseLocalSetting(readLocalRaw(key), isValid);
+}
+
+/** Stores a setting; false when storage is blocked or full. */
+export function writeLocalSetting(key: string, data: unknown): boolean {
   try {
-    window.localStorage.setItem(key, JSON.stringify({ v: VERSION, data }));
+    window.localStorage.setItem(key, encodeLocalSetting(data));
+    return true;
   } catch {
     // Preferences are a convenience; ignore blocked storage.
+    return false;
   }
 }
 

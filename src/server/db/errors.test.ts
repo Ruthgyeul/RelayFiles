@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { DB_WRITE } from "@/config/policy";
 import { Prisma } from "./client";
-import { isLockTimeout, isUniqueViolation, retryOnUniqueViolation } from "./errors";
+import { isDeadlock, isLockTimeout, isUniqueViolation, retryOnUniqueViolation } from "./errors";
 
 const unique = () => new Prisma.PrismaClientKnownRequestError("Unique constraint failed", { code: "P2002", clientVersion: "test" });
 const rawFailure = (kind: string) =>
@@ -15,6 +15,17 @@ describe("lock timeouts", () => {
     expect(isLockTimeout(rawFailure("UniqueConstraintViolation"))).toBe(false);
     expect(isLockTimeout(unique())).toBe(false);
     expect(isLockTimeout(new Error("55P03"))).toBe(false);
+  });
+});
+
+describe("deadlocks", () => {
+  it("recognises a deadlock of a model query or a raw query only", () => {
+    const raw = new Prisma.PrismaClientKnownRequestError("Raw query failed", { code: "P2010", clientVersion: "test", meta: { driverAdapterError: { cause: { kind: "postgres", originalCode: "40P01" } } } });
+    expect(isDeadlock(raw)).toBe(true);
+    expect(isDeadlock(new Prisma.PrismaClientKnownRequestError("Write conflict or deadlock", { code: "P2034", clientVersion: "test" }))).toBe(true);
+    expect(isDeadlock(rawFailure("UniqueConstraintViolation"))).toBe(false);
+    expect(isDeadlock(unique())).toBe(false);
+    expect(isDeadlock(new Error("40P01"))).toBe(false);
   });
 });
 
