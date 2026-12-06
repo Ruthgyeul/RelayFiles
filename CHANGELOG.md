@@ -82,6 +82,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 ### Fixed
 
 - k3s: Nginx's probes ask Nginx for an answer (`/_nginx/health`) instead of only opening its port, a media worker with `K3S_MEDIA_CPUS` below 1 is no longer refused for requesting more CPU than its limit, and PostgreSQL's default memory request is 2G so it is not the first pod evicted (raise `K3S_POSTGRES_MEMORY_REQUEST` with `POSTGRES_SHARED_BUFFERS`)
+- Error notices are read once by VoiceOver on iOS (not twice), and an upload link created without copying its address shows the error notice instead of a confirmation
 - Moving an account to another volume stops when it cannot read the account's kept versions (a mount I/O error), instead of treating them as absent and switching the account without them
 - `volume:migrate` compares the SHA-256 of kept file versions after copying them, like the files themselves, instead of only copying them
 - The app container no longer shows as unhealthy (Docker Compose) or fails its startup and liveness probes (k3s) while it runs fine: the healthcheck script's folder in the image let only root in, so the check could not open it
