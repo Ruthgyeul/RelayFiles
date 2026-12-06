@@ -3,7 +3,7 @@ import { MS, STORAGE } from "@/config/policy";
 import { setAccountMigrating, storageBusyOf, switchAccountVolume } from "../repositories/account.repo";
 import { ApiError } from "../http/api-error";
 import { db, type DbClient, type Prisma } from "../db/client";
-import { isLockTimeout } from "../db/errors";
+import { isDeadlock, isLockTimeout } from "../db/errors";
 import type { VolumeStatus } from "../db/generated/client";
 import { logger } from "../logger";
 import { lockAccountWritesExclusive, lockVolumeWritesExclusive, lockWritesShared, writeStateOf } from "../repositories/advisory-lock.repo";
@@ -12,6 +12,7 @@ import type { StorageDriver } from "../storage/driver";
 import { withStorageTransaction, type UndoStack } from "../storage/storage-transaction";
 import { availableAboveReserve, driverFor, pickVolumeForNewAccount, type VolumeCandidate } from "../storage/registry";
 import { checkVolume } from "../storage/volume";
+import { ITEMS_CHANGING_MESSAGE } from "./node/location";
 
 /**
  * Chooses the volume for a new account: the mounted ACTIVE volume with the most free space
@@ -78,20 +79,27 @@ export async function lockAccountForWrite(tx: DbClient, accountId: string, volum
  * A storage transaction that changes an account's files on `driver`'s volume: takes the write
  * locks with {@link lockAccountForWrite} first, then runs `fn` (see withStorageTransaction).
  */
-export function withAccountWrite<R>(
+export async function withAccountWrite<R>(
   account: { id: string },
   driver: { volumeId: string },
   fn: (tx: Prisma.TransactionClient, undo: UndoStack) => Promise<R>,
   options?: { timeoutMs?: number },
 ): Promise<R> {
-  return withStorageTransaction(
-    db(),
-    async (tx, undo) => {
-      await lockAccountForWrite(tx, account.id, driver.volumeId);
-      return fn(tx, undo);
-    },
-    options,
-  );
+  try {
+    return await withStorageTransaction(
+      db(),
+      async (tx, undo) => {
+        await lockAccountForWrite(tx, account.id, driver.volumeId);
+        return fn(tx, undo);
+      },
+      options,
+    );
+  } catch (error) {
+    // PostgreSQL ended this change to let a concurrent one through (both rolled back cleanly
+    // here, the disk too): a conflict to try again, not a server error.
+    if (isDeadlock(error)) throw new ApiError("CONFLICT", ITEMS_CHANGING_MESSAGE);
+    throw error;
+  }
 }
 
 /** Runs `step` in a transaction that may wait STORAGE.writeDrainTimeoutSec for running writes to end. */

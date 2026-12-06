@@ -82,6 +82,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Fixed
 
+- Two folders moved into each other at the same moment no longer end in a server error or a loop (one move gets 409 or is refused), an item moved just before it is deleted is restored to where it was, and a folder whose path kept changing while an upload finished answers 409 instead of "folder deleted"
 - Error notices are read once by VoiceOver on iOS (not twice), and an upload link created without copying its address shows the error notice instead of a confirmation
 - Moving an account to another volume stops when it cannot read the account's kept versions (a mount I/O error), instead of treating them as absent and switching the account without them
 - `volume:migrate` compares the SHA-256 of kept file versions after copying them, like the files themselves, instead of only copying them

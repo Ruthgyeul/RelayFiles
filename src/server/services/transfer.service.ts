@@ -16,7 +16,7 @@ import { insertNodes, listSiblingNames, moveIntoFolder } from "../repositories/n
 import { ancestorChain, subtreeHeight, subtreeRowsOf } from "../repositories/node-tree.repo";
 import { StorageEntryMissingError, type CopyEntry, type StorageLocation } from "../storage/driver";
 import { assertItemRoom } from "./item-limit.service";
-import { lockedLocationOf, lockedLocationsForChange } from "./node/location";
+import { lockedChainOf, lockedLocationOf, lockedLocationsForChange } from "./node/location";
 import { topLevel, topLocation } from "./node-ops.service";
 import { requireFolder, type NodeOwner } from "./node/access";
 import { releaseSpace, reserveSpace } from "./space.service";
@@ -78,8 +78,12 @@ export async function moveNodes(owner: NodeOwner, ids: string[], targetRef: stri
     await withAccountWrite(owner, driver, async (tx, undo) => {
       // Where the target and the items are now, read under their folders' locks: a rename or move
       // above them since they were read must not send the disk renames to old paths.
-      const into = await lockedLocationOf(tx, owner.id, target.id);
-      if (!into) throw new ApiError("NOT_FOUND");
+      const intoChain = await lockedChainOf(tx, target.id);
+      if (!intoChain) throw new ApiError("NOT_FOUND");
+      // The target moved below one of the items since it was checked (folders moved into each
+      // other at once): moving them now would make a loop.
+      if (intoChain.some((row) => plan.some((move) => move.id === row.id))) throw new ApiError("CONFLICT", MOVE_CHANGED_MESSAGE);
+      const into = { accountId: owner.id, segments: segmentsBelowRoot(intoChain) };
       const sources = await lockedLocationsForChange(tx, owner.id, plan.map((move) => move.id));
       if (sources.size !== plan.length) throw new ApiError("CONFLICT", MOVE_CHANGED_MESSAGE);
       // Every row in one statement; an item deleted meanwhile leaves the count short.
