@@ -45,6 +45,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Changed
 
+- `.env.example` lists every key that has a default commented out with that default (`# KEY=value`), so a new `.env` follows later default changes; `npm run env:check` names the keys an existing `.env` only repeats at their default, which can be deleted
 - Docker Compose releases are tagged with 12 characters of the commit, like the `sha-<12>` images k3s pulls, instead of git's shortest unique prefix; older tags in `releases.log` still roll back
 - Server logs keep a logged error's code (`ECONNREFUSED`, `P2002`) and the error it wraps (`cause`), redacted like other fields
 - A version tag no longer rebuilds the images: it gives the `sha-<commit>` images CI built, tested and attested for that commit their `vX.Y.Z` and `latest` tags. CI also starts the compose stack from its images (migrations, `volume:init`, `nginx -t`, `/api/health` through Nginx), caches image layers, and audits the CLI's dependencies
@@ -81,6 +82,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 ### Fixed
 
 - WebDAV answers 413 to a PROPFIND whose body is larger than 8 MB instead of answering it as if the body had been read
+- Error notices are read once by VoiceOver on iOS (not twice), and an upload link created without copying its address shows the error notice instead of a confirmation
 - Moving an account to another volume stops when it cannot read the account's kept versions (a mount I/O error), instead of treating them as absent and switching the account without them
 - `volume:migrate` compares the SHA-256 of kept file versions after copying them, like the files themselves, instead of only copying them
 - The app container no longer shows as unhealthy (Docker Compose) or fails its startup and liveness probes (k3s) while it runs fine: the healthcheck script's folder in the image let only root in, so the check could not open it

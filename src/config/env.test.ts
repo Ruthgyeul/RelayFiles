@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { checkAllEnv, databaseUrlOf, ENV_KEYS, EnvError, isLanHost, logLevelOf, parseEnvGroup, redisUrlOf } from "./env";
+import { checkAllEnv, databaseUrlOf, ENV_KEYS, ENV_KEYS_ALWAYS_SET, envDefaults, EnvError, isLanHost, keysAtDefault, logLevelOf, parseEnvGroup, parseEnvKey, redisUrlOf } from "./env";
 
 const SECRETS = {
   TOKEN_ENC_KEY: Buffer.alloc(32, 7).toString("base64"),
@@ -8,17 +8,52 @@ const SECRETS = {
   COOKIE_SECRET: "c".repeat(32),
 };
 
-function exampleKeys(): string[] {
+interface ExampleKey {
+  key: string;
+  value: string;
+  /** False for a "# KEY=value" line: the key is listed with its default and not set. */
+  set: boolean;
+}
+
+/** Every key line of `.env.example`, set ("KEY=value") or listed commented out ("# KEY=value"). */
+function exampleKeys(): ExampleKey[] {
   return readFileSync(".env.example", "utf8")
     .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith("#"))
-    .map((line) => line.slice(0, line.indexOf("=")));
+    .flatMap((line) => {
+      const match = /^(# )?([A-Z][A-Z0-9_]*)=(.*)$/.exec(line);
+      return match ? [{ key: match[2] ?? "", value: match[3] ?? "", set: match[1] === undefined }] : [];
+    });
 }
 
 describe(".env.example", () => {
   it("lists exactly the keys defined in env.ts (no missing or stale keys)", () => {
-    expect([...exampleKeys()].sort()).toEqual([...ENV_KEYS].sort());
+    expect(exampleKeys().map((entry) => entry.key).sort()).toEqual([...ENV_KEYS].sort());
+  });
+
+  it("leaves every key with a default commented out, except the ones each installation sets", () => {
+    const defaults = envDefaults();
+    const setWithDefault = exampleKeys().filter((entry) => entry.set && entry.key in defaults && !ENV_KEYS_ALWAYS_SET.includes(entry.key));
+    expect(setWithDefault.map((entry) => entry.key)).toEqual([]);
+  });
+
+  it("shows the real default on every commented-out line", () => {
+    const defaults = envDefaults();
+    const wrong = exampleKeys()
+      .filter((entry) => !entry.set)
+      .filter((entry) => (entry.key in defaults ? JSON.stringify(parseEnvKey(entry.key, entry.value)) !== JSON.stringify(defaults[entry.key]) : entry.value !== ""))
+      .map((entry) => `${entry.key}=${entry.value}`);
+    expect(wrong).toEqual([]);
+  });
+});
+
+describe("keysAtDefault", () => {
+  it("names keys set to exactly their default, not the ones every installation sets", () => {
+    const source = { APP_PORT: "3000", REDIS_DB: "0", LOGIN_LOCK_SECONDS: "30, 120, 600", NODE_ENV: "development", POSTGRES_PASSWORD: "x".repeat(16) };
+    expect(keysAtDefault(source).sort()).toEqual(["APP_PORT", "LOGIN_LOCK_SECONDS", "REDIS_DB"]);
+  });
+
+  it("leaves out changed, empty and invalid values", () => {
+    expect(keysAtDefault({ APP_PORT: "3001", REDIS_DB: "", REDIS_PORT: "not a port" })).toEqual([]);
   });
 });
 

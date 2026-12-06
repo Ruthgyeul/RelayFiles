@@ -55,6 +55,39 @@ export function envDefaults(): Record<string, unknown> {
   return defaults;
 }
 
+/**
+ * Keys `.env.example` keeps set although they have a default: every installation changes them
+ * (NODE_ENV and PUBLIC_URL in production, STORAGE_ROOT for the SSD, which Compose also needs set).
+ * Every other key with a default is listed commented out, so a later default reaches the server.
+ */
+export const ENV_KEYS_ALWAYS_SET: readonly string[] = ["NODE_ENV", "PUBLIC_URL", "STORAGE_ROOT"];
+
+/** What one key parses to on its own: its default when `raw` is empty. Throws when `raw` is invalid. */
+export function parseEnvKey(key: string, raw: string): unknown {
+  for (const schema of Object.values(ENV_GROUPS)) {
+    const field = (schema.shape as Record<string, z.ZodType>)[key];
+    if (field) return field.parse(raw === "" ? undefined : raw);
+  }
+  throw new Error(`${key} is not an environment key`);
+}
+
+/**
+ * Keys of `source` set to exactly their default, which can be removed so that a later release's
+ * default applies (npm run env:check lists them). The keys `.env.example` keeps set are left out.
+ */
+export function keysAtDefault(source: Source): string[] {
+  const defaults = envDefaults();
+  return Object.keys(defaults).filter((key) => {
+    const raw = source[key];
+    if (raw === undefined || raw === "" || ENV_KEYS_ALWAYS_SET.includes(key)) return false;
+    try {
+      return JSON.stringify(parseEnvKey(key, raw)) === JSON.stringify(defaults[key]);
+    } catch {
+      return false;
+    }
+  });
+}
+
 export class EnvError extends Error {
   constructor(public readonly issues: string[]) {
     super(`Invalid environment configuration:\n- ${issues.join("\n- ")}`);
