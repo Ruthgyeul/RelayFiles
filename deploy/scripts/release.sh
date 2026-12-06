@@ -12,7 +12,8 @@ set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 with_lock deploy
 
-export RELEASE_TAG="${RELEASE_TAG:-$(git -C "$ROOT" rev-parse --short HEAD)}"
+# 12 characters, like the sha-<12> tags of the GHCR images (k3s), so one commit has one name.
+export RELEASE_TAG="${RELEASE_TAG:-$(git -C "$ROOT" rev-parse --short=12 HEAD)}"
 FLAG="$ROOT/deploy/maintenance/on"
 RELEASES="$(env_value DATA_DIR /srv/relayfiles)/releases.log"
 # The compose command, as printed in the hints below.
