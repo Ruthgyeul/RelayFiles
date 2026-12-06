@@ -11,7 +11,7 @@ import { GlobalSearchDialog } from "@/features/search/GlobalSearchDialog";
 import { SearchButton } from "@/features/search/SearchButton";
 import { ShortcutsDialog } from "@/features/shortcuts/ShortcutsDialog";
 import { COPY_FAILED } from "@/shared/lib/clipboard";
-import { readLocalSetting, writeLocalSetting } from "@/shared/lib/local-setting";
+import { useLocalSetting } from "@/shared/hooks/useLocalSetting";
 import { AppFooter } from "./AppFooter";
 import { AppHeader } from "./AppHeader";
 import type { AnnouncementDto } from "@/contracts/server-settings";
@@ -35,19 +35,14 @@ const isBoolean = (value: unknown): value is boolean => typeof value === "boolea
 export function AppShell({ announcement, children }: { announcement: AnnouncementDto | null; children: ReactNode }) {
   const shell = useShell();
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = useState(false);
+  // The collapsed sidebar is a per-device preference, read after hydration.
+  const [collapsed, setCollapsed] = useLocalSetting(SIDEBAR_KEY, isBoolean, false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   // Global search covers the active account's files; the design offers it in the File Manager.
   const searchAvailable = pathname === "/files" || pathname.startsWith("/files/");
   const [pageTitle, setPageTitle] = useState<string | null>(null);
-
-  // The collapsed sidebar is a per-device preference, read after hydration.
-  useEffect(() => {
-    const saved = readLocalSetting(SIDEBAR_KEY, isBoolean);
-    if (saved) queueMicrotask(() => setCollapsed(true));
-  }, []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -64,10 +59,7 @@ export function AppShell({ announcement, children }: { announcement: Announcemen
 
   const toggleNavigation = () => {
     if (window.matchMedia(DESKTOP_QUERY).matches) {
-      setCollapsed((value) => {
-        writeLocalSetting(SIDEBAR_KEY, !value);
-        return !value;
-      });
+      setCollapsed((value) => !value);
     } else {
       setDrawerOpen((open) => !open);
     }

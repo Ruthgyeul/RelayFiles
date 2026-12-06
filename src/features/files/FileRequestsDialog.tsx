@@ -1,7 +1,7 @@
 "use client";
 
 import { QR } from "@/config/policy";
-import { ERROR_NOTICE, type Notify } from "@/shared/hooks/useNotice";
+import { ERROR_NOTICE, type NoticeOptions, type Notify } from "@/shared/hooks/useNotice";
 import { useState } from "react";
 import type { CreateFileRequestInput, FileRequestDto } from "@/contracts/file-requests";
 import { formatLongDate, formatSize } from "@/domain/format";
@@ -65,11 +65,12 @@ export function FileRequestsDialog({ request, notify, onClose }: { request: File
   const [creating, setCreating] = useState(false);
   const sending = useMutation();
 
-  const act = async (action: () => Promise<string>) => {
+  /** Runs a change and reports it; `options` lets a change that partly failed (no copy) read as an error. */
+  const act = async (action: () => Promise<{ message: string; options?: NoticeOptions }>) => {
     const done = await sending.run(action);
     if (!done) return;
-    if (done.ok) notify(done.value);
-      else notify(done.error, ERROR_NOTICE);
+    if (done.ok) notify(done.value.message, done.value.options);
+    else notify(done.error, ERROR_NOTICE);
     if (done.ok) list.reload();
   };
 
@@ -78,7 +79,7 @@ export function FileRequestsDialog({ request, notify, onClose }: { request: File
       const created = await fileRequestsApi.create(input);
       const copied = await copyText(created.url);
       setCreating(false);
-      return copied ? "Upload link created and copied" : `Upload link created · ${COPY_FAILED}`;
+      return copied ? { message: "Upload link created and copied" } : { message: `Upload link created · ${COPY_FAILED}`, options: ERROR_NOTICE };
     });
 
   const copy = (url: string) => {
@@ -108,7 +109,7 @@ export function FileRequestsDialog({ request, notify, onClose }: { request: File
               onDelete={() =>
                 void act(async () => {
                   await fileRequestsApi.remove(item.id);
-                  return "Upload link deleted";
+                  return { message: "Upload link deleted" };
                 })
               }
             />
