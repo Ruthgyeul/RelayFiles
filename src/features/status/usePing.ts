@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { STATUS } from "@/config/policy";
 import type { Ping } from "@/domain/status";
 import { useMounted } from "@/shared/hooks/useMounted";
 import { useOnline } from "@/shared/hooks/useOnline";
+import { useVisibleInterval } from "@/shared/hooks/useVisibleInterval";
 
 /** Network Information API (Chromium only), read when present. */
 interface NetworkInformation {
@@ -24,7 +25,7 @@ function connectionType(): string | null {
 }
 
 /**
- * Checks the server from this browser every 2.5 s while mounted: a HEAD
+ * Checks the server from this browser every 2.5 s while mounted and visible: a HEAD
  * request to the health endpoint, which does no backend work, timed end to end.
  */
 export function usePing() {
@@ -46,14 +47,7 @@ export function usePing() {
     setPings((list) => [...list.slice(-(STATUS.pingHistory - 1)), ping]);
   }, []);
 
-  useEffect(() => {
-    const first = setTimeout(() => void check(), 0);
-    const timer = setInterval(() => void check(), STATUS.pingIntervalMs);
-    return () => {
-      clearTimeout(first);
-      clearInterval(timer);
-    };
-  }, [check]);
+  useVisibleInterval(() => void check(), STATUS.pingIntervalMs);
 
   // Read on every render (cheap); the browser updates it as the network changes.
   return { pings, online, connection: { type: mounted ? connectionType() : null } satisfies ConnectionInfo, check };

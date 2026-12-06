@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { SORT_KEYS, type SortKey } from "@/domain/tree";
-import { readLocalSetting, writeLocalSetting } from "@/shared/lib/local-setting";
+import { useLocalSetting } from "@/shared/hooks/useLocalSetting";
 
 export type ViewMode = "list" | "grid";
 
@@ -19,19 +19,15 @@ const isViewPrefs =
     ((value as ViewPrefs<S>).view === "list" || (value as ViewPrefs<S>).view === "grid") &&
     (sortKeys as readonly string[]).includes((value as ViewPrefs<S>).sort);
 
-/** View mode and sort order of one list, remembered per device under `key` (localStorage, read after hydration). `key` and `sortKeys` are module constants. */
+/**
+ * View mode and sort order of one list, remembered per device under `key` (localStorage, read
+ * after hydration; every list using the key follows a change). `key`, `sortKeys` and `defaults`
+ * are module constants.
+ */
 export function useViewPrefs<S extends string>(key: string, sortKeys: readonly S[], defaults: ViewPrefs<S>): [ViewPrefs<S>, (next: Partial<ViewPrefs<S>>) => void] {
-  const [prefs, setPrefs] = useState<ViewPrefs<S>>(defaults);
-  useEffect(() => {
-    const saved = readLocalSetting(key, isViewPrefs(sortKeys));
-    if (saved) queueMicrotask(() => setPrefs(saved));
-  }, [key, sortKeys]);
-  const update = (next: Partial<ViewPrefs<S>>) =>
-    setPrefs((current) => {
-      const merged = { ...current, ...next };
-      writeLocalSetting(key, merged);
-      return merged;
-    });
+  const isValid = useMemo(() => isViewPrefs(sortKeys), [sortKeys]);
+  const [prefs, setPrefs] = useLocalSetting(key, isValid, defaults);
+  const update = useCallback((next: Partial<ViewPrefs<S>>) => setPrefs((current) => ({ ...current, ...next })), [setPrefs]);
   return [prefs, update];
 }
 
