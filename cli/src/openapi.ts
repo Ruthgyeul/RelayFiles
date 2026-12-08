@@ -187,6 +187,11 @@ export interface paths {
                                      * @enum {string}
                                      */
                                     scan?: "pending" | "failed";
+                                    /**
+                                     * @description Files: the integrity check found bytes on disk that no longer match the checksum recorded at upload
+                                     * @constant
+                                     */
+                                    damaged?: true;
                                 };
                                 isRoot: boolean;
                                 /** @description From the root down to this folder */
@@ -257,6 +262,11 @@ export interface paths {
                                      * @enum {string}
                                      */
                                     scan?: "pending" | "failed";
+                                    /**
+                                     * @description Files: the integrity check found bytes on disk that no longer match the checksum recorded at upload
+                                     * @constant
+                                     */
+                                    damaged?: true;
                                 }[];
                                 /** @description The root only: items in Favorites */
                                 favoriteCount?: number;
@@ -419,6 +429,11 @@ export interface paths {
                                      * @enum {string}
                                      */
                                     scan?: "pending" | "failed";
+                                    /**
+                                     * @description Files: the integrity check found bytes on disk that no longer match the checksum recorded at upload
+                                     * @constant
+                                     */
+                                    damaged?: true;
                                 };
                                 requestedName: string;
                                 renamed: boolean;
@@ -1136,6 +1151,11 @@ export interface paths {
                                  * @enum {string}
                                  */
                                 scan?: "pending" | "failed";
+                                /**
+                                 * @description Files: the integrity check found bytes on disk that no longer match the checksum recorded at upload
+                                 * @constant
+                                 */
+                                damaged?: true;
                             };
                         };
                     };
@@ -1628,6 +1648,11 @@ export interface paths {
                                      * @enum {string}
                                      */
                                     scan?: "pending" | "failed";
+                                    /**
+                                     * @description Files: the integrity check found bytes on disk that no longer match the checksum recorded at upload
+                                     * @constant
+                                     */
+                                    damaged?: true;
                                     parentPath: string;
                                     parentId: string;
                                     parentIsRoot: boolean;
@@ -1791,6 +1816,11 @@ export interface paths {
                                      * @enum {string}
                                      */
                                     scan?: "pending" | "failed";
+                                    /**
+                                     * @description Files: the integrity check found bytes on disk that no longer match the checksum recorded at upload
+                                     * @constant
+                                     */
+                                    damaged?: true;
                                     parentPath: string;
                                     parentId: string;
                                     parentIsRoot: boolean;
@@ -2183,6 +2213,11 @@ export interface paths {
                                  * @enum {string}
                                  */
                                 scan?: "pending" | "failed";
+                                /**
+                                 * @description Files: the integrity check found bytes on disk that no longer match the checksum recorded at upload
+                                 * @constant
+                                 */
+                                damaged?: true;
                                 parentPath: string;
                                 parentId: string;
                                 parentIsRoot: boolean;

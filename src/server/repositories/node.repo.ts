@@ -23,6 +23,7 @@ export const NODE_SELECT = {
   hasThumb: true,
   hasDerived: true,
   scanState: true,
+  corruptAt: true,
   linkId: true,
   visibility: true,
   expiryLabel: true,
