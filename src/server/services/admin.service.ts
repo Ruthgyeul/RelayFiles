@@ -12,8 +12,7 @@ import { findAccountById, type AccountRow } from "../repositories/account.repo";
 import { deleteExpiredApiTokens } from "../repositories/api-token.repo";
 import { deleteExpiredFileRequests } from "../repositories/file-request.repo";
 import { countAdmins, fileTotalsByAccount, listAccountsForAdmin, lockAdminRoles, updateAccountByAdmin } from "../repositories/admin.repo";
-import { linkIdsUnder, purgeRetiredLinks, retireLinkIds } from "../repositories/link-tombstone.repo";
-import { findRootFolder } from "../repositories/node.repo";
+import { purgeRetiredLinks } from "../repositories/link-tombstone.repo";
 import { expiredItemIds } from "../repositories/node-share.repo";
 import { purgeDeadSessions } from "../repositories/session.repo";
 import { StepLog } from "../jobs/step-log";
@@ -94,10 +93,7 @@ export async function runCleanup(now: Date, steps: StepLog = new StepLog()): Pro
     try {
       const full = await findAccountById(db(), account.id);
       if (!full) continue;
-      const root = await findRootFolder(db(), account.id);
-      const links = root ? await linkIdsUnder(db(), [root.id]) : [];
-      await deleteAccount(full);
-      await retireLinkIds(db(), links, now);
+      await deleteAccount(full, { retireLinksAt: now });
       result.accounts++;
     } catch (error) {
       steps.fail("expired accounts", error, { accountId: account.id });
