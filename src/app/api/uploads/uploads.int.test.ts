@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readdir, readFile, rename as renameOnDisk, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { NextRequest } from "next/server";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { POST as anonymous } from "@/app/api/auth/anonymous/route";
 import { GET as getFolder } from "@/app/api/folders/[id]/route";
 import { POST as createFolder } from "@/app/api/folders/route";
@@ -19,6 +19,9 @@ import { db } from "@/server/db/client";
 import { redis } from "@/server/redis";
 import { SESSION_COOKIE } from "@/server/auth/session-cookie";
 import { layoutOf } from "@/server/storage/layout";
+import { LocalVolumeDriver } from "@/server/storage/local-volume";
+import { UndoStack } from "@/server/storage/storage-transaction";
+import { itemsChanging } from "@/server/services/node/changing";
 import { configuredVolumeRoot } from "@/server/storage/registry";
 import { userRootOf } from "@/server/storage/safe-path";
 import { finalizeUpload } from "@/server/services/upload.service";
@@ -268,6 +271,35 @@ describe("uploads", () => {
     expect((await finishing).status).toBe(200);
     expect(await readFile(join(s.root, "Outbox", "Sub", "a.txt"), "utf8")).toBe("hello");
     expect(await readdir(s.root)).toEqual(["Outbox"]);
+  });
+
+  it("places the file again from the received bytes when its placing transaction meets a conflict", async () => {
+    const s = await member();
+    const trash = layoutOf(configuredVolumeRoot()).trash;
+    const trashedBefore = await readdir(trash).catch(() => []);
+    const placing = vi.spyOn(LocalVolumeDriver.prototype, "moveIntoPlace");
+    const push = UndoStack.prototype.push;
+    // The first try is rolled back after the file reached its folder, as a deadlock with a
+    // concurrent move would: the bytes go back to the upload area and the next try places them.
+    let conflicts = 1;
+    vi.spyOn(UndoStack.prototype, "push").mockImplementation(function (this: UndoStack, label, run) {
+      push.call(this, label, run);
+      if (label === "return placed file" && conflicts-- > 0) throw itemsChanging();
+    });
+    let uploadId: string;
+    try {
+      const { sent } = await upload(s, "root", [{ rel: "Sub/retried.txt", content: "placed once" }]);
+      expect(sent[0]!.status).toBe(200);
+      expect(placing).toHaveBeenCalledTimes(2);
+      uploadId = sent[0]!.id;
+    } finally {
+      vi.restoreAllMocks();
+    }
+    expect(await readFile(join(s.root, "Sub", "retried.txt"), "utf8")).toBe("placed once");
+    expect(await prisma.node.count({ where: { accountId: s.id, name: "retried.txt" } })).toBe(1);
+    const uploads = await readdir(layoutOf(configuredVolumeRoot()).uploads);
+    expect(uploads.filter((name) => name.startsWith(uploadId))).toEqual([]);
+    expect(await readdir(trash).catch(() => [])).toEqual(trashedBefore);
   });
 
   it("asks about duplicates and applies replace, keep both or skip", async () => {
