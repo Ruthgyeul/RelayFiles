@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { NextRequest } from "next/server";
 import sharp from "sharp";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { GET as shareDownload } from "@/app/api/share/[linkId]/files/[id]/download/route";
 import { GET as shareHls } from "@/app/api/share/[linkId]/files/[id]/hls/[segment]/route";
 import { GET as shareStream } from "@/app/api/share/[linkId]/files/[id]/stream/route";
@@ -28,6 +28,8 @@ import { getFolderView } from "@/server/services/node.service";
 import { zipItems } from "@/server/services/zip.service";
 import { retiredSharePage, sharePage } from "@/server/share/share-view";
 import { purgeExpired } from "@/server/services/profile.service";
+import { deleteExpiredItems } from "@/server/services/expired-items.service";
+import { LocalVolumeDriver } from "@/server/storage/local-volume";
 import { findAccountById } from "@/server/repositories/account.repo";
 import { purgeRetiredLinks } from "@/server/repositories/link-tombstone.repo";
 import { cookieSecrets } from "@/server/auth/keys";
@@ -164,6 +166,33 @@ describe("share page", () => {
     expect(await retiredSharePage(newLinkId())).toBeNull();
     await purgeRetiredLinks(prisma, new Date(Date.now() + 1_000));
     expect(await retiredSharePage(trip.linkId)).toBeNull();
+  });
+
+  it("keeps an item whose expiry was extended after the cleanup chose it", async () => {
+    const { m, trip, a } = await sharedTrip({ expAt: new Date(Date.now() - 1_000) });
+    const owner = (await findAccountById(prisma, m.id))!;
+    // The owner extends the link between the cleanup's listing and its delete.
+    await prisma.node.update({ where: { id: trip.id }, data: { expAt: new Date(Date.now() + 60_000) } });
+    expect((await deleteExpiredItems(owner, [trip.id], new Date())).deleted).toBe(0);
+    expect(await prisma.node.count({ where: { id: { in: [trip.id, a] } } })).toBe(2);
+    expect(await retiredSharePage(trip.linkId)).toBeNull();
+    expect((await visit(shareDownload, path(trip.linkId, a, "download"), fileParams(trip.linkId, a))).status).toBe(200);
+  });
+
+  it("marks no link as expired when deleting its expired items fails", async () => {
+    const { m, trip, a } = await sharedTrip({ expAt: new Date(Date.now() - 1_000) });
+    const owner = (await findAccountById(prisma, m.id))!;
+    vi.spyOn(LocalVolumeDriver.prototype, "moveToTrash").mockRejectedValueOnce(new Error("disk went away"));
+    try {
+      await expect(deleteExpiredItems(owner, [trip.id], new Date())).rejects.toThrow("disk went away");
+    } finally {
+      vi.restoreAllMocks();
+    }
+    expect(await prisma.node.count({ where: { id: { in: [trip.id, a] } } })).toBe(2);
+    expect(await prisma.linkTombstone.count({ where: { linkId: trip.linkId } })).toBe(0);
+    // The next run deletes them and marks their links.
+    expect((await deleteExpiredItems(owner, [trip.id], new Date())).deleted).toBe(1);
+    expect(await retiredSharePage(trip.linkId)).toMatchObject({ status: "expired" });
   });
 
   it("unlocks with the right password and limits wrong guesses", async () => {
