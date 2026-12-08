@@ -66,7 +66,7 @@ export function FavoritesPage({ view, isAdmin, initialView }: Props) {
   const toggleView = () => setPrefs({ view: prefs.view === "grid" ? "list" : "grid" });
   const changed = <T,>(run: (value: T) => void) => (value: T) => (run(value), selection.clear());
 
-  useFileShortcuts({ selectAll: selection.selectAll, search: search.openSearch, toggleView, parent: () => parentHref && router.push(parentHref) });
+  useFileShortcuts({ selectAll: selection.selectAll, search: search.openSearch, toggleView, parent: () => parentHref && router.push(parentHref), clearSelection: selection.clear });
 
   const itemMenu = (item: TaggedItem) =>
     favoriteItemMenu(item, {
