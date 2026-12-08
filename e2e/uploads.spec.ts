@@ -32,6 +32,17 @@ test("uploads from Home into a new folder and shows its link", async ({ page }) 
   await expect(page.locator('[data-item="holiday.txt"]')).toContainText("11 B");
 });
 
+test("uploads files pasted into the folder, naming a screenshot by the time", async ({ page }) => {
+  await openFiles(page);
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(["png"], "image.png", { type: "image/png" }));
+    data.items.add(new File(["notes"], "notes.txt", { type: "text/plain" }));
+    document.body.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true }));
+  });
+  await expect.poll(() => names(page)).toEqual(["notes.txt", expect.stringMatching(/^Pasted image \d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}\.png$/)]);
+});
+
 test("asks about duplicates and keeps both", async ({ page }) => {
   await openFiles(page);
   await choose(page, () => page.getByRole("button", { name: "Upload", exact: true }).click(), [file("a.txt", "one")]);
