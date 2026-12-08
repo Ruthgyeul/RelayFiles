@@ -14,10 +14,10 @@ export type ListedItem = NodeItem & Partial<Pick<TaggedItem, "parentPath" | "par
  * Items shown in the list: the folder's children filtered by type and name, or tag search
  * results from the whole account when the query starts with #. Sorted with folders first.
  */
-export function useFolderItems(children: readonly NodeItem[], filter: FilterKey, query: string, sort: SortKey) {
+export function useFolderItems(children: readonly NodeItem[], filter: FilterKey, query: string, sort: SortKey, reloadOn: unknown = children) {
   const q = query.trim().toLowerCase();
-  // A new `children` (the page data after a change) runs the tag search again.
-  const { tagMode, wanted, results, error: searchError } = useTagSearch(query, undefined, children);
+  // A new server list after a change runs the tag search again.
+  const { tagMode, wanted, results, error: searchError } = useTagSearch(query, undefined, reloadOn);
   const counts = useMemo(
     () => Object.fromEntries(FILTER_KEYS.map((key) => [key, children.filter((child) => matchesFilter(child, key)).length])) as Record<FilterKey, number>,
     [children],

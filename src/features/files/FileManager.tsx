@@ -57,7 +57,7 @@ export function FileManager({ view, autoClean, nav, isAdmin, initialView }: File
   const { folder, children, path, isRoot } = view;
   const parentRef = isRoot ? "root" : folder.id;
   const shown = useOptimisticList(children, { moveRemoves: true });
-  const { items, counts, tagMode, wanted, q, searchError } = useFolderItems(shown.items, search.filter, search.query, prefs.sort);
+  const { items, counts, tagMode, wanted, q, searchError } = useFolderItems(shown.items, search.filter, search.query, prefs.sort, children);
   const { router, selection, linkOf, media, files, copyText, copyLink, propertiesFor, setPropertiesFor, refresh } = useListPage({ items, title: folder.name, isAdmin, initialView, optimistic: shown.apply });
   const clearSelection = selection.clear;
   const { open, dialogs } = files;
