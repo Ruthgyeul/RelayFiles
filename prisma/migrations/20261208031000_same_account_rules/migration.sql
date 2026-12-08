@@ -25,18 +25,28 @@ DECLARE
   invalid_id text;
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    SELECT n."id" INTO invalid_id
-    FROM new_rows n
-    LEFT JOIN "Node" p ON p."id" = n."parentId" AND p."accountId" = n."accountId" AND p."type" = 'FOLDER'
-    WHERE n."parentId" IS NOT NULL AND p."id" IS NULL
+    SELECT refs."nodeId" INTO invalid_id
+    FROM (
+      SELECT n."parentId", n."accountId", min(n."id") AS "nodeId"
+      FROM new_rows n
+      WHERE n."parentId" IS NOT NULL
+      GROUP BY n."parentId", n."accountId"
+    ) refs
+    LEFT JOIN "Node" p ON p."id" = refs."parentId" AND p."accountId" = refs."accountId" AND p."type" = 'FOLDER'
+    WHERE p."id" IS NULL
     LIMIT 1;
   ELSE
-    SELECT n."id" INTO invalid_id
-    FROM new_rows n
-    JOIN old_rows o USING ("id")
-    LEFT JOIN "Node" p ON p."id" = n."parentId" AND p."accountId" = n."accountId" AND p."type" = 'FOLDER'
-    WHERE (n."parentId" IS DISTINCT FROM o."parentId" OR n."accountId" IS DISTINCT FROM o."accountId" OR n."type" IS DISTINCT FROM o."type")
-      AND n."parentId" IS NOT NULL AND p."id" IS NULL
+    SELECT refs."nodeId" INTO invalid_id
+    FROM (
+      SELECT n."parentId", n."accountId", min(n."id") AS "nodeId"
+      FROM new_rows n
+      JOIN old_rows o USING ("id")
+      WHERE (n."parentId" IS DISTINCT FROM o."parentId" OR n."accountId" IS DISTINCT FROM o."accountId" OR n."type" IS DISTINCT FROM o."type")
+        AND n."parentId" IS NOT NULL
+      GROUP BY n."parentId", n."accountId"
+    ) refs
+    LEFT JOIN "Node" p ON p."id" = refs."parentId" AND p."accountId" = refs."accountId" AND p."type" = 'FOLDER'
+    WHERE p."id" IS NULL
     LIMIT 1;
   END IF;
   IF invalid_id IS NOT NULL THEN
