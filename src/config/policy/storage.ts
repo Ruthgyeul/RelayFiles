@@ -138,12 +138,14 @@ export const OFFSITE = {
 /** "Storage" page (where the account's space goes). */
 /**
  * The integrity scrub (services/scrub.service.ts): reads stored files again and compares them
- * with their recorded SHA-256, the least recently checked first. One run stops after bytesPerRun
- * or maxRunMinutes (whichever comes first) and the next run goes on from there; batch files are
+ * with their recorded SHA-256, the least recently checked first, each at most once every
+ * recheckAfterDays (damaged files every run). One run stops after bytesPerRun or maxRunMinutes
+ * (whichever comes first) and the next run goes on from there; batch files are
  * read from the database at a time. A run that finds more than maxUnreadable files it cannot
  * read (a volume went away) stops. keepRuns results are kept for the Server page.
  */
 export const SCRUB = {
+  recheckAfterDays: 30,
   bytesPerRun: 200 * 1024 ** 3,
   maxRunMinutes: 120,
   batch: 200,

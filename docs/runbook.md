@@ -318,7 +318,7 @@ DB 행은 지우지 않는다. 휴지통은 `TRASH_RETENTION_HOURS`(기본 24시
 
 ## 손상된 파일
 
-워커(maintenance 역할)는 `SCRUB_CRON`(기본 매일 02:00, `JOBS_TIMEZONE`)마다 저장된 파일을 다시 읽어 업로드 때 기록한 SHA-256과 비교한다(`services/scrub.service.ts`). 가장 오래전에 확인한 파일부터, 한 번에 `SCRUB.bytesPerRun`(200 GB) 또는 `SCRUB.maxRunMinutes`(120분)까지 읽고 다음 실행이 이어 간다. 중복 제거로 하드링크된 파일은 한 번만 읽는다. 매일 정리와 같은 큐에서 하나씩 돌아 서로 겹치지 않는다. `SCRUB_CRON=off`로 끌 수 있다.
+워커(maintenance 역할)는 `SCRUB_CRON`(기본 매일 02:00, `JOBS_TIMEZONE`)마다 저장된 파일을 다시 읽어 업로드 때 기록한 SHA-256과 비교한다(`services/scrub.service.ts`). 파일마다 `SCRUB.recheckAfterDays`(30일)에 한 번, 가장 오래전에 확인한 파일부터 한 번에 `SCRUB.bytesPerRun`(200 GB) 또는 `SCRUB.maxRunMinutes`(120분)까지 읽고 다음 실행이 이어 간다. 중복 제거로 하드링크된 파일은 한 번만 읽는다. 매일 정리와 같은 큐에서 하나씩 돌아 서로 겹치지 않는다. `SCRUB_CRON=off`로 끌 수 있다.
 
 바이트가 기록과 다르면 그 파일에 `corruptAt`을 표시한다. **기록된 해시와 원본은 바꾸지 않는다.** 파일 목록에 `DAMAGED` 표시가 붙고, Server 페이지 Services 카드의 "Integrity check"가 failing이 되며, `/metrics`의 `relayfiles_scrub_corrupt_files`가 0보다 커진다. 알림을 켜 두었으면 새로 찾은 파일을 웹훅으로 알린다(`file-corrupt`).
 
@@ -332,7 +332,7 @@ $C run --rm tools npm run storage:scrub -- --all           # 한도 없이 확�
 
 1. 디스크 상태를 먼저 본다(`sudo smartctl -a /dev/<ssd>`, `dmesg`의 I/O 오류). 여러 파일이 한꺼번에 손상됐으면 SSD 교체를 준비한다(["재해 복구"](#재해-복구-한-장-요약)의 "SSD 고장").
 2. 백업(백업 디스크 또는 ["오프사이트 백업"](#오프사이트-백업))에서 같은 경로의 파일을 꺼내 `sha256sum`이 DB의 `sha256`과 같은지 확인한다.
-3. 같으면 그 파일을 볼륨의 같은 경로에 덮어쓰고(소유자·권한 유지) `npm run storage:scrub -- --account <id>`를 다시 실행한다. 일치하면 표시가 지워진다.
+3. 같으면 그 파일을 볼륨의 같은 경로에 덮어쓰고(소유자·권한 유지) `npm run storage:scrub -- --account <id>`를 다시 실행한다(손상 표시된 파일은 매 실행 다시 확인한다). 일치하면 표시가 지워진다.
 4. 백업에도 좋은 사본이 없으면 소유자에게 알리고, 소유자가 파일을 지우거나 다시 올리게 한다.
 
 ## 관리자 토큰을 잃었을 때

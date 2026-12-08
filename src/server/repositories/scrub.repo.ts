@@ -17,19 +17,21 @@ export interface ScrubFile {
 const SCRUB_FILE = { id: true, accountId: true, name: true, size: true, sha256: true, corruptAt: true } as const;
 
 /**
- * Files on disk with a recorded hash not compared since `before`, never compared first, then the
- * least recently compared (then by id). `exclude*` leave out files and accounts this run could not read.
+ * Files on disk with a recorded hash not compared since `before` (and damaged ones, to see a
+ * restored copy), never compared first, then the least recently compared (then by id).
+ * `exclude*` leave out files this run could not read, and accounts whose volume it could not read.
  */
 export function filesDueForScrub(
   db: DbClient,
-  { before, accountId, excludeIds, excludeAccounts, take }: { before: Date; accountId?: string; excludeIds: readonly string[]; excludeAccounts: readonly string[]; take: number },
+  { before, runStartedAt, accountId, excludeIds, excludeAccounts, take }: { before: Date; runStartedAt: Date; accountId?: string; excludeIds: readonly string[]; excludeAccounts: readonly string[]; take: number },
 ): Promise<ScrubFile[]> {
   return db.node.findMany({
     where: {
       type: "FILE",
       missing: false,
       sha256: { not: null },
-      OR: [{ verifiedAt: null }, { verifiedAt: { lt: before } }],
+      // A damaged file is due again in every run (once: this run marks it with a later time).
+      OR: [{ verifiedAt: null }, { verifiedAt: { lt: before } }, { corruptAt: { not: null }, verifiedAt: { lt: runStartedAt } }],
       ...(accountId ? { accountId } : excludeAccounts.length > 0 ? { accountId: { notIn: [...excludeAccounts] } } : {}),
       ...(excludeIds.length > 0 ? { id: { notIn: [...excludeIds] } } : {}),
     },

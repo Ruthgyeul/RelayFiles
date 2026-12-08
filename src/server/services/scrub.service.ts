@@ -24,6 +24,8 @@ import { driverForAccount } from "./volume.service";
 export interface ScrubOptions {
   /** One account only (npm run storage:scrub -- --account). */
   accountId?: string;
+  /** Files compared within this time are not due yet (SCRUB.recheckAfterDays; 0: every file). */
+  recheckAfterMs?: number;
   bytesPerRun?: number;
   maxRunMs?: number;
 }
@@ -105,6 +107,7 @@ export async function runScrub(options: ScrubOptions = {}): Promise<ScrubReport>
   const started = new Date();
   const bytesPerRun = options.bytesPerRun ?? SCRUB.bytesPerRun;
   const deadline = started.getTime() + (options.maxRunMs ?? SCRUB.maxRunMinutes * MS.minute);
+  const dueBefore = new Date(started.getTime() - (options.recheckAfterMs ?? SCRUB.recheckAfterDays * MS.day));
   const run = await startScrubRun(db(), started);
   const state = new ScrubRunState();
   const report: ScrubReport = { files: 0, bytes: 0, corrupt: [], unreadable: 0, complete: false };
@@ -113,7 +116,7 @@ export async function runScrub(options: ScrubOptions = {}): Promise<ScrubReport>
   const unavailable = new Set<string>();
   let stop = false;
   while (!stop) {
-    const batch = await filesDueForScrub(db(), { before: started, accountId: options.accountId, excludeIds: [...skipped], excludeAccounts: [...unavailable], take: SCRUB.batch });
+    const batch = await filesDueForScrub(db(), { before: dueBefore, runStartedAt: started, accountId: options.accountId, excludeIds: [...skipped], excludeAccounts: [...unavailable], take: SCRUB.batch });
     if (batch.length === 0) {
       report.complete = true;
       break;

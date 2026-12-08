@@ -23,7 +23,8 @@ describe("integrity scrub", () => {
 
     // Bit rot: same size, other bytes.
     await writeFile(join(m.dir, "bad.txt"), "original bytez");
-    const second = await runScrub({ accountId: m.id });
+    // Checked again at once (not after SCRUB.recheckAfterDays).
+    const second = await runScrub({ accountId: m.id, recheckAfterMs: 0 });
     expect(second.corrupt.map((file) => file.id)).toEqual([bad]);
     const after = await marks(bad);
     expect(after.corruptAt).not.toBeNull();
@@ -34,10 +35,13 @@ describe("integrity scrub", () => {
     const run = await prisma.scrubRun.findFirstOrThrow({ orderBy: { startedAt: "desc" } });
     expect(run).toMatchObject({ files: 2, corrupt: 1, complete: true });
 
-    // Restored from a backup: the next run clears the mark.
+    // Restored from a backup: the next run compares the damaged file again (whatever its last check) and clears the mark.
     await writeFile(join(m.dir, "bad.txt"), "original bytes");
-    expect((await runScrub({ accountId: m.id })).corrupt).toEqual([]);
+    const third = await runScrub({ accountId: m.id });
+    expect(third).toMatchObject({ files: 1, corrupt: [] });
     expect((await marks(bad)).corruptAt).toBeNull();
+    // Nothing is due again before SCRUB.recheckAfterDays.
+    expect(await runScrub({ accountId: m.id })).toMatchObject({ files: 0, complete: true });
   });
 
   it("reads hard-linked copies of the same bytes once", async () => {

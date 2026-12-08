@@ -89,7 +89,7 @@ describe("server metrics", () => {
     expect(status).toBe(200);
     expect(type).toBe("text/event-stream");
     const snapshot = JSON.parse(event.replace(/^data: /, "").trim()) as ServerSnapshot;
-    expect(snapshot.services).toHaveLength(5);
+    expect(snapshot.services).toHaveLength(6);
   });
 
   it("holds at most METRICS.streamMaxPerAccount streams per account", async () => {
