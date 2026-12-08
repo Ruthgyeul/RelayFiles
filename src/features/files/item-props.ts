@@ -11,6 +11,8 @@ export interface ItemProps {
   parentPath?: string;
   parentVisibility: "private" | "public";
   selected: boolean;
+  /** Something in the list is selected: a tap on a touch screen selects instead of opening. */
+  selecting?: boolean;
   /** Checks or unchecks the item; `range` (Shift held) checks everything from the last one toggled. */
   onToggle: (range?: boolean) => void;
   onPrimary: () => void;
@@ -36,8 +38,8 @@ export interface ItemProps {
 export type CardProps = Omit<ItemProps, "parentVisibility" | "onTag">;
 
 export function cardProps(props: ItemProps): CardProps {
-  const { item, parentPath, selected, onToggle, onPrimary, onPreview, onMenu, menuOpen, drag, drop, dropOver, lazy } = props;
-  return { item, parentPath, selected, onToggle, onPrimary, onPreview, onMenu, menuOpen, drag, drop, dropOver, lazy };
+  const { item, parentPath, selected, selecting, onToggle, onPrimary, onPreview, onMenu, menuOpen, drag, drop, dropOver, lazy } = props;
+  return { item, parentPath, selected, selecting, onToggle, onPrimary, onPreview, onMenu, menuOpen, drag, drop, dropOver, lazy };
 }
 
 /** "3 items" for folders, the size for files, prefixed with the folder path in tag search. */

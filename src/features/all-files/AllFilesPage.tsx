@@ -77,6 +77,7 @@ export function AllFilesPage({ initial, isAdmin, initialView }: Props) {
       parentPath: item.parentPath,
       parentVisibility: item.parentVisibility,
       selected: selection.has(item.id),
+      selecting: selection.items.length > 0,
       onToggle: (range) => selection.toggle(item.id, range),
       onPrimary: () => media.preview(item),
       onPreview: () => media.preview(item),

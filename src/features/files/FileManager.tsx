@@ -97,6 +97,7 @@ export function FileManager({ view, autoClean, nav, isAdmin, initialView }: File
     parentPath: item.parentPath,
     parentVisibility: item.parentVisibility ?? view.effectiveVisibility,
     selected: selection.has(item.id),
+    selecting: selection.items.length > 0,
     onToggle: (range) => selection.toggle(item.id, range),
     onPrimary: () => openItem(item),
     onPreview: () => media.preview(item),

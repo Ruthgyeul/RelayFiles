@@ -1,5 +1,6 @@
 "use client";
 
+import { useSwipe } from "./useSwipe";
 import type { Notify } from "@/shared/hooks/useNotice";
 import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -114,6 +115,12 @@ export function MediaViewer({ items, currentId, onSelect, onClose, onDownload, n
     onClose();
   };
   useViewerKeys(item !== null, { step, close, small, notify, slideshow });
+  // Pictures on a phone: swipe left or right for the next or previous file, down to close.
+  const swipe = useSwipe(small && item?.kind === "image", (direction) => {
+    if (direction === "left") step(1);
+    else if (direction === "right") step(-1);
+    else if (direction === "down") close();
+  });
   // Full screen (below 720px) is a dialog of its own; wider screens get this from <Modal>.
   const panel = useRef<HTMLDivElement>(null);
   useDialogFocus(panel, { open: small && item !== null && mounted, onClose: close, initialFocus: "panel" });
@@ -155,7 +162,7 @@ export function MediaViewer({ items, currentId, onSelect, onClose, onDownload, n
           <span className="min-w-0 flex-1 truncate text-[15px] font-bold">{item.name}</span>
           {buttons(false)}
         </div>
-        <div className="flex min-h-0 flex-1 items-center justify-center">
+        <div {...swipe} className="flex min-h-0 flex-1 items-center justify-center">
           <Stage item={item} large={false} slideshow={slideshow.playing} notify={notify} />
         </div>
         <div className="flex h-10 shrink-0 items-center justify-center text-[12px] text-t4">{position}</div>
