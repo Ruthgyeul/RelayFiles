@@ -57,6 +57,12 @@ describe("describeEvent", () => {
     expect(describeEvent({ kind: "volume-offline", volumeId: "v1", cause: "mismatch" }).message).toContain("another volume");
     expect(describeEvent({ kind: "volume-readonly", volumeId: "v1" })).toMatchObject({ title: "Storage volume not writable", urgent: true });
     expect(describeEvent({ kind: "volume-online", volumeId: "v1" }).urgent).toBe(false);
+    const damaged = describeEvent({ kind: "file-corrupt", files: [{ owner: "o", item: "a\nb.jpg" }], count: 3 });
+    expect(damaged).toMatchObject({ title: "Damaged files found", urgent: true });
+    expect(damaged.message).toBe(
+      'The integrity check found 3 files whose bytes no longer match the checksum recorded at upload:\n- "a b.jpg" of o\nand 2 more\nRestore them from a backup (docs/runbook.md "손상된 파일").',
+    );
+    expect(describeEvent({ kind: "file-corrupt", files: [{ owner: "o", item: "a.jpg" }], count: 1 }).title).toBe("Damaged file found");
     const backup = describeEvent({ kind: "backup-failed", dump: "relayfiles-2026-11-01.dump", problems: ["newest dump is 30 h old (limit 26 h)", "no accounts in the dump (3 live)"] });
     expect(backup.message.split("\n")).toEqual(["The backup check of relayfiles-2026-11-01.dump failed:", "- newest dump is 30 h old (limit 26 h)", "- no accounts in the dump (3 live)"]);
     expect(describeEvent({ kind: "backup-failed", dump: null, problems: ["x"] }).message).toMatch(/^The backup check failed:/);

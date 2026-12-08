@@ -56,7 +56,7 @@ describe("server metrics", () => {
     expect(snapshot.memory.totalBytes).toBeGreaterThan(snapshot.memory.usedBytes);
     expect(snapshot.disk?.totalBytes).toBeGreaterThan(0);
     expect(snapshot.live.accounts).toBeGreaterThan(0);
-    expect(snapshot.services.map((service) => service.name)).toEqual(["Web server", "Media streaming", "Cleanup job", "Media tools", "Backup check"]);
+    expect(snapshot.services.map((service) => service.name)).toEqual(["Web server", "Media streaming", "Cleanup job", "Media tools", "Backup check", "Integrity check"]);
     expect(snapshot.services[1]!.status).toBe("running");
   });
 
