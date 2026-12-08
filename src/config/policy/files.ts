@@ -119,6 +119,12 @@ export const UPLOAD = {
   chunkSizeMb: 50,
   /** Upper bound of UPLOAD_CHUNK_SIZE_MB: a chunk plus tus headers must fit NGINX.maxBodyMb. */
   chunkSizeMaxMb: 95,
+  /**
+   * Waits before placing a received file again when its folder's locks could not be taken (a
+   * move or rename of the folder ran at the same moment) or the placing crossed another change.
+   * The bytes stay received; only after the last try are they dropped and the client sends again.
+   */
+  placeRetryDelaysMs: [100, 500, 2_000],
   /** Length of an upload batch id (uploads and upload-link drops). */
   batchIdLength: 24,
   /** Incomplete upload chunks older than this are removed. */

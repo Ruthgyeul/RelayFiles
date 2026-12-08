@@ -12,7 +12,7 @@ import type { StorageDriver } from "../storage/driver";
 import { withStorageTransaction, type UndoStack } from "../storage/storage-transaction";
 import { availableAboveReserve, driverFor, pickVolumeForNewAccount, type VolumeCandidate } from "../storage/registry";
 import { checkVolume } from "../storage/volume";
-import { ITEMS_CHANGING_MESSAGE } from "./node/location";
+import { itemsChanging } from "./node/changing";
 
 /**
  * Chooses the volume for a new account: the mounted ACTIVE volume with the most free space
@@ -97,7 +97,7 @@ export async function withAccountWrite<R>(
   } catch (error) {
     // PostgreSQL ended this change to let a concurrent one through (both rolled back cleanly
     // here, the disk too): a conflict to try again, not a server error.
-    if (isDeadlock(error)) throw new ApiError("CONFLICT", ITEMS_CHANGING_MESSAGE);
+    if (isDeadlock(error)) throw itemsChanging();
     throw error;
   }
 }
