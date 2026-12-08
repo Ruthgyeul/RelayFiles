@@ -6,6 +6,7 @@ import type { CleanRule } from "@/domain/auto-clean";
 import { sortOf, type ListQuery } from "@/domain/list-query";
 import { emptyTitle, SORT_KEYS } from "@/domain/tree";
 import { useTransferActions } from "@/features/transfers/transfers-context";
+import { usePasteUpload } from "@/features/transfers/usePasteUpload";
 import { ActionMenu } from "@/shared/ui/ActionMenu";
 import { AllFilesEntry, FavoritesEntry } from "./FavoritesEntry";
 import { FolderHeader } from "./FolderHeader";
@@ -84,7 +85,10 @@ export function FileManager({ view, autoClean, nav, isAdmin, initialView, listQu
     toggleView: () => setPrefs({ view: prefs.view === "grid" ? "list" : "grid" }),
     parent: () => parentHref && router.push(parentHref),
     remove: () => selection.items.length > 0 && open.remove(selection.items),
+    rename: () => selection.items.length === 1 && open.rename(selection.items[0]!),
+    clearSelection,
   });
+  usePasteUpload(uploadTarget);
 
   const selectedItems = selection.items;
   const { menuItem, withItem } = menu;
