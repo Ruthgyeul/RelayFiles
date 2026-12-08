@@ -192,7 +192,9 @@ export async function copyNodes(owner: NodeOwner, ids: string[], targetRef: stri
         if (name !== wanted) renamed++;
         const tree = trees[index]!;
         const newIds = new Map(tree.map((source) => [source.id, newNodeId()]));
-        const rows = tree.map(({ coverMode, coverId, ...source }) => {
+        // Not carried over: the copy's media are made again (thumbFailedAt), and a column sent for
+        // every row counts against the bind parameters of one INSERT (1,000 rows a statement).
+        const rows = tree.map(({ coverMode, coverId, thumbFailedAt: _thumbFailedAt, ...source }) => {
           const id = newIds.get(source.id)!;
           const isTop = source.id === row.id;
           return {
@@ -206,7 +208,6 @@ export async function copyNodes(owner: NodeOwner, ids: string[], targetRef: stri
             hasThumb: false,
             hasDerived: false,
             stripFailed: false,
-            thumbFailedAt: null,
             createdAt: now,
             updatedAt: now,
           } satisfies Prisma.NodeCreateManyInput;

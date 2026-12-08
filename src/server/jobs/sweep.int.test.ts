@@ -3,8 +3,9 @@ import { afterAll, describe, expect, it } from "vitest";
 import { JOBS, MS } from "@/config/policy";
 import { fileFixtures } from "../../../test/file-fixtures";
 import { processMedia } from "../media/process";
+import { redis } from "../redis";
 import { MEDIA_QUEUE, queueConnection } from "./queue";
-import { requeueLostWork } from "./sweep";
+import { MEDIA_SWEEP_CURSOR, requeueLostWork } from "./sweep";
 
 const { prisma, member, addFile, cleanup } = fileFixtures();
 const queue = new Queue(MEDIA_QUEUE, queueConnection("worker"));
@@ -49,6 +50,19 @@ describe("lost work sweep", () => {
     expect(await queued(`scan-${unscanned}`)).toBe(true);
     // Not decoded before its scan, never when infected, not every day once no decoder could read it, and not while it may still be on its way.
     for (const id of [unscanned, infected, undecodable, fresh]) expect(await queued(id)).toBe(false);
+  });
+
+  it("goes on where the last run stopped and comes around to the files before it", async () => {
+    const m = await member();
+    const settled = (JOBS.sweepMediaAfterHours + 1) * MS.hour;
+    const ids = [await photo(m, "one.jpg", settled), await photo(m, "two.jpg", settled)];
+    // A run that stopped at its limit at one of them (the files before it come after the wrap).
+    await redis().set(MEDIA_SWEEP_CURSOR, ids[0]!);
+
+    await requeueLostWork(new Date());
+    for (const id of ids) expect(await queued(id)).toBe(true);
+    // All offered: the next run starts from the beginning.
+    expect(await redis().get(MEDIA_SWEEP_CURSOR)).toBeNull();
   });
 
   it("marks a photo no decoder can read, so the sweep leaves it alone", async () => {

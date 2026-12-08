@@ -111,7 +111,6 @@ export function fromSnapshot(nodes: Prisma.JsonValue, accountId: string, now: Da
     hasThumb: false,
     hasDerived: false,
     stripFailed: false,
-    thumbFailedAt: null,
     updatedAt: now,
   }));
 }
