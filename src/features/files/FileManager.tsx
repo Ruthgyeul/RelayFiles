@@ -3,7 +3,8 @@
 import type { Route } from "next";
 import type { FolderCrumb, FolderView, NodeItem } from "@/contracts/nodes";
 import type { CleanRule } from "@/domain/auto-clean";
-import { emptyTitle } from "@/domain/tree";
+import { sortOf, type ListQuery } from "@/domain/list-query";
+import { emptyTitle, SORT_KEYS } from "@/domain/tree";
 import { useTransferActions } from "@/features/transfers/transfers-context";
 import { usePasteUpload } from "@/features/transfers/usePasteUpload";
 import { ActionMenu } from "@/shared/ui/ActionMenu";
@@ -28,6 +29,7 @@ import { useListPage } from "./useListPage";
 import { useNewFolder } from "./useNewFolder";
 import { useNodeActions } from "./useNodeActions";
 import { usePrefs } from "@/features/file-list/usePrefs";
+import { useListSort } from "@/features/file-list/useListSort";
 
 /** A folder reached another way than from the root (a favorite folder opened from Favorites). */
 export interface FolderNav {
@@ -47,15 +49,18 @@ interface FileManagerProps {
   isAdmin: boolean;
   /** A file of this folder to open in the viewer right away (global search `?view=`). */
   initialView?: string;
+  /** Search, type filter and sort from the page's URL. */
+  listQuery?: ListQuery;
 }
 
 /** The File Manager page for one folder: path, header, toolbar, filters, search, items and dialogs. */
-export function FileManager({ view, autoClean, nav, isAdmin, initialView }: FileManagerProps) {
+export function FileManager({ view, autoClean, nav, isAdmin, initialView, listQuery }: FileManagerProps) {
   const [prefs, setPrefs] = usePrefs();
-  const search = useFileSearch();
+  const [sort, setSort] = useListSort(prefs.sort, (next) => setPrefs({ sort: next }), sortOf(listQuery?.sort ?? null, SORT_KEYS));
+  const search = useFileSearch(listQuery);
   const { folder, children, path, isRoot } = view;
   const parentRef = isRoot ? "root" : folder.id;
-  const { items, counts, tagMode, wanted, q, searchError } = useFolderItems(children, search.filter, search.query, prefs.sort);
+  const { items, counts, tagMode, wanted, q, searchError } = useFolderItems(children, search.filter, search.query, sort);
   const { router, selection, linkOf, media, files, copyText, copyLink, propertiesFor, setPropertiesFor, refresh } = useListPage({ items, title: folder.name, isAdmin, initialView });
   const clearSelection = selection.clear;
   const { open, dialogs } = files;
@@ -154,9 +159,9 @@ export function FileManager({ view, autoClean, nav, isAdmin, initialView }: File
         view={prefs.view}
         onToggleView={() => setPrefs({ view: prefs.view === "grid" ? "list" : "grid" })}
         onToggleSearch={search.toggleSearch}
-        sort={prefs.sort}
+        sort={sort}
         sortOptions={FILE_SORT_OPTIONS}
-        onSort={(sort) => setPrefs({ sort })}
+        onSort={setSort}
         onRefresh={refresh}
       />
       <ListChrome

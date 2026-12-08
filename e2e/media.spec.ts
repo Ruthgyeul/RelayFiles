@@ -131,6 +131,23 @@ test("shows media previews under file names at every width", async ({ page }) =>
   expect(width[0]).toBeLessThanOrEqual(width[1]!);
 });
 
+test("closes the viewer with the back button and opens it again with forward", async ({ page }) => {
+  await uploadTwo(page);
+  const folderUrl = page.url();
+  await page.locator('[data-item="dot.png"] [data-preview="image"] img').click();
+  const viewer = page.getByRole("dialog", { name: "dot.png" });
+  await expect(viewer).toBeVisible();
+  await page.goBack();
+  await expect(viewer).toHaveCount(0);
+  expect(page.url()).toBe(folderUrl);
+  await expect(page.locator('[data-item="dot.png"]')).toBeVisible();
+  await page.goForward();
+  await expect(viewer).toBeVisible();
+  await page.getByRole("button", { name: "Close viewer" }).click();
+  await expect(viewer).toHaveCount(0);
+  expect(page.url()).toBe(folderUrl);
+});
+
 test("downloads originals and zips, recorded in the transfers panel", async ({ page }) => {
   await uploadTwo(page);
   const single = page.waitForEvent("download");
