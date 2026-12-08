@@ -206,6 +206,7 @@ export async function copyNodes(owner: NodeOwner, ids: string[], targetRef: stri
             hasThumb: false,
             hasDerived: false,
             stripFailed: false,
+            thumbFailedAt: null,
             createdAt: now,
             updatedAt: now,
           } satisfies Prisma.NodeCreateManyInput;

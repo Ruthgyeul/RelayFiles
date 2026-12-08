@@ -43,12 +43,15 @@ export function mediaWithStaleCopies(db: DbClient, mode: "SENSITIVE" | "ALL", ta
   });
 }
 
-/** Photos and videos changed between `from` and `to` that still have no thumbnail, oldest first (the daily sweep). */
-export function mediaMissingThumbs(db: DbClient, from: Date, to: Date, take: number) {
+/**
+ * Photos and videos changed before `before` that still have no thumbnail and were never found
+ * undecodable (`thumbFailedAt`), in id order after `afterId` (the daily sweep walks them all).
+ */
+export function mediaMissingThumbs(db: DbClient, before: Date, take: number, afterId: string | null) {
   return db.node.findMany({
-    where: { type: "FILE", kind: { in: [...MEDIA.processedKinds] }, hasThumb: false, missing: false, ...decodable(), updatedAt: { gte: from, lt: to } },
+    where: { type: "FILE", kind: { in: [...MEDIA.processedKinds] }, hasThumb: false, thumbFailedAt: null, missing: false, ...decodable(), updatedAt: { lt: before }, ...(afterId ? { id: { gt: afterId } } : {}) },
     select: { id: true },
-    orderBy: { updatedAt: "asc" },
+    orderBy: { id: "asc" },
     take,
   });
 }

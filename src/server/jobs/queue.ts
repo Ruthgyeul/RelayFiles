@@ -46,15 +46,17 @@ function mediaQueue(): Queue<MediaJob> {
 
 /**
  * Asks the worker to (re)build thumbnails and metadata-stripped copies. A pending job for the
- * same node is reused. Never fails the caller: without Redis the files simply have no
- * thumbnail until `npm run media:backfill` runs.
+ * same node is reused. Never fails the caller: without Redis the files have no thumbnail until
+ * the daily sweep (jobs/sweep.ts) queues them again. Returns whether the jobs were queued.
  */
-export async function enqueueMedia(nodeIds: readonly string[]): Promise<void> {
-  if (nodeIds.length === 0) return;
+export async function enqueueMedia(nodeIds: readonly string[]): Promise<boolean> {
+  if (nodeIds.length === 0) return true;
   try {
     await mediaQueue().addBulk(nodeIds.map((nodeId) => ({ name: "process", data: { nodeId }, opts: { jobId: nodeId } })));
+    return true;
   } catch (error) {
     logger.warn("media jobs not queued", { error, count: nodeIds.length });
+    return false;
   }
 }
 
@@ -71,7 +73,7 @@ export interface MediaCandidate {
  * Queues generated files for the rows that need them. A file still waiting for its virus scan
  * gets them once the scan found it clean (scan.service.ts).
  */
-export function queueMediaFor(rows: readonly MediaCandidate[]): Promise<void> {
+export function queueMediaFor(rows: readonly MediaCandidate[]): Promise<boolean> {
   return enqueueMedia(rows.filter((row) => row.type === "FILE" && !row.missing && row.scanState !== "PENDING" && isProcessedKind(row.kind)).map((row) => row.id));
 }
 
@@ -94,13 +96,18 @@ export async function enqueueTranscode(nodeId: string): Promise<void> {
   }
 }
 
-/** Queues virus scans (one pending job per file). A file stays PENDING (not shared) until its scan ran. */
-export async function enqueueScan(nodeIds: readonly string[]): Promise<void> {
-  if (nodeIds.length === 0) return;
+/**
+ * Queues virus scans (one pending job per file). A file stays PENDING (not shared) until its scan
+ * ran. Never fails the caller; returns whether the jobs were queued.
+ */
+export async function enqueueScan(nodeIds: readonly string[]): Promise<boolean> {
+  if (nodeIds.length === 0) return true;
   try {
     await mediaQueue().addBulk(nodeIds.map((nodeId) => ({ name: "scan", data: { nodeId, task: "scan" as const }, opts: { jobId: `scan-${nodeId}` } })));
+    return true;
   } catch (error) {
     logger.warn("scan jobs not queued", { error, count: nodeIds.length });
+    return false;
   }
 }
 
