@@ -2,8 +2,9 @@
 -- linked), now kept by the database too: an item's parent is a folder of the same account, and
 -- an upload link, a folder rule or a collection item only points at items of its own account.
 -- Composite foreign keys would need Prisma relations on (id, accountId); triggers keep
--- schema.prisma as it is, and CI's migrate diff ignores them. They run AFTER each statement's
--- rows (a copy inserts a tree in one statement, children possibly before their parents).
+-- schema.prisma as it is, and CI's migrate diff ignores them. Statement-level triggers check
+-- each inserted or updated set once (a copy inserts a tree in one statement, children possibly
+-- before their parents).
 DO $$
 BEGIN
   IF EXISTS (SELECT 1 FROM "Node" c JOIN "Node" p ON p."id" = c."parentId" WHERE p."accountId" <> c."accountId" OR p."type" <> 'FOLDER') THEN
@@ -20,17 +21,44 @@ BEGIN
 END $$;
 
 CREATE FUNCTION "relayfiles_node_in_parent_account"() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  invalid_id text;
 BEGIN
-  IF NEW."parentId" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "Node" WHERE "id" = NEW."parentId" AND "accountId" = NEW."accountId" AND "type" = 'FOLDER') THEN
-    RAISE EXCEPTION 'Node % must be inside a folder of its own account', NEW."id" USING ERRCODE = 'check_violation';
+  IF TG_OP = 'INSERT' THEN
+    SELECT n."id" INTO invalid_id
+    FROM new_rows n
+    LEFT JOIN "Node" p ON p."id" = n."parentId" AND p."accountId" = n."accountId" AND p."type" = 'FOLDER'
+    WHERE n."parentId" IS NOT NULL AND p."id" IS NULL
+    LIMIT 1;
+  ELSE
+    SELECT n."id" INTO invalid_id
+    FROM new_rows n
+    JOIN old_rows o USING ("id")
+    LEFT JOIN "Node" p ON p."id" = n."parentId" AND p."accountId" = n."accountId" AND p."type" = 'FOLDER'
+    WHERE (n."parentId" IS DISTINCT FROM o."parentId" OR n."accountId" IS DISTINCT FROM o."accountId" OR n."type" IS DISTINCT FROM o."type")
+      AND n."parentId" IS NOT NULL AND p."id" IS NULL
+    LIMIT 1;
   END IF;
-  IF TG_OP = 'UPDATE' AND NEW."accountId" <> OLD."accountId" AND EXISTS (SELECT 1 FROM "Node" WHERE "parentId" = NEW."id" AND "accountId" <> NEW."accountId") THEN
-    RAISE EXCEPTION 'Node % has items of another account inside', NEW."id" USING ERRCODE = 'check_violation';
+  IF invalid_id IS NOT NULL THEN
+    RAISE EXCEPTION 'Node % must be inside a folder of its own account', invalid_id USING ERRCODE = 'check_violation';
+  END IF;
+  IF TG_OP = 'UPDATE' THEN
+    SELECT n."id" INTO invalid_id
+    FROM new_rows n
+    JOIN old_rows o USING ("id")
+    WHERE n."accountId" <> o."accountId"
+      AND EXISTS (SELECT 1 FROM "Node" c WHERE c."parentId" = n."id" AND c."accountId" <> n."accountId")
+    LIMIT 1;
+    IF invalid_id IS NOT NULL THEN
+      RAISE EXCEPTION 'Node % has items of another account inside', invalid_id USING ERRCODE = 'check_violation';
+    END IF;
   END IF;
   RETURN NULL;
 END $$;
-CREATE TRIGGER "Node_in_parent_account" AFTER INSERT OR UPDATE OF "parentId", "accountId", "type" ON "Node"
-  FOR EACH ROW EXECUTE FUNCTION "relayfiles_node_in_parent_account"();
+CREATE TRIGGER "Node_in_parent_account_insert" AFTER INSERT ON "Node"
+  REFERENCING NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION "relayfiles_node_in_parent_account"();
+CREATE TRIGGER "Node_in_parent_account_update" AFTER UPDATE ON "Node"
+  REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows FOR EACH STATEMENT EXECUTE FUNCTION "relayfiles_node_in_parent_account"();
 
 -- Same rule for the rows that point at a folder of the account: upload links and folder rules.
 CREATE FUNCTION "relayfiles_folder_of_account"() RETURNS trigger LANGUAGE plpgsql AS $$
