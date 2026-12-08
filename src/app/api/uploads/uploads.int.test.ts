@@ -281,9 +281,10 @@ describe("uploads", () => {
     const push = UndoStack.prototype.push;
     // The first try is rolled back after the file reached its folder, as a deadlock with a
     // concurrent move would: the bytes go back to the upload area and the next try places them.
-    vi.spyOn(UndoStack.prototype, "push").mockImplementationOnce(function (this: UndoStack, label, run) {
+    let conflicts = 1;
+    vi.spyOn(UndoStack.prototype, "push").mockImplementation(function (this: UndoStack, label, run) {
       push.call(this, label, run);
-      throw itemsChanging();
+      if (label === "return placed file" && conflicts-- > 0) throw itemsChanging();
     });
     let uploadId: string;
     try {
