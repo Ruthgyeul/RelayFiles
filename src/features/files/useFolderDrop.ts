@@ -10,25 +10,33 @@ import { useTransferActions, type UploadTarget } from "@/features/transfers/tran
 import { errorMessage } from "@/shared/lib/api-client";
 import { filesApi } from "@/shared/lib/files-api";
 import { useDragMove } from "@/features/file-list/useDragMove";
+import type { ApplyChange } from "./useOptimisticList";
 
 /**
  * Drag and drop in a folder: items dragged onto a folder (a row, the path bar or "up") move
- * there; files dragged in from the computer upload into the folder they are dropped on.
+ * there (they leave the list at once, `optimistic`, and come back if the move fails); files
+ * dragged in from the computer upload into the folder they are dropped on.
  */
-export function useFolderDrop(folder: NodeItem, uploadTarget: UploadTarget, items: readonly NodeItem[], selected: ReadonlySet<string>, onMoved: () => void) {
+export function useFolderDrop(folder: NodeItem, uploadTarget: UploadTarget, items: readonly NodeItem[], selected: ReadonlySet<string>, onMoved: () => void, optimistic?: ApplyChange) {
   const router = useRouter();
   const { notify } = useShell();
   const transfers = useTransferActions();
 
-  const moveTo = (ids: string[], targetId: string) =>
+  const moveTo = (ids: string[], targetId: string) => {
+    const shown = optimistic?.({ type: "move", ids });
     filesApi
       .transfer(ids, targetId, "move")
       .then((result) => {
+        shown?.done();
         notify(`Moved ${itemCount(result.done)} to ${result.targetName}${result.renamed ? ` · renamed ${result.renamed} to avoid duplicates` : ""}`);
         onMoved();
         router.refresh();
       })
-      .catch((caught: unknown) => notify(errorMessage(caught), ERROR_NOTICE));
+      .catch((caught: unknown) => {
+        shown?.undo();
+        notify(errorMessage(caught), ERROR_NOTICE);
+      });
+  };
   const dropFiles = async (folderId: string, transfer: DataTransfer) => {
     const target = folderId === folder.id ? uploadTarget : { ref: folderId, name: items.find((item) => item.id === folderId)?.name ?? folder.name };
     transfers.upload(await entriesFromDrop(transfer), target);

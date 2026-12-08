@@ -13,20 +13,21 @@ import { favoritesApi } from "@/shared/lib/favorites-api";
 /**
  * What the Favorites page lists: this level's favorites and organizing folders filtered by type
  * and name, or, for a query starting with #, favorites with every tag from all organizing folders.
+ * `listed`: this level's favorites as shown (the view's, with changes not yet confirmed).
  */
-export function useFavoriteItems(view: FavoritesView, filter: FilterKey, query: string, sort: FavoriteSortKey) {
+export function useFavoriteItems(view: FavoritesView, filter: FilterKey, query: string, sort: FavoriteSortKey, listed: readonly TaggedItem[] = view.items) {
   const q = query.trim().toLowerCase();
   const { tagMode, wanted, results, error: searchError } = useTagSearch(query, favoritesApi.searchTags, view);
   const counts = useMemo(() => {
-    const count = (key: FilterKey) => view.items.filter((item) => matchesFilter(item, key)).length + (key === "all" || key === "folder" ? view.folders.length : 0);
+    const count = (key: FilterKey) => listed.filter((item) => matchesFilter(item, key)).length + (key === "all" || key === "folder" ? view.folders.length : 0);
     return Object.fromEntries(FILTER_KEYS.map((key) => [key, count(key)])) as Record<FilterKey, number>;
-  }, [view.items, view.folders]);
+  }, [listed, view.folders]);
   const items: TaggedItem[] = useMemo(() => {
     const source = tagMode
       ? results.filter((item) => hasAllTags(item.tags, wanted) && matchesFilter(item, filter))
-      : view.items.filter((item) => matchesFilter(item, filter) && (!q || item.name.toLowerCase().includes(q)));
+      : listed.filter((item) => matchesFilter(item, filter) && (!q || item.name.toLowerCase().includes(q)));
     return sortFavorites(source.map(toSortable), sort).map((entry) => entry.item);
-  }, [tagMode, results, wanted, filter, view.items, q, sort]);
+  }, [tagMode, results, wanted, filter, listed, q, sort]);
   const folders = useMemo(() => visibleFavoriteFolders(view.folders, { query: q, filter, tagMode, sort }), [view.folders, q, filter, tagMode, sort]);
   return { items, folders, counts, tagMode, wanted, q, searchError };
 }

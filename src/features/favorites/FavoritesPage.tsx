@@ -16,6 +16,7 @@ import { ToolButton, Toolbar, type SortOptions } from "@/features/file-list/Tool
 import { useFileSearch } from "@/features/files/useFileSearch";
 import { useFileShortcuts } from "@/features/files/useFileShortcuts";
 import { useListPage } from "@/features/files/useListPage";
+import { useOptimisticList, type ApplyChange } from "@/features/files/useOptimisticList";
 import { useViewPrefs, type ViewPrefs } from "@/features/file-list/usePrefs";
 import { favoriteFolderHref, favoritesHref, folderHref, sharePageHref } from "@/shared/lib/routes";
 import { favoriteFolderMenu, favoriteItemMenu } from "./favorite-menu";
@@ -48,8 +49,11 @@ export function FavoritesPage({ view, isAdmin, initialView }: Props) {
   const [menu, setMenu] = useState<Menu | null>(null);
   const title = view.folder?.name ?? "Favorites";
 
-  const { items, folders, counts, tagMode, wanted, q, searchError } = useFavoriteItems(view, search.filter, search.query, prefs.sort);
-  const { router, selection, linkOf, media, files, copyText, copyLink, propertiesFor, setPropertiesFor, refresh } = useListPage({ items, title, isAdmin, initialView });
+  const shown = useOptimisticList(view.items, { moveRemoves: false }, view);
+  // Taken out of Favorites: the item leaves this list.
+  const optimistic: ApplyChange = (change) => shown.apply(change.type === "favorite" && !change.favorite ? { type: "remove", ids: change.ids } : change);
+  const { items, folders, counts, tagMode, wanted, q, searchError } = useFavoriteItems(view, search.filter, search.query, prefs.sort, shown.items);
+  const { router, selection, linkOf, media, files, copyText, copyLink, propertiesFor, setPropertiesFor, refresh } = useListPage({ items, title, isAdmin, initialView, optimistic });
   const favorites = useFavoriteDialogs({ view, onChanged: selection.clear });
   const byId = new Map(items.map((item) => [item.id, item]));
   const withListed = (run: (item: TaggedItem) => void) => (listed: { id: string }) => {

@@ -33,7 +33,9 @@ test("deletes an item forever from Recently deleted", async ({ page }) => {
   await openFiles(page);
   await newFolder(page, "Old");
   await itemMenu(page, "Old", "Delete");
+  const deletion = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/nodes/delete" && response.request().method() === "POST");
   await page.getByRole("dialog", { name: 'Delete "Old"?' }).getByRole("button", { name: "Delete" }).click();
+  expect((await deletion).ok()).toBe(true);
   await expect.poll(() => names(page)).toEqual([]);
 
   await page.goto("/files/deleted");
@@ -60,7 +62,9 @@ test("restores all, or selects some and empties the rest", async ({ page }) => {
   for (const name of ["One", "Two", "Three"]) await newFolder(page, name);
   for (const name of ["One", "Two", "Three"]) {
     await itemMenu(page, name, "Delete");
+    const deletion = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/nodes/delete" && response.request().method() === "POST");
     await page.getByRole("dialog", { name: `Delete "${name}"?` }).getByRole("button", { name: "Delete" }).click();
+    expect((await deletion).ok()).toBe(true);
     await expect.poll(() => names(page)).not.toContain(name);
   }
 

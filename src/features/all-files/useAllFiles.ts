@@ -84,6 +84,8 @@ export function useAllFiles(initial: AllFilesPage, request: AllFilesRequest) {
 
   return {
     items: first ? [...first.items, ...(extra?.items ?? [])] : [],
+    /** The first page shown (a new one after every refresh, once it has arrived). */
+    page: first,
     counts: first?.counts ?? null,
     loading: key !== DEFAULT_KEY && fetched.status === "loading",
     error: key !== DEFAULT_KEY ? fetched.error : null,

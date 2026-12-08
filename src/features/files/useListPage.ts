@@ -9,6 +9,7 @@ import { shareUrl } from "@/shared/lib/routes";
 import { useCopyLink } from "./useCopyLink";
 import { useFileDialogs } from "./useFileDialogs";
 import { useFileMedia } from "./useFileMedia";
+import type { ApplyChange } from "./useOptimisticList";
 import { useSelection } from "@/shared/hooks/useSelection";
 
 interface ListPageOptions<T extends NodeItem> {
@@ -19,12 +20,14 @@ interface ListPageOptions<T extends NodeItem> {
   isAdmin: boolean;
   /** A file to open in the viewer right away (global search `?view=`). */
   initialView?: string;
+  /** Shows changes on the list before the server confirms them (useOptimisticList). */
+  optimistic?: ApplyChange;
 }
 
 /**
  * What the File Manager and Favorites share around their list: the page title, selection, the viewer, the file dialogs, link copying, Properties and Refresh.
  */
-export function useListPage<T extends NodeItem>({ items, title, isAdmin, initialView }: ListPageOptions<T>) {
+export function useListPage<T extends NodeItem>({ items, title, isAdmin, initialView, optimistic }: ListPageOptions<T>) {
   const router = useRouter();
   const { notify, activeAccount, config } = useShell();
   usePageTitle(title);
@@ -32,7 +35,7 @@ export function useListPage<T extends NodeItem>({ items, title, isAdmin, initial
   const selection = useSelection(items);
   const linkOf = (linkId: string) => shareUrl(config.publicUrl, linkId);
   const media = useFileMedia(items, title, initialView);
-  const files = useFileDialogs({ isAdmin, accountDeletesAt: activeAccount?.deletesAt ?? null, linkOf, onChanged: selection.clear });
+  const files = useFileDialogs({ isAdmin, accountDeletesAt: activeAccount?.deletesAt ?? null, linkOf, onChanged: selection.clear, optimistic });
   const { copyText, copyLink } = useCopyLink();
   const refresh = () => {
     router.refresh();

@@ -170,6 +170,10 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 - CSP reports, password guesses, live conversions and zip checks are bounded
 - Deployment: the databases are isolated, the app trusts only its proxy, host secrets stay out of the app, and maintenance mode stays on after a failed release
 
+### Changed
+
+- Deleting, moving, renaming and adding to or removing from Favorites show in the File Manager, All Files and Favorites at once instead of after the page reloads its list; a delete, move or favorite the server refuses comes back with the error
+
 ## [1.5.0] - 2026-10-31
 
 The first version recorded here. It holds everything built before this file existed: the file manager with folders, tags and search, resumable uploads (tus), upload-only links, share links with passwords and download limits, the media viewer with thumbnails and on-the-fly video conversion, metadata-stripped copies for public links, admin pages with live server metrics, several storage volumes with moves and `storage:fsck`, the public Status page and personal API tokens.

@@ -19,6 +19,7 @@ import type { MoveRequest } from "./MoveDialog";
 import type { SettingsRequest } from "./SettingsDialog";
 import type { TagsRequest } from "./TagsDialog";
 import { undoDelete } from "./undo-delete";
+import type { ApplyChange } from "./useOptimisticList";
 
 /** Loaded when first opened: the dialogs are not part of the list's first load. */
 const ActivityDialog = lazy(() => import("./ActivityDialog").then((module) => ({ default: module.ActivityDialog })));
@@ -33,6 +34,8 @@ interface Context {
   linkOf: (linkId: string) => string;
   /** Called after any change so the page reloads its data and clears the selection. */
   onChanged: () => void;
+  /** Shows renames, deletes, moves and favorites on the list before the server confirms them. */
+  optimistic?: ApplyChange;
 }
 
 
@@ -40,7 +43,7 @@ interface Context {
  * State and dialogs for file operations: rename, move/copy, delete, tags, share settings,
  * new link, activity, upload links and the admin download pause. Returns the openers and the dialogs.
  */
-export function useFileDialogs({ isAdmin, accountDeletesAt, linkOf, onChanged }: Context) {
+export function useFileDialogs({ isAdmin, accountDeletesAt, linkOf, onChanged, optimistic }: Context) {
   const router = useRouter();
   const { notify, config } = useShell();
   const [rename, setRename] = useState<{ item: NodeItem; error?: string } | null>(null);
@@ -77,11 +80,14 @@ export function useFileDialogs({ isAdmin, accountDeletesAt, linkOf, onChanged }:
     uploadLinks: (item: NodeItem) => setUploadLinks({ folderId: item.id, name: item.name }),
     /** Adds items to the top of Favorites (`add`) or takes them out; nothing moves on disk. */
     toggleFavorite: async (items: NodeItem[], add: boolean) => {
+      const ids = items.map((item) => item.id);
+      const shown = optimistic?.({ type: "favorite", ids, favorite: add });
       try {
-        const ids = items.map((item) => item.id);
         await (add ? favoritesApi.add(ids) : favoritesApi.remove(ids));
+        shown?.done();
         changed(add ? "Added to favorites" : "Removed from favorites");
       } catch (caught) {
+        shown?.undo();
         notify(errorMessage(caught), ERROR_NOTICE);
       }
     },
@@ -124,6 +130,24 @@ export function useFileDialogs({ isAdmin, accountDeletesAt, linkOf, onChanged }:
     }
   };
 
+  const removeItems = async (items: NodeItem[]) => {
+    const { deleted, trashIds } = await filesApi.remove(items.map((item) => item.id));
+    notify(deleted === 1 ? "Deleted" : `${deleted} items deleted`, { action: undoDelete(trashIds, { notify, done: () => router.refresh() }) });
+    changed();
+  };
+  // With a list to show it on: the items leave at once and the dialog closes; they come back if the delete fails.
+  const removeNow = async (items: NodeItem[], apply: ApplyChange) => {
+    const shown = apply({ type: "remove", ids: items.map((item) => item.id) });
+    setRemove(null);
+    try {
+      await removeItems(items);
+      shown.done();
+    } catch (caught) {
+      shown.undo();
+      notify(errorMessage(caught), ERROR_NOTICE);
+    }
+  };
+
   const removal = remove ? deleteText(remove, config.trashRetentionHours) : null;
   const dialogs: ReactNode = (
     <Suspense fallback={null}>
@@ -146,6 +170,7 @@ export function useFileDialogs({ isAdmin, accountDeletesAt, linkOf, onChanged }:
             filesApi
               .rename(rename.item.id, value)
               .then(() => {
+                optimistic?.({ type: "rename", id: rename.item.id, name: value }).done();
                 setRename(null);
                 changed("Renamed");
               })
@@ -153,7 +178,16 @@ export function useFileDialogs({ isAdmin, accountDeletesAt, linkOf, onChanged }:
           }}
         />
       )}
-      {move && <MoveDialog request={move} onClose={() => setMove(null)} onDone={(message) => changed(message)} />}
+      {move && (
+        <MoveDialog
+          request={move}
+          onClose={() => setMove(null)}
+          onDone={(message) => {
+            if (move.mode === "move") optimistic?.({ type: "move", ids: move.ids }).done();
+            changed(message);
+          }}
+        />
+      )}
       <ConfirmDialog
         open={remove !== null}
         tone="danger"
@@ -163,13 +197,7 @@ export function useFileDialogs({ isAdmin, accountDeletesAt, linkOf, onChanged }:
         confirmLabel="Delete"
         busy={busy}
         onCancel={() => setRemove(null)}
-        onConfirm={() =>
-          void run(async () => {
-            const { deleted, trashIds } = await filesApi.remove(remove!.map((item) => item.id));
-            notify(deleted === 1 ? "Deleted" : `${deleted} items deleted`, { action: undoDelete(trashIds, { notify, done: () => router.refresh() }) });
-            changed();
-          }, () => setRemove(null))
-        }
+        onConfirm={() => (optimistic ? void removeNow(remove!, optimistic) : void run(() => removeItems(remove!), () => setRemove(null)))}
       />
       {tags && (
         <TagsDialog
