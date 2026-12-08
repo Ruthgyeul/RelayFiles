@@ -27,7 +27,7 @@ export default function manifest(): MetadataRoute.Manifest {
       action: SHARE_TARGET.action,
       method: "POST",
       enctype: "multipart/form-data",
-      params: { files: [{ name: SHARE_TARGET.filesField, accept: ["*/*"] }] },
+      params: { title: SHARE_TARGET.titleField, text: SHARE_TARGET.textField, url: SHARE_TARGET.urlField, files: [{ name: SHARE_TARGET.filesField, accept: ["*/*"] }] },
     },
   };
 }

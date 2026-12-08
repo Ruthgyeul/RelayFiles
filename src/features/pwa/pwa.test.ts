@@ -14,6 +14,9 @@ describe("public/sw.js", () => {
     expect(constant("SHARE_ACTION")).toBe(JSON.stringify(SHARE_TARGET.action));
     expect(constant("SHARE_PAGE")).toBe(JSON.stringify(SHARE_TARGET.page));
     expect(constant("FILES_FIELD")).toBe(JSON.stringify(SHARE_TARGET.filesField));
+    expect(constant("TITLE_FIELD")).toBe(JSON.stringify(SHARE_TARGET.titleField));
+    expect(constant("TEXT_FIELD")).toBe(JSON.stringify(SHARE_TARGET.textField));
+    expect(constant("URL_FIELD")).toBe(JSON.stringify(SHARE_TARGET.urlField));
     expect(Number(constant("HOLD_MS"))).toBe(SHARE_TARGET.holdMs);
   });
 

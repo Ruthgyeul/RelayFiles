@@ -1,5 +1,6 @@
 "use client";
 
+import { useItemTouch } from "@/features/file-list/useItemTouch";
 import { memo } from "react";
 import { CLOCK_TICK_MS, FILES } from "@/config/policy";
 import { formatClock, formatDateTime } from "@/domain/format";
@@ -78,17 +79,19 @@ interface RowActions {
  * FileList passes props that keep their identity while the item and its state are the same
  * (`useStableRowProps`), so selecting one row does not render the others again.
  */
-export const NodeRow = memo(function NodeRow({ item, parentPath, parentVisibility, selected, onToggle, onPrimary, onPreview, onMenu, onTag, menuOpen, drag, drop, dropOver, lazy, onOpen, onDownload }: ItemProps & RowActions) {
+export const NodeRow = memo(function NodeRow({ item, parentPath, parentVisibility, selected, selecting, onToggle, onPrimary, onPreview, onMenu, onTag, menuOpen, drag, drop, dropOver, lazy, onOpen, onDownload }: ItemProps & RowActions) {
   const kind = kindOf(item);
+  const touchSelect = useItemTouch(selecting === true, () => onToggle(false));
   const folder = item.type === "folder";
   const preview = previewKindOf(item.type, item.kind);
   return (
     <div
       {...drag}
       {...drop}
+      {...touchSelect}
       data-item={item.name}
       className={cn(
-        "relative flex flex-col gap-2.5 px-4 py-3 -outline-offset-2",
+        "relative flex flex-col gap-2.5 px-4 py-3 -outline-offset-2 [-webkit-touch-callout:none]",
         dropOver ? "bg-accent-soft outline-2 outline-accent-hi outline-dashed" : "bg-card",
         lazy && "[content-visibility:auto]",
       )}

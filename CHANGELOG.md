@@ -6,6 +6,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Added
 
+- Phones and tablets: hold a file or folder to select it (then taps select too), swipe in the photo viewer for the next or previous picture or down to close, share links through the system share sheet, and links shared to the installed app are saved as `.url` files
 - Integrity check: the worker reads stored files again every night (`SCRUB_CRON`, a slice at a time, least recently checked first) and compares them with the checksum recorded at upload. Damaged files get a DAMAGED badge, the Server page and `/metrics` count them, and owners with notifications on are alerted; `npm run storage:scrub` runs it by hand. Stored bytes and checksums are never changed
 - Folder covers in grid view: a folder card shows the thumbnail of a photo or video inside it (the first one uploaded, up to three levels down) with a folder badge in the corner, instead of the plain folder icon, in folders, search, Favorites, Shared by me and share pages (visitors only see covers from files they can open)
 - Choose a folder's cover: "Set as folder cover" on a photo or video, "Automatic cover" to go back to the first upload, or "Show folder icon" to keep the plain icon; the choice carries over to copies and survives a restore from Recently deleted

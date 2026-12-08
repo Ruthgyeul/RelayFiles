@@ -189,6 +189,12 @@ export const SHARE_TARGET = {
   page: "/share-target",
   /** Form field of the shared files (manifest share_target.params.files.name). */
   filesField: "files",
+  /** Form fields of a shared link (manifest share_target.params title, text, url): saved as a .url file. */
+  titleField: "title",
+  textField: "text",
+  urlField: "url",
+  /** A shared link's file name (its page title, else its host) is cut to this many characters. */
+  linkNameChars: 80,
   /** The service worker drops shared files no page has picked up after this long (browsers stop an idle worker after 5 minutes). */
   holdMs: 3 * 60_000,
   /** The page stops waiting for the service worker's answer after this long. */
