@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { withParams } from "@/domain/list-query";
 import { openViewerEntry, updateViewerEntry, viewerEntryOf } from "./viewer-history";
 import { TRANSFERS } from "@/config/policy";
@@ -31,27 +31,30 @@ const toViewerItem = (item: Item): ViewerItem => ({
 export function useFileMedia(listed: Item[], folderName: string, initialView?: string) {
   const { notify } = useShell();
   const transfers = useTransferActions();
-  const files = listed.filter((item) => item.type === "file");
+  const files = useMemo(() => listed.filter((item) => item.type === "file"), [listed]);
   const [viewing, setViewing] = useState<string | null>(() => (initialView && files.some((item) => item.id === initialView) ? initialView : null));
   // The `?view=` link only opens the viewer once; closing it leaves the folder URL (search and sort kept).
   useEffect(() => {
     if (initialView) window.history.replaceState(null, "", `${window.location.pathname}${withParams(window.location.search, { view: null })}`);
   }, [initialView]);
 
-  const listedIds = new Set(files.map((item) => item.id));
+  const listedIds = useRef(new Set(files.map((item) => item.id)));
+  useLayoutEffect(() => {
+    listedIds.current = new Set(files.map((item) => item.id));
+  }, [files]);
   // The viewer has its own history entry: the back button (or a phone's back gesture) closes it
   // instead of leaving the page, and forward opens it again. `pushed`: the entry this page pushed
   // is the current one (a router refresh may rewrite its state, so it is not read back from there).
   const pushed = useRef(false);
   useEffect(() => {
-    const onPop = () => {
-      const id = viewerEntryOf(window.history.state);
+    const onPop = (event: PopStateEvent) => {
+      const id = viewerEntryOf(event.state);
       pushed.current = id !== null;
-      setViewing(id !== null && listedIds.has(id) ? id : null);
+      setViewing(id !== null && listedIds.current.has(id) ? id : null);
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  });
+  }, []);
   const open = (id: string) => {
     if (viewing === null) {
       openViewerEntry(id);
@@ -61,8 +64,12 @@ export function useFileMedia(listed: Item[], folderName: string, initialView?: s
   };
   // Back to the entry before the viewer (popstate closes it), or just close when there is none.
   const close = () => {
-    if (pushed.current) window.history.back();
-    else setViewing(null);
+    if (pushed.current) {
+      pushed.current = false;
+      window.history.back();
+    } else {
+      setViewing(null);
+    }
   };
 
   const total = (items: Item[]) => items.reduce((sum, item) => sum + Number(item.size), 0);
