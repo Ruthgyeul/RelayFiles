@@ -30,6 +30,16 @@ const CHROME = 4 * 10 + 20;
 const EDGE = 12;
 const GAP = 4;
 const MIN_EDGE = 8;
+/** The menu's minimum width (Menu size "md": min-w-[200px]). */
+export const MENU_MIN_WIDTH = 200;
+
+/**
+ * The rect a menu opened at a point (right-click) is placed against: the menu opens to the right
+ * of the pointer and below it, moved left when it would leave the viewport.
+ */
+export function pointRect(x: number, y: number, viewportWidth: number): Rect {
+  return { top: y, bottom: y, right: Math.min(viewportWidth, x + MENU_MIN_WIDTH) };
+}
 
 export function menuPlace(rect: Rect, itemCount: number, viewport: Viewport): Placement {
   const { width, height } = viewport;

@@ -1,5 +1,6 @@
 "use client";
 
+import { openAtPointer } from "@/features/file-list/context-menu";
 import { memo } from "react";
 import { CLOCK_TICK_MS, FILES } from "@/config/policy";
 import { formatClock, formatDateTime } from "@/domain/format";
@@ -78,7 +79,7 @@ interface RowActions {
  * FileList passes props that keep their identity while the item and its state are the same
  * (`useStableRowProps`), so selecting one row does not render the others again.
  */
-export const NodeRow = memo(function NodeRow({ item, parentPath, parentVisibility, selected, onToggle, onPrimary, onPreview, onMenu, onTag, menuOpen, drag, drop, dropOver, lazy, onOpen, onDownload }: ItemProps & RowActions) {
+export const NodeRow = memo(function NodeRow({ item, parentPath, parentVisibility, selected, onToggle, onPrimary, onPreview, onMenu, onMenuAt, onTag, menuOpen, drag, drop, dropOver, lazy, onOpen, onDownload }: ItemProps & RowActions) {
   const kind = kindOf(item);
   const folder = item.type === "folder";
   const preview = previewKindOf(item.type, item.kind);
@@ -86,6 +87,7 @@ export const NodeRow = memo(function NodeRow({ item, parentPath, parentVisibilit
     <div
       {...drag}
       {...drop}
+      onContextMenu={onMenuAt && ((event) => openAtPointer(event, onMenuAt))}
       data-item={item.name}
       className={cn(
         "relative flex flex-col gap-2.5 px-4 py-3 -outline-offset-2",

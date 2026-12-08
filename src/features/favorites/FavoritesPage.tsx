@@ -4,9 +4,10 @@ import { useState } from "react";
 import type { FavoritesView } from "@/contracts/favorites";
 import type { TaggedItem } from "@/contracts/nodes";
 import { FAVORITE_SORT_KEYS, FAVORITE_SORT_OPTION_LABEL, FAVORITE_SORT_SHORT_LABEL, type FavoriteSortKey } from "@/domain/favorites";
+import { pointRect } from "@/domain/menu";
 import { itemsLabel } from "@/domain/trash";
 import { emptyTitle, itemCount } from "@/domain/tree";
-import { ActionMenu, anchorOf, type AnchorRect } from "@/shared/ui/ActionMenu";
+import { ActionMenu, anchorOf, type AnchorRect, type MenuEntry } from "@/shared/ui/ActionMenu";
 import { FileList } from "@/features/files/FileList";
 import { ListChrome } from "@/features/files/ListChrome";
 import type { ItemProps } from "@/features/files/item-props";
@@ -35,7 +36,8 @@ interface Props {
   initialView?: string;
 }
 
-type Menu = { kind: "item" | "folder"; id: string; anchor: AnchorRect };
+/** An item's menu, an organizing folder's, or the selection's (right-click on one of several selected items). */
+type Menu = { kind: "item" | "folder" | "selection"; id: string; anchor: AnchorRect };
 
 /**
  * Favorites: items listed where they are (opening, sharing and renaming act on the item
@@ -82,7 +84,18 @@ export function FavoritesPage({ view, isAdmin, initialView }: Props) {
       properties: (target) => setPropertiesFor(target.id),
       cover: (folderId, setting, done) => void files.open.setCover(folderId, setting, done),
     });
-  const menuItem = menu?.kind === "item" ? byId.get(menu.id) : undefined;
+  const selected = selection.items;
+  const onSelection = {
+    move: () => favorites.open.move({ nodeIds: selected.map((item) => item.id), folderIds: [], label: itemsLabel(selected) }),
+    unfavorite: () => void files.open.toggleFavorite(selected, false),
+    remove: () => favorites.open.remove(selected),
+  };
+  const selectionEntries: MenuEntry[] = [
+    { label: "Move in favorites", icon: "arrow-bend-up-right", onSelect: onSelection.move },
+    { label: "Remove from favorites", icon: "star", onSelect: onSelection.unfavorite },
+    { label: "Delete", icon: "trash", danger: true, separator: true, onSelect: onSelection.remove },
+  ];
+  const menuItem = menu?.kind === "item" || menu?.kind === "selection" ? byId.get(menu.id) : undefined;
   const menuFolder = menu?.kind === "folder" ? view.folders.find((folder) => folder.id === menu.id) : undefined;
 
   const itemProps = (listed: { id: string }): ItemProps => {
@@ -96,13 +109,13 @@ export function FavoritesPage({ view, isAdmin, initialView }: Props) {
       onPrimary: () => openItem(item),
       onPreview: () => media.preview(item),
       onMenu: (anchor) => toggleMenu({ kind: "item", id: item.id, anchor: anchorOf(anchor) }),
+      onMenuAt: (point) => setMenu({ kind: selection.has(item.id) && selected.length > 1 ? "selection" : "item", id: item.id, anchor: pointRect(point.x, point.y, window.innerWidth) }),
       onTag: changed(search.searchTag),
       menuOpen: menu?.kind === "item" && menu.id === item.id,
     };
   };
   const folderProps = (id: string) => ({ menuOpen: menu?.kind === "folder" && menu.id === id, onMenu: (anchor: HTMLElement) => toggleMenu({ kind: "folder", id, anchor: anchorOf(anchor) }) });
 
-  const selected = selection.items;
   const count = view.folders.length + view.items.length;
   const searching = tagMode || q !== "" || search.filter !== "all";
   return (
@@ -118,9 +131,9 @@ export function FavoritesPage({ view, isAdmin, initialView }: Props) {
         onToggleAll={selection.toggleAll}
         selectionActions={
           <>
-            <ToolButton icon="arrow-bend-up-right" label="Move" title="Move in favorites" onClick={() => favorites.open.move({ nodeIds: selected.map((item) => item.id), folderIds: [], label: itemsLabel(selected) })} />
-            <ToolButton icon="star" label="Remove" title="Remove from favorites" onClick={() => void files.open.toggleFavorite(selected, false)} />
-            <ToolButton icon="trash" label="Delete" danger onClick={() => favorites.open.remove(selected)} />
+            <ToolButton icon="arrow-bend-up-right" label="Move" title="Move in favorites" onClick={onSelection.move} />
+            <ToolButton icon="star" label="Remove" title="Remove from favorites" onClick={onSelection.unfavorite} />
+            <ToolButton icon="trash" label="Delete" danger onClick={onSelection.remove} />
           </>
         }
         folderActions={<ToolButton icon="folder-plus" label="New folder" onClick={favorites.open.newFolder} />}
@@ -161,9 +174,11 @@ export function FavoritesPage({ view, isAdmin, initialView }: Props) {
       {menu && (menuItem || menuFolder) && (
         <ActionMenu
           anchor={menu.anchor}
-          label={`Actions for ${menuItem?.name ?? menuFolder?.name ?? ""}`}
+          label={menu.kind === "selection" ? `Actions for ${itemsLabel(selected)}` : `Actions for ${menuItem?.name ?? menuFolder?.name ?? ""}`}
           entries={
-            menuItem
+            menu.kind === "selection"
+              ? selectionEntries
+              : menuItem
               ? itemMenu(menuItem)
               : favoriteFolderMenu(menuFolder!, {
                   open: (folder) => router.push(favoritesHref(folder.id)),

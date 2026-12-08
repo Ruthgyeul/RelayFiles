@@ -2,6 +2,7 @@ import type { DragEvent } from "react";
 import type { NodeItem } from "@/contracts/nodes";
 import { formatSize } from "@/domain/format";
 import { itemCount } from "@/domain/tree";
+import type { MenuPoint } from "@/features/file-list/context-menu";
 import type { DropTargetProps } from "@/features/file-list/useDragMove";
 
 /** What a row or card of the File Manager list gets for one item. */
@@ -17,6 +18,8 @@ export interface ItemProps {
   /** Opens a file in the viewer (thumbnails, "Open viewer"). */
   onPreview: () => void;
   onMenu: (anchor: HTMLElement) => void;
+  /** Right-click on the item: its menu (or the selection's) at the pointer. */
+  onMenuAt?: (point: MenuPoint) => void;
   onTag: (tag: string) => void;
   menuOpen: boolean;
   /** Drag source props (desktop drag-to-move). */
@@ -36,8 +39,8 @@ export interface ItemProps {
 export type CardProps = Omit<ItemProps, "parentVisibility" | "onTag">;
 
 export function cardProps(props: ItemProps): CardProps {
-  const { item, parentPath, selected, onToggle, onPrimary, onPreview, onMenu, menuOpen, drag, drop, dropOver, lazy } = props;
-  return { item, parentPath, selected, onToggle, onPrimary, onPreview, onMenu, menuOpen, drag, drop, dropOver, lazy };
+  const { item, parentPath, selected, onToggle, onPrimary, onPreview, onMenu, onMenuAt, menuOpen, drag, drop, dropOver, lazy } = props;
+  return { item, parentPath, selected, onToggle, onPrimary, onPreview, onMenu, onMenuAt, menuOpen, drag, drop, dropOver, lazy };
 }
 
 /** "3 items" for folders, the size for files, prefixed with the folder path in tag search. */
