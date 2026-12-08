@@ -25,6 +25,11 @@ export async function moveIntoPlace(layout: VolumeLayout, tempPath: string, loca
   await renameNoReplacePath(tempPath, await pathOf(layout, location));
 }
 
+export async function returnToStaging(layout: VolumeLayout, location: StorageLocation, tempPath: string): Promise<void> {
+  if (!inUploadArea(layout, tempPath)) throw new Error("Uploads go back to the volume's upload area only.");
+  await renameNoReplacePath(await pathOf(layout, location), tempPath);
+}
+
 export async function linkExisting(layout: VolumeLayout, from: StorageLocation, to: StorageLocation, size: number): Promise<boolean> {
   if (!dedupe()) return false;
   try {

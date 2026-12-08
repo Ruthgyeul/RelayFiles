@@ -80,6 +80,11 @@ export interface StorageDriver {
   /** Moves a finished upload or staged copy from the temp area into place without copying bytes; the folder must exist. */
   moveIntoPlace(tempPath: string, location: StorageLocation): Promise<void>;
   /**
+   * Moves a file {@link moveIntoPlace} put at `location` back to `tempPath` in the temp area (the
+   * undo of a placing transaction that failed), so the same bytes can be placed again.
+   */
+  returnToStaging(location: StorageLocation, tempPath: string): Promise<void>;
+  /**
    * Places a hard link to an existing file of the same account at `to` (deduplication of a
    * re-upload with the same SHA-256). False when that is not possible here (deduplication off,
    * the file is gone or has another size, no hard links): the caller then places its own bytes.
