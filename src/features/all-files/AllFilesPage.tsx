@@ -54,7 +54,7 @@ export function AllFilesPage({ initial, isAdmin, initialView }: Props) {
   const actionsFor = allFilesActions({ dialogs: files.open, folderTools: folderTools.open, media, linkOf, copyLink, onProperties: setPropertiesFor, push: router.push });
   const changed = <T,>(run: (value: T) => void) => (value: T) => (run(value), selection.clear());
   const toggleView = () => setPrefs({ view: prefs.view === "grid" ? "list" : "grid" });
-  useFileShortcuts({ selectAll: selection.selectAll, search: search.openSearch, toggleView, parent: () => router.push(folderHref("root")) });
+  useFileShortcuts({ selectAll: selection.selectAll, search: search.openSearch, toggleView, parent: () => router.push(folderHref("root")), clearSelection: selection.clear });
 
   const tagMode = search.query.trim().startsWith("#");
   const wanted = tagMode ? parseTags(search.query) : [];
