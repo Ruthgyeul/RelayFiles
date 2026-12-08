@@ -30,6 +30,8 @@ export type NotifyEvent =
   | { kind: "link-used-up"; owner: string; item: string; cause: "limit" | "burn"; downloads: number }
   /** The virus scan found malware in a file received through an upload-only link; it was moved to the trash. */
   | { kind: "file-infected"; owner: string; item: string; signature: string }
+  /** The integrity scrub found stored files whose bytes no longer match their checksum (`files`: the first few, `count`: all). */
+  | { kind: "file-corrupt"; files: { owner: string; item: string }[]; count: number }
   /** The worker stopped sending heartbeats (sent by the app, since the worker's notify queue stopped with it). */
   | { kind: "worker-down"; silentMinutes: number }
   | { kind: "worker-back" };
@@ -105,6 +107,20 @@ export function describeEvent(event: NotifyEvent): NotifyText {
         message: `"${clean(event.item)}" received for ${clean(event.owner)} contains ${clean(event.signature)}. It was moved to Recently deleted and can't be restored or shared.`,
         urgent: true,
       };
+    case "file-corrupt": {
+      const listed = event.files.map((file) => `- "${clean(file.item)}" of ${clean(file.owner)}`);
+      const more = event.count - event.files.length;
+      return {
+        title: event.count === 1 ? "Damaged file found" : "Damaged files found",
+        message: [
+          `The integrity check found ${plural(event.count, "file")} whose bytes no longer match the checksum recorded at upload:`,
+          ...listed,
+          ...(more > 0 ? [`and ${more} more`] : []),
+          'Restore them from a backup (docs/runbook.md "손상된 파일").',
+        ].join("\n"),
+        urgent: true,
+      };
+    }
     case "worker-down":
       return {
         title: "Background worker stopped",

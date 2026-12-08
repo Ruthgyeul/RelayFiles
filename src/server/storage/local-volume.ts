@@ -57,6 +57,10 @@ export class LocalVolumeDriver implements StorageDriver {
     return staging.moveIntoPlace(this.layout, tempPath, location);
   }
 
+  returnToStaging(location: StorageLocation, tempPath: string): Promise<void> {
+    return staging.returnToStaging(this.layout, location, tempPath);
+  }
+
   linkExisting(from: StorageLocation, to: StorageLocation, size: number): Promise<boolean> {
     return staging.linkExisting(this.layout, from, to, size);
   }

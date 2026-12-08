@@ -466,6 +466,11 @@
                                 "pending",
                                 "failed"
                               ]
+                            },
+                            "damaged": {
+                              "description": "Files: the integrity check found bytes on disk that no longer match the checksum recorded at upload",
+                              "type": "boolean",
+                              "const": true
                             }
                           },
                           "required": [
@@ -740,6 +745,11 @@
                                   "pending",
                                   "failed"
                                 ]
+                              },
+                              "damaged": {
+                                "description": "Files: the integrity check found bytes on disk that no longer match the checksum recorded at upload",
+                                "type": "boolean",
+                                "const": true
                               }
                             },
                             "required": [
@@ -1119,6 +1129,11 @@
                                 "pending",
                                 "failed"
                               ]
+                            },
+                            "damaged": {
+                              "description": "Files: the integrity check found bytes on disk that no longer match the checksum recorded at upload",
+                              "type": "boolean",
+                              "const": true
                             }
                           },
                           "required": [
@@ -2207,6 +2222,11 @@
                             "pending",
                             "failed"
                           ]
+                        },
+                        "damaged": {
+                          "description": "Files: the integrity check found bytes on disk that no longer match the checksum recorded at upload",
+                          "type": "boolean",
+                          "const": true
                         }
                       },
                       "required": [
@@ -3414,6 +3434,11 @@
                                   "failed"
                                 ]
                               },
+                              "damaged": {
+                                "description": "Files: the integrity check found bytes on disk that no longer match the checksum recorded at upload",
+                                "type": "boolean",
+                                "const": true
+                              },
                               "parentPath": {
                                 "type": "string"
                               },
@@ -3798,6 +3823,11 @@
                                   "pending",
                                   "failed"
                                 ]
+                              },
+                              "damaged": {
+                                "description": "Files: the integrity check found bytes on disk that no longer match the checksum recorded at upload",
+                                "type": "boolean",
+                                "const": true
                               },
                               "parentPath": {
                                 "type": "string"
@@ -4680,6 +4710,11 @@
                               "pending",
                               "failed"
                             ]
+                          },
+                          "damaged": {
+                            "description": "Files: the integrity check found bytes on disk that no longer match the checksum recorded at upload",
+                            "type": "boolean",
+                            "const": true
                           },
                           "parentPath": {
                             "type": "string"

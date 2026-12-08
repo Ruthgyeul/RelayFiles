@@ -1,6 +1,6 @@
 /** Environment group schemas: account policy, background jobs and logs. Assembled in src/config/env.ts. */
 import { z } from "zod";
-import { ACCOUNT, AUTH, DUPLICATES, JOBS, LOGIN, MEDIA, RENUMBER, SCAN, TRANSCODE, WORKER_ROLES } from "../policy";
+import { ACCOUNT, AUTH, DUPLICATES, JOBS, LOGIN, MEDIA, RENUMBER, SCAN, SCRUB, TRANSCODE, WORKER_ROLES } from "../policy";
 import { port, positiveInt, secondsList, wordList } from "./fields";
 
 export const policyEnv = z.object({
@@ -22,6 +22,8 @@ export const policyEnv = z.object({
 
 export const jobsEnv = z.object({
   CLEANUP_CRON: z.string().default(JOBS.cleanupCron),
+  /** Integrity scrub schedule (cron, JOBS_TIMEZONE): reads stored files again and compares their SHA-256. "off" turns it off. */
+  SCRUB_CRON: z.string().default(SCRUB.cron),
   JOBS_TIMEZONE: z.string().default(JOBS.timezone),
   METRICS_SAMPLE_INTERVAL_SEC: positiveInt.default(JOBS.metricsSampleIntervalSec),
   HEALTH_PROBE_INTERVAL_SEC: positiveInt.default(JOBS.healthProbeIntervalSec),
