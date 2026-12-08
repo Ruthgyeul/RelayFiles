@@ -6,7 +6,7 @@ import { db } from "../db/client";
 import { queueNotification } from "../jobs/notify-queue";
 import { logger } from "../logger";
 import { findAccountById } from "../repositories/account.repo";
-import { filesDueForScrub, finishScrubRun, markCorrupt, markVerified, pruneScrubRuns, scrubFileById, startScrubRun, type ScrubFile } from "../repositories/scrub.repo";
+import { filesDueForScrub, finishScrubRun, latestScrubRun, markCorrupt, markVerified, pruneScrubRuns, scrubFileById, startScrubRun, type ScrubFile } from "../repositories/scrub.repo";
 import type { StorageDriver } from "../storage/driver";
 import { sha256Of } from "../storage/hash";
 import { locationOf } from "./node/location";
@@ -102,7 +102,9 @@ class ScrubRunState {
 
 /** Runs the scrub once and records the run (ScrubRun); notifies about files newly found damaged. */
 export async function runScrub(options: ScrubOptions = {}): Promise<ScrubReport> {
+  const previous = await latestScrubRun(db());
   const started = new Date();
+  const before = previous && !previous.complete ? previous.startedAt : started;
   const bytesPerRun = options.bytesPerRun ?? SCRUB.bytesPerRun;
   const deadline = started.getTime() + (options.maxRunMs ?? SCRUB.maxRunMinutes * MS.minute);
   const run = await startScrubRun(db(), started);
@@ -113,7 +115,7 @@ export async function runScrub(options: ScrubOptions = {}): Promise<ScrubReport>
   const unavailable = new Set<string>();
   let stop = false;
   while (!stop) {
-    const batch = await filesDueForScrub(db(), { before: started, accountId: options.accountId, excludeIds: [...skipped], excludeAccounts: [...unavailable], take: SCRUB.batch });
+    const batch = await filesDueForScrub(db(), { before, accountId: options.accountId, excludeIds: [...skipped], excludeAccounts: [...unavailable], take: SCRUB.batch });
     if (batch.length === 0) {
       report.complete = true;
       break;
