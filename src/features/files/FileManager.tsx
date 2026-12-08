@@ -26,6 +26,7 @@ import { useItemMenu } from "@/features/file-list/useItemMenu";
 import { useListPage } from "./useListPage";
 import { useNewFolder } from "./useNewFolder";
 import { useNodeActions } from "./useNodeActions";
+import { useOptimisticList } from "./useOptimisticList";
 import { usePrefs } from "@/features/file-list/usePrefs";
 
 /** A folder reached another way than from the root (a favorite folder opened from Favorites). */
@@ -54,8 +55,9 @@ export function FileManager({ view, autoClean, nav, isAdmin, initialView }: File
   const search = useFileSearch();
   const { folder, children, path, isRoot } = view;
   const parentRef = isRoot ? "root" : folder.id;
-  const { items, counts, tagMode, wanted, q, searchError } = useFolderItems(children, search.filter, search.query, prefs.sort);
-  const { router, selection, linkOf, media, files, copyText, copyLink, propertiesFor, setPropertiesFor, refresh } = useListPage({ items, title: folder.name, isAdmin, initialView });
+  const shown = useOptimisticList(children, { moveRemoves: true });
+  const { items, counts, tagMode, wanted, q, searchError } = useFolderItems(shown.items, search.filter, search.query, prefs.sort);
+  const { router, selection, linkOf, media, files, copyText, copyLink, propertiesFor, setPropertiesFor, refresh } = useListPage({ items, title: folder.name, isAdmin, initialView, optimistic: shown.apply });
   const clearSelection = selection.clear;
   const { open, dialogs } = files;
   const menu = useItemMenu((id) => (id === folder.id ? folder : items.find((item) => item.id === id)));
@@ -64,7 +66,7 @@ export function FileManager({ view, autoClean, nav, isAdmin, initialView }: File
 
   const transfers = useTransferActions();
   const uploadTarget = { ref: parentRef, name: folder.name };
-  const { drag, dropFiles } = useFolderDrop(folder, uploadTarget, items, selection.ids, clearSelection);
+  const { drag, dropFiles } = useFolderDrop(folder, uploadTarget, items, selection.ids, clearSelection, shown.apply);
 
   const subfolderHref = nav?.folderHref ?? ((id: string) => folderHref(id));
   const actionsFor = useNodeActions({ view, isAdmin, dialogs: open, folderTools: folderTools.open, media, linkOf, copyLink, onProperties: setPropertiesFor, folderHref: subfolderHref });

@@ -14,7 +14,7 @@ export type ListedItem = NodeItem & Partial<Pick<TaggedItem, "parentPath" | "par
  * Items shown in the list: the folder's children filtered by type and name, or tag search
  * results from the whole account when the query starts with #. Sorted with folders first.
  */
-export function useFolderItems(children: NodeItem[], filter: FilterKey, query: string, sort: SortKey) {
+export function useFolderItems(children: readonly NodeItem[], filter: FilterKey, query: string, sort: SortKey) {
   const q = query.trim().toLowerCase();
   // A new `children` (the page data after a change) runs the tag search again.
   const { tagMode, wanted, results, error: searchError } = useTagSearch(query, undefined, children);

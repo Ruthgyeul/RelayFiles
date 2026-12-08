@@ -18,6 +18,7 @@ import { useFileSearch } from "@/features/files/useFileSearch";
 import { useFileShortcuts } from "@/features/files/useFileShortcuts";
 import { useFolderTools } from "@/features/files/useFolderTools";
 import { useListPage } from "@/features/files/useListPage";
+import { useOptimisticList } from "@/features/files/useOptimisticList";
 import { useViewPrefs, type ViewPrefs } from "@/features/file-list/usePrefs";
 import { allFilesHref, folderHref } from "@/shared/lib/routes";
 import { Button } from "@/shared/ui/Button";
@@ -46,8 +47,10 @@ export function AllFilesPage({ initial, isAdmin, initialView }: Props) {
   const search = useFileSearch();
   const kind = search.filter === "folder" ? "all" : search.filter;
   const list = useAllFiles(initial, { sort: prefs.sort, kind, q: search.query });
-  const items = list.items;
-  const { router, selection, linkOf, media, files, copyLink, copyText, propertiesFor, setPropertiesFor, refresh } = useListPage({ items, title: "All Files", isAdmin, initialView });
+  // The list is built on every render: changes settle when the first page shown changes.
+  const shown = useOptimisticList(list.items, { moveRemoves: false }, list.page);
+  const items = shown.items;
+  const { router, selection, linkOf, media, files, copyLink, copyText, propertiesFor, setPropertiesFor, refresh } = useListPage({ items, title: "All Files", isAdmin, initialView, optimistic: shown.apply });
   const folderTools = useFolderTools(selection.clear);
   const byId = new Map(items.map((item) => [item.id, item]));
   const menu = useItemMenu((id) => byId.get(id));
