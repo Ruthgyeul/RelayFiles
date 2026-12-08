@@ -24,6 +24,16 @@ export function ranOutWith(row: Omit<LimitFacts, "id">): "limit" | "burn" | null
   return row.downloadLimit !== null && row.downloadLimit > 0 && row.downloads === row.downloadLimit ? "limit" : null;
 }
 
+/** The facts that end an item's own link: its expiry, or delete after the first download. */
+export interface EndFacts {
+  expAt: Date | null;
+  burn: boolean;
+  downloads: number;
+}
+
+/** Whether an item's link ended at `now` (past its expiry, or downloaded once with delete after download): the cleanup deletes it. */
+export const linkEnded = (row: EndFacts, now: Date): boolean => (row.expAt !== null && row.expAt <= now) || (row.burn && row.downloads >= 1);
+
 /** The items among `rows` that limit downloads themselves (counted with every download below them). */
 export const limitingIds = (rows: readonly Pick<LimitFacts, "id" | "burn" | "downloadLimit">[]): string[] => rows.filter(limitsDownloads).map((row) => row.id);
 

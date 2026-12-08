@@ -9,6 +9,8 @@ import { ApiError } from "../http/api-error";
 import { logger } from "../logger";
 import { deleteAccountRow, findLinkNotifyOwner, lastLoginOf, updatePreferences, type AccountRow } from "../repositories/account.repo";
 import { countAdmins, lockAdminRoles } from "../repositories/admin.repo";
+import { linkIdsUnder, retireLinkIds } from "../repositories/link-tombstone.repo";
+import { findRootFolder } from "../repositories/node.repo";
 import { expiredItemIds } from "../repositories/node-share.repo";
 import { accountUsage, contentCounts } from "../repositories/node-usage.repo";
 import { listAccountSessions, revokeAccountSession, revokeOtherSessions } from "../repositories/session.repo";
@@ -104,24 +106,30 @@ export async function purgeExpired(owner: AccountRow, now: Date): Promise<{ dele
  * left without anyone able to manage accounts, sign-ups or storage.
  */
 export async function deleteOwnAccount(owner: AccountRow): Promise<void> {
-  await deleteAccount(owner, async (tx) => {
-    if (!owner.isAdmin) return;
-    // Serialized with demotions and other admins' deletions (lockAdminRoles).
-    await lockAdminRoles(tx);
-    if ((await countAdmins(tx)) <= 1) throw new ApiError("BAD_REQUEST", "Keep at least one admin");
+  await deleteAccount(owner, {
+    guard: async (tx) => {
+      if (!owner.isAdmin) return;
+      // Serialized with demotions and other admins' deletions (lockAdminRoles).
+      await lockAdminRoles(tx);
+      if ((await countAdmins(tx)) <= 1) throw new ApiError("BAD_REQUEST", "Keep at least one admin");
+    },
   });
 }
 
 /**
  * Deletes the account with its token, sessions and every file; `guard` runs first in the same
  * transaction and may refuse. The account folder goes to the volume's trash (purged later), so
- * a failed database delete can be undone.
+ * a failed database delete can be undone. `retireLinksAt`: every share link of the account is
+ * remembered as ended at that time, in the same transaction (an account that expired).
  */
-export async function deleteAccount(owner: AccountRow, guard?: (tx: DbClient) => Promise<void>): Promise<void> {
+export async function deleteAccount(owner: AccountRow, { guard, retireLinksAt }: { guard?: (tx: DbClient) => Promise<void>; retireLinksAt?: Date } = {}): Promise<void> {
   const driver = await driverForAccount(owner, "write");
   await withAccountWrite(owner, driver, async (tx, undo) => {
     await guard?.(tx);
+    const root = retireLinksAt ? await findRootFolder(tx, owner.id) : null;
+    const links = root ? await linkIdsUnder(tx, [root.id]) : [];
     await deleteAccountRow(tx, owner.id);
+    if (retireLinksAt) await retireLinkIds(tx, links, retireLinksAt);
     const location = { accountId: owner.id, segments: [] };
     const trashed = await driver.moveToTrash(location);
     undo.push("restore account folder", () => driver.restoreFromTrash(trashed, location));

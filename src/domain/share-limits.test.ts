@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { downloadsUsedUp, limitingFoldersBelow, limitingIds, limitsDownloads, ranOutWith, type TreeLimitRow } from "./share-limits";
+import { downloadsUsedUp, limitingFoldersBelow, linkEnded, limitingIds, limitsDownloads, ranOutWith, type TreeLimitRow } from "./share-limits";
 
 const row = (id: string, parentId: string | null, settings: Partial<TreeLimitRow> = {}): TreeLimitRow => ({ id, parentId, burn: false, downloadLimit: null, downloads: 0, ...settings });
 
@@ -56,5 +56,20 @@ describe("ranOutWith", () => {
     expect(ranOutWith({ burn: true, downloadLimit: 5, downloads: 1 })).toBe("burn");
     expect(ranOutWith({ burn: false, downloadLimit: null, downloads: 9 })).toBeNull();
     expect(ranOutWith({ burn: false, downloadLimit: 0, downloads: 0 })).toBeNull();
+  });
+});
+
+describe("linkEnded", () => {
+  const now = new Date("2026-12-08T12:00:00Z");
+  it("ends at the expiry, not before", () => {
+    expect(linkEnded({ expAt: new Date("2026-12-08T11:59:59Z"), burn: false, downloads: 0 }, now)).toBe(true);
+    expect(linkEnded({ expAt: now, burn: false, downloads: 0 }, now)).toBe(true);
+    expect(linkEnded({ expAt: new Date("2026-12-08T12:00:01Z"), burn: false, downloads: 0 }, now)).toBe(false);
+    expect(linkEnded({ expAt: null, burn: false, downloads: 5 }, now)).toBe(false);
+  });
+
+  it("ends after the one download of a delete-after-download item", () => {
+    expect(linkEnded({ expAt: null, burn: true, downloads: 0 }, now)).toBe(false);
+    expect(linkEnded({ expAt: null, burn: true, downloads: 1 }, now)).toBe(true);
   });
 });

@@ -84,6 +84,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 ### Fixed
 
 - Uploads no longer start over from the first byte when a folder on their way is moved or renamed at the moment they finish: the server places the received file again instead
+- The daily cleanup no longer deletes an item whose expiry was extended while it ran, and links of expired items it deleted always answer "expired" instead of sometimes "not found"
 - k3s: Nginx's probes ask Nginx for an answer (`/_nginx/health`) instead of only opening its port, a media worker with `K3S_MEDIA_CPUS` below 1 is no longer refused for requesting more CPU than its limit, and PostgreSQL's default memory request is 2G so it is not the first pod evicted (raise `K3S_POSTGRES_MEMORY_REQUEST` with `POSTGRES_SHARED_BUFFERS`)
 - WebDAV answers 413 to a PROPFIND whose body is larger than 8 MB instead of answering it as if the body had been read
 - Two folders moved into each other at the same moment no longer end in a server error or a loop (one move gets 409 or is refused), an item moved just before it is deleted is restored to where it was, and a folder whose path kept changing while an upload finished answers 409 instead of "folder deleted"

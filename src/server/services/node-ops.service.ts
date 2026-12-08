@@ -12,6 +12,7 @@ import { ApiError } from "../http/api-error";
 import { logger } from "../logger";
 import { createDeletedItems, nodeRowsByIds, toSnapshot } from "../repositories/deleted-item.repo";
 import { favoriteFoldersOf } from "../repositories/favorite.repo";
+import { linkIdsUnder, retireLinkIds } from "../repositories/link-tombstone.repo";
 import { collectionPlacesOf, type CollectionPlace } from "../repositories/collection.repo";
 import { deleteNodes, findNodes, listSiblingNames, updateNode, type NodeRow } from "../repositories/node.repo";
 import { ancestorChains, lockSubtrees, type AncestorRow } from "../repositories/node-tree.repo";
@@ -97,11 +98,15 @@ export const topLocation = (accountId: string, item: TopItem): StorageLocation =
  * downloaded once are gone for good (a restore would bring back the ended link).
  * `onlyIf`: checked on each item's row once it is locked; items that no longer pass (a file
  * moved or changed since it was chosen) are left alone, and none passing deletes nothing.
+ * `retireLinksAt`: the share links of the deleted items and everything below them are
+ * remembered as ended at that time (visitors read "expired", not "not found"), in the same
+ * transaction: a deletion that fails leaves no such answer on links that still work, and one
+ * that succeeds always leaves it.
  */
 export async function deleteItems(
   owner: NodeOwner,
   ids: string[],
-  { recoverable = true, malware, onlyIf }: { recoverable?: boolean; malware?: string; onlyIf?: (row: Node) => boolean } = {},
+  { recoverable = true, malware, onlyIf, retireLinksAt }: { recoverable?: boolean; malware?: string; onlyIf?: (row: Node) => boolean; retireLinksAt?: Date } = {},
 ): Promise<{ deleted: number; trashIds: string[] }> {
   const chosen = await topLevel(owner.id, ids);
   if (chosen.length === 0) throw new ApiError("NOT_FOUND");
@@ -134,7 +139,9 @@ export async function deleteItems(
     const favorites = recoverable ? await favoriteFoldersOf(tx, rows.map((row) => row.id)) : new Map<string, string | null>();
     // Collection items too.
     const collections = recoverable ? await collectionPlacesOf(tx, rows.map((row) => row.id)) : new Map<string, CollectionPlace[]>();
+    const links = retireLinksAt ? await linkIdsUnder(tx, itemIds) : [];
     await deleteNodes(tx, itemIds);
+    if (retireLinksAt) await retireLinkIds(tx, links, retireLinksAt);
     const trashed: string[] = [];
     for (const location of locations) {
       const entry = await driver.moveToTrash(location);
