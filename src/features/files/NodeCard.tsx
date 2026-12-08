@@ -76,6 +76,11 @@ export const NodeCard = memo(function NodeCard({ item, parentPath, selected, onT
                 {item.scan === "pending" ? "SCANNING" : "NOT SCANNED"}
               </Pill>
             )}
+            {item.damaged && (
+              <Pill tone="warn" icon="warning" title="The integrity check found that this file's bytes on disk no longer match the checksum recorded at upload. Restore it from a backup.">
+                DAMAGED
+              </Pill>
+            )}
           </span>
           <span className="truncate text-[12px] text-t4">{itemMeta(item, parentPath)}</span>
         </div>

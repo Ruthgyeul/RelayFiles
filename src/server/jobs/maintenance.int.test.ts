@@ -41,7 +41,7 @@ async function finish(count: number): Promise<Queue> {
 }
 
 describe("maintenance queues", () => {
-  it("puts the cleanup alone on its queue and moves the probes off it", async () => {
+  it("puts the cleanup and the integrity scrub on their queue and moves the probes off it", async () => {
     const cleanup = open(MAINTENANCE_QUEUE);
     const probes = open(PROBES_QUEUE);
     // What an older release left: the volume watch on the cleanup's queue.
@@ -51,7 +51,7 @@ describe("maintenance queues", () => {
     await scheduleMaintenance(cleanup, probes); // every start runs it again
 
     const ids = async (queue: Queue) => (await queue.getJobSchedulers()).map((scheduler) => scheduler.key).sort();
-    expect(await ids(cleanup)).toEqual(["daily-cleanup"]);
+    expect(await ids(cleanup)).toEqual(["daily-cleanup", "integrity-scrub"]);
     expect(await ids(probes)).toEqual(["health-probe", "metrics-sample", "volume-watch"]);
     for (const scheduler of [...(await cleanup.getJobSchedulers()), ...(await probes.getJobSchedulers())]) {
       expect(scheduler.template?.opts).toMatchObject(KEEP_HISTORY);

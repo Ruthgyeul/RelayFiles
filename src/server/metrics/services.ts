@@ -2,10 +2,11 @@ import "server-only";
 import { getAppEnv, getEnv } from "@/config/env";
 import { MS } from "@/config/policy";
 import type { ServiceRow } from "@/contracts/server-metrics";
-import { formatAgo, formatClock } from "@/domain/format";
+import { formatAgo, formatClock, formatSize, plural } from "@/domain/format";
 import { cronLabel } from "@/domain/server";
 import { db } from "../db/client";
 import { latestBackupCheck } from "../repositories/backup-check.repo";
+import { countCorruptFiles, latestScrubRun } from "../repositories/scrub.repo";
 import { listActiveVolumes } from "../repositories/volume.repo";
 import { checkVolume } from "../storage/volume";
 import { lastCleanup, workerAlive } from "./history";
@@ -25,12 +26,29 @@ export async function backupRow(now: Date): Promise<ServiceRow> {
   return { name: "Backup check", detail: parts.join(" · "), status: "healthy" };
 }
 
+/** The latest integrity scrub (SCRUB_CRON) and the files marked damaged on every account. */
+export async function scrubRow(now: Date): Promise<ServiceRow> {
+  const name = "Integrity check";
+  const cron = getEnv("jobs").SCRUB_CRON;
+  const [run, corrupt] = await Promise.all([latestScrubRun(db()), countCorruptFiles(db())]);
+  const damaged = corrupt > 0 ? [`${plural(corrupt, "damaged file")} (docs/runbook.md "손상된 파일")`] : [];
+  if (!run) return { name, detail: [cron === "off" ? "off (SCRUB_CRON)" : `${cronLabel(cron)} · not run yet`, ...damaged].join(" · "), status: corrupt > 0 ? "failing" : "unknown" };
+  const parts = [
+    cron === "off" ? "off (SCRUB_CRON)" : cronLabel(cron),
+    `last run ${formatAgo(run.startedAt.getTime(), now.getTime())}`,
+    `compared ${plural(run.files, "file")} (${formatSize(Number(run.bytes))})${run.complete ? ", all due" : ""}`,
+    ...(run.unreadable > 0 ? [`${run.unreadable} unreadable`] : []),
+    ...damaged,
+  ];
+  return { name, detail: parts.join(" · "), status: corrupt > 0 ? "failing" : "healthy" };
+}
+
 /** The Services card, measured, never assumed. */
 export async function serviceRows(now: Date): Promise<ServiceRow[]> {
   const volumes = await listActiveVolumes(db());
   const states = await Promise.all(volumes.map((volume) => checkVolume(volume.mountPath, volume.id)));
   const offline = states.filter((state) => state.state !== "online").length;
-  const [alive, cleanup, backup, ffmpeg] = await Promise.all([workerAlive(), lastCleanup(), backupRow(now), ffmpegVersion().catch(() => null)]);
+  const [alive, cleanup, backup, scrub, ffmpeg] = await Promise.all([workerAlive(), lastCleanup(), backupRow(now), scrubRow(now), ffmpegVersion().catch(() => null)]);
   const media = ffmpegStatusText(ffmpeg);
   const jobs = getEnv("jobs");
 
@@ -53,5 +71,6 @@ export async function serviceRows(now: Date): Promise<ServiceRow[]> {
     // The app's ffmpeg; the worker runs the same binary (FFMPEG_PATH) on the same host or image.
     { name: "Media tools", detail: media.detail, status: !ffmpeg ? "failing" : media.heic ? "healthy" : "unknown" },
     backup,
+    scrub,
   ];
 }

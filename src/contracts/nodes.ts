@@ -55,6 +55,8 @@ export interface NodeItem {
   favorite?: true;
   /** Received through an upload-only link and not known to be clean yet: being scanned, or the scan failed (visitors cannot get it). */
   scan?: "pending" | "failed";
+  /** Files: the integrity check found bytes on disk that no longer match the checksum recorded at upload. */
+  damaged?: true;
 }
 
 export interface FolderCrumb {
