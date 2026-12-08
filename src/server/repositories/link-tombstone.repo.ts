@@ -1,7 +1,7 @@
 import "server-only";
 import type { DbClient } from "../db/client";
 
-/** The share link ids of `nodeIds` and everything below them (read before they are deleted). */
+/** The share link ids of `nodeIds` and everything below them (read under their locks, before they are deleted). */
 export async function linkIdsUnder(db: DbClient, nodeIds: readonly string[]): Promise<string[]> {
   if (nodeIds.length === 0) return [];
   const rows = await db.$queryRaw<{ linkId: string }[]>`
@@ -16,8 +16,8 @@ export async function linkIdsUnder(db: DbClient, nodeIds: readonly string[]): Pr
 
 /**
  * Remembers that these links ended because their items expired, so visitors read "expired"
- * instead of "not found" for a while. Called after the items are gone: a deletion that fails
- * leaves no tombstone for links that still work.
+ * instead of "not found" for a while. Called in the transaction that deletes the items: a
+ * deletion that fails leaves no tombstone for links that still work.
  */
 export async function retireLinkIds(db: DbClient, linkIds: readonly string[], at: Date): Promise<void> {
   if (linkIds.length === 0) return;
