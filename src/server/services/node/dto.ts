@@ -54,5 +54,6 @@ export function toNodeItem(row: NodeRow, extra: { size?: bigint; itemCount?: num
     },
     busy: null,
     ...(row.scanState === "PENDING" ? { scan: "pending" as const } : row.scanState === "FAILED" ? { scan: "failed" as const } : {}),
+    ...(row.corruptAt ? { damaged: true as const } : {}),
   };
 }
