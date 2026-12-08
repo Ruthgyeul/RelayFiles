@@ -6,6 +6,8 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Added
 
+- Paste to upload: Ctrl/Cmd+V with files or a screenshot on the clipboard uploads them into the open folder (on Home, into a new linked folder); a screenshot is named "Pasted image <date time>". F2 renames the selected item and Esc clears the selection
+- Integrity check: the worker reads stored files again every night (`SCRUB_CRON`, a slice at a time, least recently checked first) and compares them with the checksum recorded at upload. Damaged files get a DAMAGED badge, the Server page and `/metrics` count them, and owners with notifications on are alerted; `npm run storage:scrub` runs it by hand. Stored bytes and checksums are never changed
 - Folder covers in grid view: a folder card shows the thumbnail of a photo or video inside it (the first one uploaded, up to three levels down) with a folder badge in the corner, instead of the plain folder icon, in folders, search, Favorites, Shared by me and share pages (visitors only see covers from files they can open)
 - Choose a folder's cover: "Set as folder cover" on a photo or video, "Automatic cover" to go back to the first upload, or "Show folder icon" to keep the plain icon; the choice carries over to copies and survives a restore from Recently deleted
 - Rollbacks check first that the earlier release runs on the current database: `rollback.sh` and the new `k3s/deploy.sh --rollback <tag>` stop when a contract migration it does not know was applied, or a storage volume is on a newer layout (`ROLLBACK_FORCE=1` after restoring the backup). The k3s rollback skips the backup and the migration Job
@@ -84,6 +86,8 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Fixed
 
+- Photos and videos that got no thumbnail because the worker or Redis was down for more than two days are now queued again by the daily cleanup, however long ago they were uploaded; files no decoder can read are marked and not tried every day
+- Uploads no longer start over from the first byte when a folder on their way is moved or renamed at the moment they finish: the server places the received file again instead
 - The daily cleanup no longer deletes an item whose expiry was extended while it ran, and links of expired items it deleted always answer "expired" instead of sometimes "not found"
 - k3s: Nginx's probes ask Nginx for an answer (`/_nginx/health`) instead of only opening its port, a media worker with `K3S_MEDIA_CPUS` below 1 is no longer refused for requesting more CPU than its limit, and PostgreSQL's default memory request is 2G so it is not the first pod evicted (raise `K3S_POSTGRES_MEMORY_REQUEST` with `POSTGRES_SHARED_BUFFERS`)
 - WebDAV answers 413 to a PROPFIND whose body is larger than 8 MB instead of answering it as if the body had been read

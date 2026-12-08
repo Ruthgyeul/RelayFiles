@@ -12,11 +12,15 @@ interface ShortcutHandlers {
   parent: () => void;
   /** Absent where items cannot be deleted here (Favorites). */
   remove?: () => void;
+  /** Renames the one selected item; absent where items cannot be renamed here. */
+  rename?: () => void;
+  clearSelection: () => void;
 }
 
 /**
  * File Manager keys from the design: U upload, / search, G grid or list, Ctrl/Cmd+A select all,
- * Delete the selected items, Backspace parent folder. Ignored while typing or while a dialog is open.
+ * Delete the selected items, Backspace parent folder; F2 renames the selected item and Esc clears
+ * the selection. Ignored while typing or while a dialog is open.
  */
 export function useFileShortcuts(handlers: ShortcutHandlers): void {
   const latest = useRef(handlers);
@@ -28,7 +32,7 @@ export function useFileShortcuts(handlers: ShortcutHandlers): void {
     const onKey = (event: KeyboardEvent) => {
       if (isTypingTarget(event.target) || document.querySelector('[role="dialog"]')) return;
       const key = event.key.toLowerCase();
-      const { upload, selectAll, search, toggleView, parent, remove } = latest.current;
+      const { upload, selectAll, search, toggleView, parent, remove, rename, clearSelection } = latest.current;
       if ((event.metaKey || event.ctrlKey) && key === "a") {
         event.preventDefault();
         selectAll();
@@ -42,6 +46,10 @@ export function useFileShortcuts(handlers: ShortcutHandlers): void {
       else if (key === "g") toggleView();
       else if (key === "backspace") parent();
       else if (key === "delete") remove?.();
+      else if (key === "f2") {
+        event.preventDefault();
+        rename?.();
+      } else if (key === "escape") clearSelection();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);

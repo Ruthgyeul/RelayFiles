@@ -2,12 +2,10 @@ import "server-only";
 import { STORAGE } from "@/config/policy";
 import { segmentsBelowRoot } from "@/domain/tree";
 import { db, type DbClient } from "../../db/client";
-import { ApiError } from "../../http/api-error";
 import { ancestorChain, CHAIN_CHANGING, lockAncestorChain, lockNodesForChange, type AncestorRow } from "../../repositories/node-tree.repo";
 import type { StorageLocation } from "../../storage/driver";
+import { itemsChanging } from "./changing";
 
-/** 409 message when locks could not be taken because the items kept moving (or two changes crossed). */
-export const ITEMS_CHANGING_MESSAGE = "These items are changing. Try again.";
 
 /** Storage location of a node: its folder names below the account root. */
 export async function locationOf(accountId: string, nodeId: string): Promise<StorageLocation> {
@@ -32,7 +30,7 @@ export async function lockedLocationOf(tx: DbClient, accountId: string, nodeId: 
  */
 export async function lockedChainOf(tx: DbClient, nodeId: string): Promise<AncestorRow[] | null> {
   const chain = await lockAncestorChain(tx, nodeId, STORAGE.subtreeLockAttempts);
-  if (chain === CHAIN_CHANGING) throw new ApiError("CONFLICT", ITEMS_CHANGING_MESSAGE);
+  if (chain === CHAIN_CHANGING) throw itemsChanging();
   return chain;
 }
 
@@ -49,6 +47,6 @@ export async function lockedLocationsForChange(tx: DbClient, accountId: string, 
 /** The chains (account root first) of nodes locked as {@link lockedLocationsForChange} locks them. */
 export async function lockedChainsForChange(tx: DbClient, nodeIds: readonly string[]): Promise<Map<string, AncestorRow[]>> {
   const chains = await lockNodesForChange(tx, nodeIds, STORAGE.subtreeLockAttempts);
-  if (!chains) throw new ApiError("CONFLICT", ITEMS_CHANGING_MESSAGE);
+  if (!chains) throw itemsChanging();
   return chains;
 }

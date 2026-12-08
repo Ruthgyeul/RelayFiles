@@ -16,6 +16,7 @@ import { cpuMemory, networkRates, uptimeSeconds } from "../metrics/system";
 import { slotsHeld } from "../redis-semaphore";
 import { countAccounts } from "../repositories/account.repo";
 import { latestBackupCheck } from "../repositories/backup-check.repo";
+import { countCorruptFiles, latestScrubRun } from "../repositories/scrub.repo";
 import { latestSamples } from "../repositories/health.repo";
 import { trafficTotalOn } from "../repositories/traffic.repo";
 
@@ -82,10 +83,12 @@ async function queueFamilies(): Promise<MetricFamily[]> {
 
 async function healthFamilies(now: Date): Promise<MetricFamily[]> {
   const fresh = new Date(now.getTime() - STATUS.freshProbes * getEnv("jobs").HEALTH_PROBE_INTERVAL_SEC * MS_PER_SEC);
-  const [probes, services, backup] = await Promise.all([
+  const [probes, services, backup, scrub, corrupt] = await Promise.all([
     latestSamples(db(), fresh),
     cached(cacheKey.serverServices(), METRICS.servicesCacheSec, () => serviceRows(now)),
     latestBackupCheck(db()),
+    latestScrubRun(db()),
+    countCorruptFiles(db()),
   ]);
   return [
     { name: "relayfiles_health_up", help: "Latest health probe of each Status page component (1 = ok).", type: "gauge", samples: [...probes].map(([component, ok]) => ({ labels: { component }, value: ok ? 1 : 0 })) },
@@ -97,6 +100,8 @@ async function healthFamilies(now: Date): Promise<MetricFamily[]> {
     },
     gauge("relayfiles_backup_check_ok", "Result of the latest backup verification (1 = usable).", backup ? (backup.ok ? 1 : 0) : null),
     gauge("relayfiles_backup_check_timestamp_seconds", "When the latest backup verification ran.", backup ? backup.checkedAt.getTime() / MS_PER_SEC : null),
+    gauge("relayfiles_scrub_corrupt_files", "Files whose bytes no longer match their recorded SHA-256 (integrity scrub).", corrupt),
+    gauge("relayfiles_scrub_last_run_timestamp_seconds", "When the latest integrity scrub started.", scrub ? scrub.startedAt.getTime() / MS_PER_SEC : null),
   ];
 }
 

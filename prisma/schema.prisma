@@ -207,11 +207,19 @@ model Node {
   hasDerived    Boolean       @default(false)
   /// The worker could not make the metadata-stripped copy (undecodable or too large): visitors get 415, not a retry.
   stripFailed   Boolean       @default(false)
+  /// When the worker last found that no thumbnail can be made from the file (decoders reject it): the daily
+  /// sweep leaves it alone (jobs/sweep.ts), `npm run media:backfill` tries it again. Null: none tried yet,
+  /// or a thumbnail exists.
+  thumbFailedAt DateTime?
   /// How much metadata the stripped copy lost (SHARE_METADATA_STRIP when it was made); null: none yet, or one
   /// made before this column (those removed everything, like ALL).
   derivedMode   StripMode?
   /// Set by the reconcile job when the file is missing on disk.
   missing       Boolean       @default(false)
+  /// Files: when the integrity scrub (services/scrub.service.ts) last read the bytes and compared them with sha256.
+  verifiedAt    DateTime?
+  /// Files: when the scrub found bytes on disk that no longer match sha256 (sha256 is never changed); null while they match.
+  corruptAt     DateTime?
   scanState     ScanState     @default(NONE)
   /// Public link id (/d/<linkId>). Never changes during migrations; regenerated only on request.
   linkId        String        @unique
@@ -523,6 +531,24 @@ model DeletedItem {
 
 /// One run of deploy/scripts/verify-backup.sh: the newest dump restored into a scratch database
 /// and compared with production, plus a report-only storage:fsck. The Server page shows the latest.
+/// One run of the integrity scrub (daily, or npm run storage:scrub): how much it read and what it found.
+model ScrubRun {
+  id         BigInt    @id @default(autoincrement())
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  /// Files compared (hard links to the same bytes count once each, read once).
+  files      Int       @default(0)
+  bytes      BigInt    @default(0)
+  /// Files found damaged in this run (newly or again).
+  corrupt    Int       @default(0)
+  /// Files that could not be read (moved meanwhile, volume offline); tried again next run.
+  unreadable Int       @default(0)
+  /// Every file due was compared (false: SCRUB.bytesPerRun or maxRunMinutes stopped it; the next run goes on).
+  complete   Boolean   @default(false)
+
+  @@index([startedAt])
+}
+
 model BackupCheck {
   id              BigInt    @id @default(autoincrement())
   checkedAt       DateTime  @default(now())

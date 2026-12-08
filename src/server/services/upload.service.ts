@@ -27,6 +27,7 @@ import { assertAccountWritable, driverForAccount, requireVolume, withAccountWrit
 import { enqueueMedia, enqueueScan } from "../jobs/queue";
 import { countOne } from "../metrics/counters";
 import { lockedLocationOf, lockedLocationsForChange } from "./node/location";
+import { retryWhileChanging } from "./node/changing";
 import { logger } from "../logger";
 import { scanningEnabled } from "../scan/clamd";
 import { isProcessedKind } from "@/domain/media";
@@ -180,8 +181,8 @@ export async function finalizeUpload(owner: Owner, batch: UploadBatch, slot: num
     if ((await staging.stagedUploadSize(uploadId)) !== entry.size) throw new ApiError("BAD_REQUEST", "The file changed since the upload started.");
     return await placeUpload(owner, driver, batch, entry, staging.stagedUploadPath(uploadId), modifiedAt ?? new Date());
   } catch (error) {
-    // Any refusal (volume busy or offline, its folder deleted meanwhile, a name clash) removes
-    // the received bytes. Left in place they would sit in the temp area where no quota sees
+    // Any refusal (volume busy or offline, its folder deleted meanwhile, a name clash, locks still
+    // changing after UPLOAD.placeRetryDelaysMs) removes the received bytes. Left in place they would sit in the temp area where no quota sees
     // them, and a retry would find the upload complete (offset = length) and stop without
     // this step ever running again; removed, the retry gets 404 and starts a new upload.
     await staging.discardUpload(uploadId);
@@ -195,7 +196,10 @@ async function placeUpload(owner: Owner, driver: StorageDriver, batch: UploadBat
   const fileName = parts.at(-1)!;
   // The account's own folder never moves, so it may be (re)created; folders below it must exist.
   await driver.ensureUserRoot(owner.id);
-  const folderId = await ensureFolders(owner, driver, batch.folderId, parts.slice(0, -1));
+  // A move or rename of a folder on the way can hold its locks a moment: the received bytes stay
+  // where they are and the step runs again (UPLOAD.placeRetryDelaysMs), instead of making the
+  // client send the whole file again.
+  const folderId = await retryWhileChanging(() => ensureFolders(owner, driver, batch.folderId, parts.slice(0, -1)), UPLOAD.placeRetryDelaysMs);
 
   const detected = await fileTypeFromFile(tempPath).catch(() => undefined);
   const mime = detected?.mime ?? mimeFromName(fileName);
@@ -204,7 +208,8 @@ async function placeUpload(owner: Owner, driver: StorageDriver, batch: UploadBat
   const scanned = Boolean(batch.requestId) && scanningEnabled();
   let linked = false;
 
-  const { row, replace } = await withAccountWrite(owner, driver, async (tx, undo) => {
+  const { row, replace } = await retryWhileChanging(() => withAccountWrite(owner, driver, async (tx, undo) => {
+    linked = false;
     // The name is chosen under the folder's lock: two uploads of one name finishing together take
     // turns, and the second one sees the first and becomes "name (2)" instead of failing on the
     // unique (parentId, name) index and losing what it received.
@@ -254,12 +259,19 @@ async function placeUpload(owner: Owner, driver: StorageDriver, batch: UploadBat
     // cannot leave the link pointing at another file of the same size.
     const twinLocation = twin ? await lockedLocationOf(tx, owner.id, twin.id) : null;
     linked = twinLocation !== null && (await driver.linkExisting(twinLocation, location, entry.size));
-    if (!linked) await driver.moveIntoPlace(tempPath, location);
-    undo.push("remove placed file", async () => {
-      await driver.moveToTrash(location);
-    });
+    if (linked) {
+      undo.push("remove linked file", async () => {
+        await driver.moveToTrash(location);
+      });
+    } else {
+      await driver.moveIntoPlace(tempPath, location);
+      // Back to the temp area, not the trash: the next try (or the discard after the last) finds it there.
+      undo.push("return placed file", async () => {
+        await driver.returnToStaging(location, tempPath);
+      });
+    }
     return { row: placed, replace };
-  });
+  }), UPLOAD.placeRetryDelaysMs);
   // tus keeps upload state next to the data file; the data moved (or was linked), so drop the state too.
   await unlink(`${tempPath}.json`).catch(() => undefined);
   if (linked) {

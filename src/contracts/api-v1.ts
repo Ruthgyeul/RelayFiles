@@ -49,6 +49,7 @@ export const nodeItemSchema = z.object({
   busy: busyBadgeSchema.nullable(),
   favorite: z.literal(true).optional().describe("Listed in Favorites"),
   scan: z.enum(["pending", "failed"]).optional().describe("Received through an upload link and still being scanned, or not scannable (not shared)"),
+  damaged: z.literal(true).optional().describe("Files: the integrity check found bytes on disk that no longer match the checksum recorded at upload"),
 });
 
 export const folderViewSchema = z.object({
