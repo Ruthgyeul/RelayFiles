@@ -17,7 +17,8 @@ import { deleteNodes, findNodes, listSiblingNames, updateNode, type NodeRow } fr
 import { ancestorChains, lockSubtrees, type AncestorRow } from "../repositories/node-tree.repo";
 import { addTrashedBytesEach, recordTrashed } from "../repositories/trash.repo";
 import type { StorageLocation } from "../storage/driver";
-import { ITEMS_CHANGING_MESSAGE, lockedChainsForChange, lockedLocationsForChange } from "./node/location";
+import { lockedChainsForChange, lockedLocationsForChange } from "./node/location";
+import { itemsChanging } from "./node/changing";
 import { requireNode, type NodeOwner } from "./node/access";
 import { toNodeItem } from "./node/dto";
 import { driverForAccount, withAccountWrite } from "./volume.service";
@@ -112,7 +113,7 @@ export async function deleteItems(
     const paths = new Map([...chains].map(([id, chain]) => [id, { accountId: owner.id, segments: segmentsBelowRoot(chain) }]));
     // Counted from the rows this transaction deletes: nothing can be added below them meanwhile.
     let rows = await lockSubtrees(tx, chosen.map(({ row }) => row.id), STORAGE.subtreeLockAttempts);
-    if (!rows) throw new ApiError("CONFLICT", ITEMS_CHANGING_MESSAGE);
+    if (!rows) throw itemsChanging();
     let items = chosen.filter(({ row }) => paths.has(row.id));
     if (items.length === 0) return { files: [], trashIds: [], deleted: 0 };
     if (onlyIf) {
