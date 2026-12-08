@@ -45,6 +45,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Changed
 
+- The database itself now refuses an item outside a folder of its own account, a second root folder, upload links, folder rules or collection items pointing at another account's items, and negative sizes or counts; the upgrade stops with a message if existing rows break a rule
 - `npm run test:integration` also refuses a PostgreSQL or Redis on another machine (only loopback addresses), a storage root that reaches a real disk through a symlink, and registered volumes outside the checkout or a temporary directory
 - File Manager dialogs (Move, Tags, Settings, Activity, File requests and the folder tools) load when first opened, view settings stay in sync across tabs, status polling pauses while the tab is hidden, and skeletons respect reduced motion
 - `.env.example` lists every key that has a default commented out with that default (`# KEY=value`), so a new `.env` follows later default changes; `npm run env:check` names the keys an existing `.env` only repeats at their default, which can be deleted
