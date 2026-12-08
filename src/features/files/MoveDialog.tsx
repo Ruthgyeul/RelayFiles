@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { FolderNode } from "@/contracts/nodes";
 import { useApiQuery } from "@/shared/hooks/useApiQuery";
 import { useMutation } from "@/shared/hooks/useMutation";
@@ -9,6 +9,9 @@ import { Button } from "@/shared/ui/Button";
 import { Icon } from "@/shared/ui/icon/Icon";
 import { Modal, ModalHeader } from "@/shared/ui/Modal";
 import { filesApi } from "@/shared/lib/files-api";
+import { FolderTree } from "./FolderTree";
+import { NewFolderField } from "./NewFolderField";
+import { useFolderPicker } from "./useFolderPicker";
 
 export interface MoveRequest {
   ids: string[];
@@ -19,110 +22,111 @@ export interface MoveRequest {
   parentIds: string[];
 }
 
-interface Row {
-  folder: FolderNode;
-  depth: number;
-  blocked: boolean;
-  current: boolean;
-}
-
-/** Folder tree rows in display order; folders being moved and everything inside are blocked. */
-function folderRows(folders: FolderNode[], request: MoveRequest): Row[] {
-  const children = new Map<string | null, FolderNode[]>();
-  for (const folder of folders) children.set(folder.parentId, [...(children.get(folder.parentId) ?? []), folder]);
-  for (const list of children.values()) list.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
-  const moving = new Set(request.ids);
-  const parents = new Set(request.parentIds);
-  const rows: Row[] = [];
-  const walk = (folder: FolderNode, depth: number, insideMoving: boolean) => {
-    const blocked = insideMoving || moving.has(folder.id);
-    const current = request.mode === "move" && parents.size === 1 && parents.has(folder.id);
-    rows.push({ folder, depth, blocked, current });
-    if (!blocked) for (const child of children.get(folder.id) ?? []) walk(child, depth + 1, blocked);
-  };
-  for (const root of children.get(null) ?? []) walk(root, 0, false);
-  return rows;
-}
-
-/** Indentation of a row: 12px + 18px per level. */
-const ROW_PADDING = { base: 12, step: 18 } as const;
-
-/** "Move …" / "Copy …" dialog with the account's folder tree (440px). */
+/**
+ * "Move …" / "Copy …" dialog (440px): the account's folder tree, open down to the items' folder,
+ * with a name filter, the destinations used last on this device and a new folder in place.
+ */
 export function MoveDialog({ request, onClose, onDone }: { request: MoveRequest | null; onClose: () => void; onDone: (message: string) => void }) {
   // Every open asks again: the tree may have changed since the last move.
   const tree = useApiQuery<FolderNode[]>(request ? "folders" : null, () => filesApi.folderTree());
-  const folders = tree.data;
-  const [target, setTarget] = useState<string | null>(null);
+  const picker = useFolderPicker(tree.data, request);
+  const [creating, setCreating] = useState(false);
   const sending = useMutation();
   const busy = sending.busy;
   const error = sending.error || (tree.status === "error" ? "Couldn't load folders." : "");
 
-  const rows = useMemo(() => (request && folders ? folderRows(folders, request) : []), [folders, request]);
   const copy = request?.mode === "copy";
-  const targetRow = rows.find((row) => row.folder.id === target);
+  const targetFolder = picker.target ? picker.byId.get(picker.target) : undefined;
+  const rootFolder = tree.data?.find((folder) => folder.parentId === null);
+  const newParent = targetFolder ?? rootFolder;
 
   const close = () => {
-    setTarget(null);
+    picker.reset();
+    setCreating(false);
     sending.clearError();
     onClose();
   };
   const submit = async () => {
-    if (!request || !targetRow) return;
-    const sent = await sending.run(() => filesApi.transfer(request.ids, targetRow.folder.id, request.mode));
+    if (!request || !targetFolder) return;
+    const sent = await sending.run(() => filesApi.transfer(request.ids, targetFolder.id, request.mode));
     if (!sent?.ok) return;
+    picker.remember(targetFolder.id);
     const result = sent.value;
     const items = `${result.done} ${result.done === 1 ? "item" : "items"}`;
     onDone(`${copy ? "Copied" : "Moved"} ${items} to ${result.targetName}${result.renamed ? ` · renamed ${result.renamed} to avoid duplicates` : ""}`);
     close();
   };
+  const createFolder = async (name: string) => {
+    if (!newParent) return;
+    const made = await sending.run(() => filesApi.createFolder(newParent.id, name));
+    if (!made?.ok) return;
+    setCreating(false);
+    picker.setFilter("");
+    picker.setOpen(newParent.id, true);
+    picker.setTarget(made.value.folder.id);
+    tree.reload();
+  };
 
   return (
     <Modal open={request !== null} onClose={close} width={440} layer="subdialog" className="overflow-hidden">
       <ModalHeader title={`${copy ? "Copy" : "Move"} ${request?.label ?? ""}`} icon={copy ? "copy" : "arrow-bend-up-right"} onClose={close} closeSize={36} />
-      <div className="max-h-[50vh] min-h-[120px] flex-1 overflow-auto p-2" role="listbox" aria-label="Destination folder">
-        {rows.map(({ folder, depth, blocked, current }) => {
-          const root = folder.parentId === null;
-          const on = target === folder.id;
-          const disabled = blocked || current;
-          return (
-            <div
-              key={folder.id}
-              role="option"
-              aria-selected={on}
-              aria-disabled={disabled}
-              tabIndex={disabled ? -1 : 0}
-              onClick={() => !disabled && setTarget(folder.id)}
-              onKeyDown={(event) => !disabled && (event.key === "Enter" || event.key === " ") && (event.preventDefault(), setTarget(folder.id))}
-              style={{ paddingLeft: ROW_PADDING.base + depth * ROW_PADDING.step }}
-              className={cn(
-                "box-border flex min-h-11 items-center gap-2.5 rounded-[10px] border pr-3",
-                on ? "border-accent-hi bg-accent-soft" : "border-transparent bg-transparent",
-                blocked ? "opacity-40" : "opacity-100",
-                disabled ? "cursor-default" : "cursor-pointer",
-              )}
-            >
-              {root ? <Icon name="hard-drives" size={20} className="text-accent-icon" /> : <Icon name="folder-simple" weight="fill" size={20} className="text-kind-folder" />}
-              <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{folder.name}</span>
-              {(blocked || current) && <span className="text-[11px] font-bold text-t4">{blocked ? "moving" : "current"}</span>}
-            </div>
-          );
-        })}
+      <div className="flex flex-col gap-2 px-4 pt-1">
+        <label className="flex h-9 items-center gap-2 rounded-[10px] border border-ctrl bg-card px-3">
+          <Icon name="magnifying-glass" className="text-t4" />
+          <input
+            type="search"
+            value={picker.filter}
+            onChange={(event) => picker.setFilter(event.target.value)}
+            placeholder="Search folders"
+            aria-label="Search folders"
+            className="min-w-0 flex-1 border-0 bg-transparent text-[14px] text-t1 outline-none"
+          />
+        </label>
+        {picker.recent.length > 0 && !picker.filter && (
+          <div role="group" aria-label="Recent folders" className="flex flex-wrap items-center gap-1.5">
+            <Icon name="clock-counter-clockwise" size={16} className="text-t4" />
+            {picker.recent.map((folder) => (
+              <button
+                key={folder.id}
+                type="button"
+                aria-pressed={picker.target === folder.id}
+                onClick={() => picker.reveal(folder.id)}
+                className={cn(
+                  "h-7 max-w-[160px] truncate rounded-full border px-2.5 text-[12px] font-bold",
+                  picker.target === folder.id ? "border-accent-hi bg-accent-soft text-t1" : "border-ctrl bg-btn text-t2",
+                )}
+              >
+                {folder.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="max-h-[50vh] min-h-[120px] flex-1 overflow-auto p-2">
+        <FolderTree rows={picker.rows} target={picker.target} onPick={picker.setTarget} onOpen={picker.setOpen} empty={tree.data ? "No folders match" : ""} />
       </div>
       {error && <p className="m-0 px-5 pb-2 text-[13px] text-danger-text">{error}</p>}
-      <div className="flex flex-wrap items-center gap-2 border-t border-card-line px-5 py-3">
-        <span className="min-w-[120px] flex-1 truncate text-[13px] text-t3">{targetRow ? `${copy ? "Copy to" : "Move to"} ${targetRow.folder.name}` : "Choose a folder"}</span>
-        <Button size={38} onClick={close}>
-          Cancel
-        </Button>
-        <button
-          type="button"
-          disabled={!targetRow || busy}
-          onClick={() => void submit()}
-          className={cn("h-[38px] rounded-[10px] border border-ctrl px-4 text-[14px] font-bold", targetRow ? "bg-accent text-on-accent" : "bg-btn text-t4")}
-        >
-          {copy ? "Copy here" : "Move here"}
-        </button>
-      </div>
+      {creating && newParent ? (
+        <NewFolderField parentName={newParent.name} busy={busy} onCreate={(name) => void createFolder(name)} onCancel={() => setCreating(false)} />
+      ) : (
+        <div className="flex flex-wrap items-center gap-2 border-t border-card-line px-5 py-3">
+          <Button size={38} icon="folder-plus" onClick={() => setCreating(true)} disabled={!newParent} aria-label={newParent ? `New folder in ${newParent.name}` : "New folder"}>
+            New
+          </Button>
+          <span className="min-w-[120px] flex-1 truncate text-[13px] text-t3">{targetFolder ? `${copy ? "Copy to" : "Move to"} ${targetFolder.name}` : "Choose a folder"}</span>
+          <Button size={38} onClick={close}>
+            Cancel
+          </Button>
+          <button
+            type="button"
+            disabled={!targetFolder || busy}
+            onClick={() => void submit()}
+            className={cn("h-[38px] rounded-[10px] border border-ctrl px-4 text-[14px] font-bold", targetFolder ? "bg-accent text-on-accent" : "bg-btn text-t4")}
+          >
+            {copy ? "Copy here" : "Move here"}
+          </button>
+        </div>
+      )}
     </Modal>
   );
 }

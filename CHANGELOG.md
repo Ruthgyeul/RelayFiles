@@ -6,6 +6,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Added
 
+- Move and Copy dialog: search folders by name, open and close folders (arrow keys too), jump to the destinations you used last on this device, and make a new folder in place; the tree opens down to the items' own folder
 - Paste to upload: Ctrl/Cmd+V with files or a screenshot on the clipboard uploads them into the open folder (on Home, into a new linked folder); a screenshot is named "Pasted image <date time>". F2 renames the selected item and Esc clears the selection
 - Integrity check: the worker reads stored files again every night (`SCRUB_CRON`, a slice at a time, least recently checked first) and compares them with the checksum recorded at upload. Damaged files get a DAMAGED badge, the Server page and `/metrics` count them, and owners with notifications on are alerted; `npm run storage:scrub` runs it by hand. Stored bytes and checksums are never changed
 - Folder covers in grid view: a folder card shows the thumbnail of a photo or video inside it (the first one uploaded, up to three levels down) with a folder badge in the corner, instead of the plain folder icon, in folders, search, Favorites, Shared by me and share pages (visitors only see covers from files they can open)

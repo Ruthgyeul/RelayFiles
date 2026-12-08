@@ -23,9 +23,9 @@ test("moves, copies and deletes through the dialogs", async ({ page }) => {
 
   await itemMenu(page, "Inbox", "Move");
   let dialog = page.getByRole("dialog", { name: 'Move "Inbox"' });
-  await expect(dialog.getByRole("option", { name: /Inbox/ })).toHaveAttribute("aria-disabled", "true");
-  await expect(dialog.getByRole("option", { name: /root/ })).toContainText("current");
-  await dialog.getByRole("option", { name: /Archive/ }).click();
+  await expect(dialog.getByRole("treeitem", { name: /Inbox/ })).toHaveAttribute("aria-disabled", "true");
+  await expect(dialog.getByRole("treeitem", { name: /root/ })).toContainText("current");
+  await dialog.getByRole("treeitem", { name: /Archive/ }).click();
   await expect(dialog.getByText("Move to Archive")).toBeVisible();
   await dialog.getByRole("button", { name: "Move here" }).click();
   await expect(page.getByText("Moved 1 item to Archive")).toBeVisible();
@@ -33,7 +33,7 @@ test("moves, copies and deletes through the dialogs", async ({ page }) => {
 
   await itemMenu(page, "Archive", "Copy");
   dialog = page.getByRole("dialog", { name: 'Copy "Archive"' });
-  await dialog.getByRole("option", { name: /root/ }).click();
+  await dialog.getByRole("treeitem", { name: /root/ }).click();
   await dialog.getByRole("button", { name: "Copy here" }).click();
   await expect(page.getByText("Copied 1 item to root · renamed 1 to avoid duplicates")).toBeVisible();
   await expect(page.locator('[data-item="Archive (2)"]')).toContainText("1 item");
@@ -144,4 +144,40 @@ test("drags only the selected items a search shows", async ({ page }) => {
   await expect(page.getByText("Moved 1 item to Target box")).toBeVisible();
   await page.getByRole("textbox", { name: "Search in this folder" }).fill("");
   await expect.poll(() => names(page)).toEqual(["Stay put", "Target box"]);
+});
+
+test("finds a folder in the move dialog, makes a new one and remembers it", async ({ page }) => {
+  await openFiles(page);
+  await newFolder(page, "Projects");
+  await newFolder(page, "Notes");
+  await page.locator('[data-item="Projects"]').getByText("Projects", { exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Projects" })).toBeVisible();
+  await newFolder(page, "Drafts");
+  await page.goto("/files");
+  await expect(page.getByRole("heading", { level: 1, name: "root" })).toBeVisible();
+
+  await itemMenu(page, "Notes", "Move");
+  let dialog = page.getByRole("dialog", { name: 'Move "Notes"' });
+  // Projects is closed: its folder shows once the filter finds it.
+  await expect(dialog.getByRole("treeitem", { name: /Drafts/ })).toBeHidden();
+  await dialog.getByRole("searchbox", { name: "Search folders" }).fill("draf");
+  await expect(dialog.getByRole("treeitem")).toHaveCount(3);
+  await dialog.getByRole("treeitem", { name: /Drafts/ }).click();
+
+  await dialog.getByRole("button", { name: "New folder in Drafts" }).click();
+  await dialog.getByRole("textbox", { name: "New folder in Drafts" }).fill("2026");
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(dialog.getByText("Move to 2026")).toBeVisible();
+  await dialog.getByRole("button", { name: "Move here" }).click();
+  await expect(page.getByText("Moved 1 item to 2026")).toBeVisible();
+  await expect.poll(() => names(page)).toEqual(["Projects"]);
+
+  // The last destination is offered next time.
+  await newFolder(page, "Ideas");
+  await itemMenu(page, "Ideas", "Move");
+  dialog = page.getByRole("dialog", { name: 'Move "Ideas"' });
+  await dialog.getByRole("group", { name: "Recent folders" }).getByRole("button", { name: "2026" }).click();
+  await expect(dialog.getByRole("treeitem", { name: /2026/ })).toHaveAttribute("aria-selected", "true");
+  await dialog.getByRole("button", { name: "Move here" }).click();
+  await expect(page.getByText("Moved 1 item to 2026")).toBeVisible();
 });

@@ -15,3 +15,6 @@ export const ADMIN_LISTS = { pageSize: 50 } as const;
 
 /** QR codes of share and upload links, in CSS pixels. */
 export const QR = { sizePx: 176 } as const;
+
+/** The move/copy folder picker: destinations remembered on this device, newest first. */
+export const MOVE_PICKER = { recentFolders: 5 } as const;
