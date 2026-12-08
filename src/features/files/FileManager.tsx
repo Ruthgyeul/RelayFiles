@@ -3,13 +3,14 @@
 import type { Route } from "next";
 import type { FolderCrumb, FolderView, NodeItem } from "@/contracts/nodes";
 import type { CleanRule } from "@/domain/auto-clean";
+import { itemsLabel } from "@/domain/trash";
 import { emptyTitle } from "@/domain/tree";
 import { useTransferActions } from "@/features/transfers/transfers-context";
 import { usePasteUpload } from "@/features/transfers/usePasteUpload";
 import { ActionMenu } from "@/shared/ui/ActionMenu";
 import { AllFilesEntry, FavoritesEntry } from "./FavoritesEntry";
 import { FolderHeader } from "./FolderHeader";
-import { buildMenu, NODE_MENU } from "./item-actions";
+import { buildMenu, NODE_MENU, SELECTION_TOOLBAR, selectionMenu } from "./item-actions";
 import type { ItemProps } from "./item-props";
 import { FileList } from "./FileList";
 import { ListChrome } from "./ListChrome";
@@ -23,6 +24,7 @@ import { useFolderTools } from "./useFolderTools";
 import { useFileSearch } from "./useFileSearch";
 import { useFileShortcuts } from "./useFileShortcuts";
 import { useFolderItems, type ListedItem } from "./useFolderItems";
+import type { MenuPoint } from "@/features/file-list/context-menu";
 import { useItemMenu } from "@/features/file-list/useItemMenu";
 import { useListPage } from "./useListPage";
 import { useNewFolder } from "./useNewFolder";
@@ -92,6 +94,20 @@ export function FileManager({ view, autoClean, nav, isAdmin, initialView }: File
     clearSelection();
   };
 
+  const onSelection = {
+    download: () => (media.downloadEach(selectedItems), clearSelection()),
+    downloadZip: () => (media.zip(selectedItems), clearSelection()),
+    tags: () => open.tags(selectedItems),
+    toggleFavorite: () => void open.toggleFavorite(selectedItems, true),
+    shareCollection: () => folderTools.open.collection(selectedItems),
+    copy: () => open.move(selectedItems, "copy", folder.id),
+    move: () => open.move(selectedItems, "move", folder.id),
+    rename: () => folderTools.open.rename(selectedItems, tagMode ? null : children.map((child) => child.name)),
+    delete: () => open.remove(selectedItems),
+  };
+  // Right-click on one of several selected items: what the toolbar does with all of them.
+  const menuAt = (id: string) => (point: MenuPoint) => menu.openAt(id, point, selection.has(id) && selectedItems.length > 1);
+
   const itemProps = (item: ListedItem): ItemProps => ({
     item,
     parentPath: item.parentPath,
@@ -101,6 +117,7 @@ export function FileManager({ view, autoClean, nav, isAdmin, initialView }: File
     onPrimary: () => openItem(item),
     onPreview: () => media.preview(item),
     onMenu: (anchor) => menu.toggle(item.id, anchor),
+    onMenuAt: menuAt(item.id),
     onTag: searchTag,
     menuOpen: menu.isOpenFor(item.id),
     drag: tagMode ? undefined : drag.dragProps(item.id, item.name),
@@ -112,17 +129,7 @@ export function FileManager({ view, autoClean, nav, isAdmin, initialView }: File
     upload: () => transfers.pickFiles(uploadTarget),
     uploadFolder: () => transfers.pickFolder(uploadTarget),
     newFolder: newFolder.open,
-    selection: {
-      download: () => (media.downloadEach(selectedItems), clearSelection()),
-      downloadZip: () => (media.zip(selectedItems), clearSelection()),
-      tags: () => open.tags(selectedItems),
-      toggleFavorite: () => void open.toggleFavorite(selectedItems, true),
-      shareCollection: () => folderTools.open.collection(selectedItems),
-      copy: () => open.move(selectedItems, "copy", folder.id),
-      move: () => open.move(selectedItems, "move", folder.id),
-      rename: () => folderTools.open.rename(selectedItems, tagMode ? null : children.map((child) => child.name)),
-      delete: () => open.remove(selectedItems),
-    },
+    selection: onSelection,
   });
 
   return (
@@ -189,8 +196,8 @@ export function FileManager({ view, autoClean, nav, isAdmin, initialView }: File
       {menu.menu && menuItem && (
         <ActionMenu
           anchor={menu.menu.anchor}
-          label={`Actions for ${menuItem.name}`}
-          entries={buildMenu(NODE_MENU, menuItem, { isRoot: menuItem.id === folder.id && isRoot, isAdmin }, actionsFor(menuItem))}
+          label={menu.menu.bulk ? `Actions for ${itemsLabel(selectedItems)}` : `Actions for ${menuItem.name}`}
+          entries={menu.menu.bulk ? selectionMenu(SELECTION_TOOLBAR, onSelection) : buildMenu(NODE_MENU, menuItem, { isRoot: menuItem.id === folder.id && isRoot, isAdmin }, actionsFor(menuItem))}
           onClose={menu.close}
         />
       )}

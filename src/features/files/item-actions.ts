@@ -144,3 +144,14 @@ export function toolbarButtons<I extends ActionId>(ids: readonly I[]): ToolbarAc
     return { id, label, title: def.bulk.title ?? label, icon: def.icon, danger: def.danger === true };
   });
 }
+
+/**
+ * The selection's actions as a menu (right-click on one of several selected items): the toolbar's
+ * actions under the item menu's labels, Delete set apart.
+ */
+export function selectionMenu<I extends ActionId>(ids: readonly I[], handlers: Record<I, () => void>): MenuEntry[] {
+  return toolbarButtons(ids).map((button) => {
+    const def: ActionDef = ACTIONS[button.id];
+    return { label: typeof def.label === "string" ? def.label : button.title, icon: button.icon, onSelect: handlers[button.id], danger: button.danger, separator: button.danger };
+  });
+}
