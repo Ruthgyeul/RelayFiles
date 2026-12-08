@@ -61,6 +61,26 @@ test("filters, searches, sorts and switches to the grid", async ({ page }) => {
   await expect(page.getByRole("button", { name: "List view" })).toBeVisible();
 });
 
+test("keeps the search, type filter and sort in the URL across a reload", async ({ page }) => {
+  await openFiles(page);
+  await newFolder(page, "b-folder");
+  await newFolder(page, "a-folder");
+  const names = () => page.locator("[data-item]").evaluateAll((els) => els.map((el) => el.getAttribute("data-item")));
+  await page.getByRole("button", { name: /^Sort/ }).click();
+  await page.getByRole("menuitem", { name: "Name Z → A" }).click();
+  await page.locator("body").press("/");
+  await page.getByRole("textbox", { name: "Search in this folder" }).fill("folder");
+  await expect(page).toHaveURL(/[?&]q=folder(&|$)/);
+
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: "Search in this folder" })).toHaveValue("folder");
+  await expect.poll(names).toEqual(["b-folder", "a-folder"]);
+  // Closing the search takes it out of the URL; the sort chosen here stays.
+  await page.getByRole("button", { name: "Search in this folder" }).click();
+  await expect(page).not.toHaveURL(/[?&]q=/);
+  await expect(page).toHaveURL(/[?&]sort=/);
+});
+
 test("selection, menu and properties", async ({ page }) => {
   await openFiles(page);
   await newFolder(page, "Docs");

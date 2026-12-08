@@ -6,6 +6,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Added
 
+- File Manager, All Files and Favorites keep the search, type filter and sort in the page URL (`?q=`, `?type=`, `?sort=`), so a reload, a shared link or the back button finds the list as it was; the back button (or a phone's back gesture) closes the media viewer instead of leaving the folder
 - Folder covers in grid view: a folder card shows the thumbnail of a photo or video inside it (the first one uploaded, up to three levels down) with a folder badge in the corner, instead of the plain folder icon, in folders, search, Favorites, Shared by me and share pages (visitors only see covers from files they can open)
 - Choose a folder's cover: "Set as folder cover" on a photo or video, "Automatic cover" to go back to the first upload, or "Show folder icon" to keep the plain icon; the choice carries over to copies and survives a restore from Recently deleted
 - Rollbacks check first that the earlier release runs on the current database: `rollback.sh` and the new `k3s/deploy.sh --rollback <tag>` stop when a contract migration it does not know was applied, or a storage volume is on a newer layout (`ROLLBACK_FORCE=1` after restoring the backup). The k3s rollback skips the backup and the migration Job
