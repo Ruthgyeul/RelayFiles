@@ -20,6 +20,7 @@ C="docker compose --env-file .env -f deploy/docker-compose.yml"
 | 앱·워커가 계속 재시작 | 위와 같음, Status 페이지 | 원인을 고치거나 ["롤백"](#롤백). 워커만이면 ["워커 감시"](#워커-감시) | 없음 |
 | SSD가 안 보임(Storage offline) | `lsblk`, `sudo cryptsetup status relayfilesDB` | ["SSD가 빠졌을 때"](#ssd가-빠졌을-때) | 없음 |
 | DB 손상·실수로 지운 데이터 | 최근 덤프(`ls -t /srv/relayfiles/backups \| head`) | ["DB 복구"](#db-복구) → ["DB와 디스크 대조"](#db와-디스크-대조-storagefsck) | 마지막 덤프 뒤의 목록 변경 |
+| 파일 손상(DAMAGED, "Integrity check" failing) | `smartctl -a`, `dmesg`의 I/O 오류 | ["손상된 파일"](#손상된-파일) | 좋은 사본이 백업에 없는 파일 |
 | SSD 고장 | 백업 디스크 또는 오프사이트 스냅숏이 있는지. `DATA_DIR`(DB·덤프)도 그 디스크에 있었는지(deploy-ubuntu.md 방법 A) | 새 SSD를 ["SSD 추가"](#ssd-추가)처럼 준비 → 백업 디스크에서 `rsync -aHAX` 또는 ["오프사이트 백업"](#오프사이트-백업)의 복원 → `DATA_DIR`도 잃었으면 ["DB 복구"](#db-복구)(덤프는 오프사이트나 백업 디스크의 것) → `storage:fsck` → `npm run media:backfill` | 마지막 파일 백업 뒤의 파일(DB도 잃었으면 마지막 덤프 뒤의 목록 변경) |
 | 서버 고장(SSD는 멀쩡) | — | ["서버 이전"](#서버-이전-n95--새-서버) (SSD와 `ssd.key`를 옮긴다) | 마지막 덤프 뒤의 목록 변경(옛 서버 DB를 못 꺼내면) |
 | 서버·SSD 모두 잃음(화재·도난) | 오프사이트 저장소에 접근되는지(`restic snapshots`) | 새 서버를 [deploy-ubuntu.md](deploy-ubuntu.md)로 준비(`.env` 사본 사용) → ["오프사이트 백업"](#오프사이트-백업)의 복원 → ["DB 복구"](#db-복구) → `storage:fsck` → `media:backfill` | 마지막 오프사이트 백업 뒤의 모든 변경 |
@@ -314,6 +315,25 @@ DB 행은 지우지 않는다. 휴지통은 `TRASH_RETENTION_HOURS`(기본 24시
 
 - `Changes to volume … were still running after 600 s, so nothing was changed. Try again.`: 긴 순번 정리 등이 끝나지 않았다. 잠시 뒤 다시 실행한다.
 - `Volume … is held READONLY by another maintenance run …`: `storage:migrate`나 다른 `--fix`가 실행 중이다(`StorageVolume.resumeStatus`가 비어 있지 않음). 끝난 뒤 다시 실행한다. 그런 실행이 없는데 남아 있으면(프로세스가 강제 종료됨) `npm run storage:migrate`가 레이아웃이 최신일 때 잡아 둔 상태를 풀어 준다. `storage:migrate`와 `--fix`를 동시에 돌리지 않는다.
+
+## 손상된 파일
+
+워커(maintenance 역할)는 `SCRUB_CRON`(기본 매일 02:00, `JOBS_TIMEZONE`)마다 저장된 파일을 다시 읽어 업로드 때 기록한 SHA-256과 비교한다(`services/scrub.service.ts`). 파일마다 `SCRUB.recheckAfterDays`(30일)에 한 번, 가장 오래전에 확인한 파일부터 한 번에 `SCRUB.bytesPerRun`(200 GB) 또는 `SCRUB.maxRunMinutes`(120분)까지 읽고 다음 실행이 이어 간다. 중복 제거로 하드링크된 파일은 한 번만 읽는다. 매일 정리와 같은 큐에서 하나씩 돌아 서로 겹치지 않는다. `SCRUB_CRON=off`로 끌 수 있다.
+
+바이트가 기록과 다르면 그 파일에 `corruptAt`을 표시한다. **기록된 해시와 원본은 바꾸지 않는다.** 파일 목록에 `DAMAGED` 표시가 붙고, Server 페이지 Services 카드의 "Integrity check"가 failing이 되며, `/metrics`의 `relayfiles_scrub_corrupt_files`가 0보다 커진다. 알림을 켜 두었으면 새로 찾은 파일을 웹훅으로 알린다(`file-corrupt`).
+
+```bash
+$C run --rm tools npm run storage:scrub                    # 한 번 실행(실행당 한도 안에서). 종료 코드 1 = 손상 파일 있음
+$C run --rm tools npm run storage:scrub -- --account <id>  # 한 계정
+$C run --rm tools npm run storage:scrub -- --all           # 한도 없이 확인할 차례인 파일 전부
+```
+
+손상을 찾았을 때:
+
+1. 디스크 상태를 먼저 본다(`sudo smartctl -a /dev/<ssd>`, `dmesg`의 I/O 오류). 여러 파일이 한꺼번에 손상됐으면 SSD 교체를 준비한다(["재해 복구"](#재해-복구-한-장-요약)의 "SSD 고장").
+2. 백업(백업 디스크 또는 ["오프사이트 백업"](#오프사이트-백업))에서 같은 경로의 파일을 꺼내 `sha256sum`이 DB의 `sha256`과 같은지 확인한다.
+3. 같으면 그 파일을 볼륨의 같은 경로에 덮어쓰고(소유자·권한 유지) `npm run storage:scrub -- --account <id>`를 다시 실행한다(손상 표시된 파일은 매 실행 다시 확인한다). 일치하면 표시가 지워진다.
+4. 백업에도 좋은 사본이 없으면 소유자에게 알리고, 소유자가 파일을 지우거나 다시 올리게 한다.
 
 ## 관리자 토큰을 잃었을 때
 

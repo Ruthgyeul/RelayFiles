@@ -134,6 +134,11 @@ export const NodeRow = memo(function NodeRow({ item, parentPath, parentVisibilit
                 {item.scan === "pending" ? "SCANNING" : "NOT SCANNED"}
               </Pill>
             )}
+            {item.damaged && (
+              <Pill tone="warn" icon="warning" title="The integrity check found that this file's bytes on disk no longer match the checksum recorded at upload. Restore it from a backup.">
+                DAMAGED
+              </Pill>
+            )}
           </span>
           <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] text-t4">
             <span className="flex items-center gap-[5px]">
