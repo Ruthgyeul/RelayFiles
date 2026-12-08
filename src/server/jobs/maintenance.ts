@@ -13,6 +13,7 @@ import { diskRates } from "../metrics/disks";
 import { networkRates } from "../metrics/system";
 import { runCleanup } from "../services/admin.service";
 import { runAutoClean } from "../services/auto-clean.service";
+import { runScrub } from "../services/scrub.service";
 import { purgeOldAuditEvents } from "../services/audit.service";
 import { purgeExpiredVersions } from "../services/file-version.service";
 import { purgeOldAccountEvents } from "../services/security-log.service";
@@ -23,11 +24,17 @@ import { requeueLostWork } from "./sweep";
 import { watchVolumes } from "./volume-watch";
 import { trashRetentionHours } from "../storage/trash-retention";
 
-/** The daily cleanup, alone on its queue: however long it runs, the probes keep their schedule. */
+/**
+ * The daily cleanup and the integrity scrub, one at a time on their queue: however long they run,
+ * the probes keep their schedule, and the scrub never reads the disk while the cleanup empties it.
+ */
 export const MAINTENANCE_QUEUE = "maintenance";
 /** The periodic probes: bandwidth and disk sample, Status page probe, volume watch. */
 export const PROBES_QUEUE = "probes";
 const DAILY_CLEANUP = "daily-cleanup";
+const INTEGRITY_SCRUB = "integrity-scrub";
+/** SCRUB_CRON value that turns the scrub off. */
+const SCRUB_OFF = "off";
 const METRICS_SAMPLE = "metrics-sample";
 const HEALTH_PROBE = "health-probe";
 const VOLUME_WATCH = "volume-watch";
@@ -169,6 +176,11 @@ export async function startMaintenanceWorkers(): Promise<{ cleanup: RunningQueue
   const cleanupWorker = new Worker(
     MAINTENANCE_QUEUE,
     async (job) => {
+      if (job.name === "scrub") {
+        const report = await runScrub();
+        logger.info("scrub finished", { files: report.files, bytes: report.bytes, corrupt: report.corrupt.length, unreadable: report.unreadable, complete: report.complete });
+        return { files: report.files, corrupt: report.corrupt.length, complete: report.complete };
+      }
       // A probe job queued here by an older release is dropped, never run as a cleanup.
       if (job.name !== "cleanup") return null;
       const result = await runMaintenance(new Date());
@@ -185,13 +197,15 @@ export async function startMaintenanceWorkers(): Promise<{ cleanup: RunningQueue
 }
 
 /**
- * Puts the daily cleanup alone on the maintenance queue and the probes on theirs, all with a
- * bounded history (KEEP_HISTORY). Schedulers an older release put on the maintenance queue are
- * removed. Safe to run on every start (upserts).
+ * Puts the daily cleanup and the integrity scrub (SCRUB_CRON, unless "off") on the maintenance
+ * queue and the probes on theirs, all with a bounded history (KEEP_HISTORY). Schedulers an older
+ * release put on the maintenance queue are removed. Safe to run on every start (upserts).
  */
 export async function scheduleMaintenance(cleanupQueue: Queue, probesQueue: Queue): Promise<void> {
   const jobs = getEnv("jobs");
   for (const id of MOVED_SCHEDULERS) await cleanupQueue.removeJobScheduler(id);
   await cleanupQueue.upsertJobScheduler(DAILY_CLEANUP, { pattern: jobs.CLEANUP_CRON, tz: jobs.JOBS_TIMEZONE }, { name: "cleanup", opts: KEEP_HISTORY });
+  if (jobs.SCRUB_CRON === SCRUB_OFF) await cleanupQueue.removeJobScheduler(INTEGRITY_SCRUB);
+  else await cleanupQueue.upsertJobScheduler(INTEGRITY_SCRUB, { pattern: jobs.SCRUB_CRON, tz: jobs.JOBS_TIMEZONE }, { name: "scrub", opts: KEEP_HISTORY });
   for (const probe of PROBES) await probesQueue.upsertJobScheduler(probe.scheduler, { every: probe.everyMs() }, { name: probe.name, opts: KEEP_HISTORY });
 }
