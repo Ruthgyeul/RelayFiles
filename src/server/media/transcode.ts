@@ -1,7 +1,7 @@
 import "server-only";
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { join } from "node:path";
-import { pipeline, Readable, Transform, type TransformCallback } from "node:stream";
+import { Readable, Transform, type TransformCallback } from "node:stream";
 import { getEnv } from "@/config/env";
 import { IMMUTABLE_CACHE, TRANSCODE } from "@/config/policy";
 import { CONVERSION, type ConversionKind } from "@/contracts/api";
@@ -10,7 +10,9 @@ import { logger } from "../logger";
 import { countOne } from "../metrics/counters";
 import { acquireSlot, type SemaphoreSlot } from "../redis-semaphore";
 import { segmentStart } from "@/domain/hls";
+import { retryOnCpu, type VideoEncoder } from "@/domain/video-encoder";
 import { ffmpegInput } from "./ffmpeg-input";
+import { encoderArgsOf, fallBackToSoftware, videoEncoder } from "./hwaccel";
 
 const globalForTranscode = globalThis as unknown as { relayTranscodes?: { running: number } };
 const slots = (globalForTranscode.relayTranscodes ??= { running: 0 });
@@ -19,12 +21,15 @@ const slots = (globalForTranscode.relayTranscodes ??= { running: 0 });
 export const runningTranscodes = () => slots.running;
 
 /**
- * ffmpeg input and encoding: the first video and audio track as 720p H.264/AAC, without metadata.
- * `inputOptions` go before the input (a seek with `-ss` there is fast: it jumps to a keyframe).
+ * ffmpeg input and encoding: the first video and audio track as 720p H.264/AAC, without metadata,
+ * with `encoder` (hwaccel.ts). `inputOptions` go before the input (a seek with `-ss` there is
+ * fast: it jumps to a keyframe).
  */
-function encodeArgs(path: string, inputOptions: readonly string[] = []): string[] {
+function encodeArgs(path: string, encoder: VideoEncoder, inputOptions: readonly string[] = []): string[] {
+  const codec = encoderArgsOf(encoder);
   return [
     ...["-nostdin", "-hide_banner", "-loglevel", "error"],
+    ...codec.before,
     ...inputOptions,
     // Only the file itself as a video container; a seekable file also reads MP4/MOV with the index at the end.
     ...ffmpegInput(path),
@@ -33,20 +38,19 @@ function encodeArgs(path: string, inputOptions: readonly string[] = []): string[
     // No container, stream or chapter metadata (location, device) in the converted video.
     ...["-map_metadata", "-1", "-map_metadata:s", "-1", "-map_chapters", "-1"],
     // Even width, at most maxHeightPx tall, never enlarged.
-    ...["-vf", `scale=-2:min(${TRANSCODE.maxHeightPx}\\,ih)`],
-    ...["-c:v", "libx264", "-preset", TRANSCODE.preset, "-crf", String(TRANSCODE.crf), "-pix_fmt", "yuv420p"],
+    ...codec.video,
     ...["-c:a", "aac", "-b:a", TRANSCODE.audioBitrate],
   ];
 }
 
 /** Live conversion: fragmented MP4 on stdout, so the browser starts playing the first fragments while the rest converts. */
-function transcodeArgs(path: string): string[] {
-  return [...encodeArgs(path), ...["-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", "pipe:1"]];
+export function transcodeArgs(path: string, encoder: VideoEncoder): string[] {
+  return [...encodeArgs(path, encoder), ...["-movflags", "frag_keyframe+empty_moov+default_base_moof", "-f", "mp4", "pipe:1"]];
 }
 
 /** Stored conversion: a regular MP4 with its index first (seekable with Range requests), at most maxOutputBytes. */
-export function storedTranscodeArgs(path: string, output: string): string[] {
-  return [...encodeArgs(path), ...["-movflags", "+faststart", "-fs", String(TRANSCODE.maxOutputBytes), "-f", "mp4", output]];
+export function storedTranscodeArgs(path: string, output: string, encoder: VideoEncoder): string[] {
+  return [...encodeArgs(path, encoder), ...["-movflags", "+faststart", "-fs", String(TRANSCODE.maxOutputBytes), "-f", "mp4", output]];
 }
 
 /**
@@ -55,10 +59,10 @@ export function storedTranscodeArgs(path: string, output: string): string[] {
  * timestamps of the whole video, so segments of conversions started anywhere line up. Each
  * file is written under a temporary name and renamed when complete.
  */
-export function hlsArgs(path: string, dir: string, start: number): string[] {
+export function hlsArgs(path: string, dir: string, start: number, encoder: VideoEncoder): string[] {
   const seconds = String(segmentStart(start, TRANSCODE.hlsSegmentSec));
   return [
-    ...encodeArgs(path, ["-ss", seconds]),
+    ...encodeArgs(path, encoder, ["-ss", seconds]),
     ...["-force_key_frames", `expr:gte(t,n_forced*${TRANSCODE.hlsSegmentSec})`, "-output_ts_offset", seconds],
     ...["-f", "hls", "-hls_time", String(TRANSCODE.hlsSegmentSec), "-hls_list_size", "0", "-hls_flags", "temp_file", "-start_number", String(start)],
     ...["-hls_segment_filename", join(dir, "%d.ts"), join(dir, "run.m3u8")],
@@ -174,10 +178,13 @@ export async function transcodeResponse(req: Request, path: string, requester: s
   const conversion = await acquireConversion(requester);
 
   const started = Date.now();
-  const child = spawn(FFMPEG_PATH, transcodeArgs(path), { stdio: ["ignore", "pipe", "ignore"], shell: false });
   const output = new OutputLimit(TRANSCODE.maxOutputBytes);
+  let child: ChildProcess | null = null;
+  /** Stopped on purpose: no CPU retry after that. */
+  let stopped = false;
   const stop = () => {
-    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+    stopped = true;
+    if (child && child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
   };
   // A reader that stopped reading (paused, or slow on purpose) or a conversion that ran too
   // long gives its slots back.
@@ -189,35 +196,52 @@ export async function transcodeResponse(req: Request, path: string, requester: s
   }, TRANSCODE.watchIntervalMs);
   watch.unref();
 
-  const release = () => {
-    clearInterval(watch);
-    conversion.release();
-  };
-  child.on("error", (error) => {
-    logger.warn("video conversion could not start", { error });
-    release();
-  });
-  child.on("close", (code, signal) => {
-    release();
-    if (code !== 0 && signal !== "SIGKILL") logger.warn("video conversion failed", { code, signal, durationMs: Date.now() - started });
-  });
-
   // The shared slot was lost (its lease lapsed and others took every slot): stop, or more than
   // VIDEO_TRANSCODE_MAX conversions would run. The viewer's player sees the stream end.
   const lost = () => {
     logger.warn("video conversion stopped: its conversion slot was lost");
     stop();
   };
-  for (const signal of conversion.signals) {
-    signal.addEventListener("abort", lost, { once: true });
-    child.once("close", () => signal.removeEventListener("abort", lost));
-  }
+  for (const signal of conversion.signals) signal.addEventListener("abort", lost, { once: true });
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    clearInterval(watch);
+    for (const signal of conversion.signals) signal.removeEventListener("abort", lost);
+    conversion.release();
+    if (!output.destroyed && !output.writableEnded) output.end();
+  };
+
+  // One ffmpeg at a time writes into `output`; a GPU run that fails before its first byte is
+  // replaced by a CPU run, so the viewer never sees the failure.
+  const run = (encoder: VideoEncoder) => {
+    const current = spawn(FFMPEG_PATH, transcodeArgs(path, encoder), { stdio: ["ignore", "pipe", "ignore"], shell: false });
+    child = current;
+    current.stdout.on("error", stop);
+    current.stdout.pipe(output, { end: false });
+    current.on("error", (error) => {
+      logger.warn("video conversion could not start", { error });
+      finish();
+    });
+    current.on("close", (code, signal) => {
+      if (!stopped && retryOnCpu(encoder, { code, signal }, output.sent > 0)) {
+        fallBackToSoftware(encoder);
+        run("software");
+        return;
+      }
+      if (code !== 0 && signal !== "SIGKILL") logger.warn("video conversion failed", { code, signal, durationMs: Date.now() - started });
+      finish();
+    });
+  };
+  run(await videoEncoder());
 
   // The viewer closed, seeked away or the limit was hit: stop converting right away. What was
   // sent counts as traffic once the stream ends (the length is not known before).
-  pipeline(child.stdout, output, () => stop());
+  output.on("error", stop);
   output.once("close", () => {
     stop();
+    finish();
     if (output.sent > 0) onServe?.(output.sent);
   });
   return new Response(Readable.toWeb(output) as ReadableStream, { headers });

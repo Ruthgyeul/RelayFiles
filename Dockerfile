@@ -49,13 +49,18 @@ ARG STORAGE_UID=10001
 ARG STORAGE_GID=10001
 # ffmpeg converts videos browsers cannot play while they stream (VIDEO_TRANSCODE_MAX).
 ARG APP_PACKAGES="ffmpeg"
+# On amd64 also the Intel VAAPI driver (GPU encoding, VIDEO_HWACCEL) and vainfo to check it; an
+# empty value leaves them out. Arm64 images (Pi) have no such GPU and skip them.
+ARG VAAPI_PACKAGES="intel-media-va-driver vainfo"
+ARG TARGETARCH
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
 # The healthcheck's folder is made here: COPY --chmod gives the mode to the parent folders it
 # creates too, and a 0644 folder (no search bit) keeps relayfiles from opening the script.
 RUN groupadd --system --gid ${STORAGE_GID} relayfiles \
  && useradd --system --uid ${STORAGE_UID} --gid relayfiles --no-create-home relayfiles \
  && install -d -m 0755 /usr/local/lib/relayfiles \
- && if [ -n "${APP_PACKAGES}" ]; then apt-get update && apt-get install -y --no-install-recommends ${APP_PACKAGES} && rm -rf /var/lib/apt/lists/*; fi
+ && PACKAGES="${APP_PACKAGES}" && if [ "${TARGETARCH}" = "amd64" ]; then PACKAGES="${PACKAGES} ${VAAPI_PACKAGES}"; fi \
+ && if [ -n "${PACKAGES# }" ]; then apt-get update && apt-get install -y --no-install-recommends ${PACKAGES} && rm -rf /var/lib/apt/lists/*; fi
 COPY --from=build --chown=relayfiles:relayfiles /app/.next/standalone ./
 COPY --chmod=0755 deploy/docker-entrypoint.sh /usr/local/bin/relayfiles-entrypoint
 COPY --chmod=0644 deploy/healthcheck.mjs /usr/local/lib/relayfiles/healthcheck.mjs
@@ -71,13 +76,16 @@ CMD ["node", "server.js"]
 FROM prod-deps AS tools
 ARG STORAGE_UID=10001
 ARG STORAGE_GID=10001
-# ffmpeg for video thumbnails.
+# ffmpeg for video thumbnails and stored conversions; the VAAPI driver as in the app image.
 ARG TOOLS_PACKAGES="ffmpeg"
+ARG VAAPI_PACKAGES="intel-media-va-driver vainfo"
+ARG TARGETARCH
 # The container's filesystem is read-only (compose): npm writes its cache and logs to the /tmp tmpfs.
 ENV NODE_ENV=production NPM_CONFIG_CACHE=/tmp/.npm
 RUN groupadd --system --gid ${STORAGE_GID} relayfiles \
  && useradd --system --uid ${STORAGE_UID} --gid relayfiles --no-create-home relayfiles \
- && if [ -n "${TOOLS_PACKAGES}" ]; then apt-get update && apt-get install -y --no-install-recommends ${TOOLS_PACKAGES} && rm -rf /var/lib/apt/lists/*; fi
+ && PACKAGES="${TOOLS_PACKAGES}" && if [ "${TARGETARCH}" = "amd64" ]; then PACKAGES="${PACKAGES} ${VAAPI_PACKAGES}"; fi \
+ && if [ -n "${PACKAGES# }" ]; then apt-get update && apt-get install -y --no-install-recommends ${PACKAGES} && rm -rf /var/lib/apt/lists/*; fi
 # What the worker and scripts need, named one by one: public/ (service worker, app icons) is
 # served by the app image's standalone bundle only.
 COPY --chown=relayfiles:relayfiles package.json package-lock.json prisma.config.ts next.config.ts tsconfig.json postcss.config.mjs ./

@@ -293,6 +293,7 @@ jobs:
           docker compose --env-file .env -f deploy/docker-compose.yml config --quiet
           docker compose --env-file .env -f deploy/docker-compose.yml --profile tools --profile tunnel config --quiet
           docker compose --env-file .env -f deploy/docker-compose.yml -f deploy/docker-compose.volumes.example.yml --profile tools config --quiet
+          RENDER_GID=992 docker compose --env-file .env -f deploy/docker-compose.yml -f deploy/docker-compose.vaapi.yml config --quiet
       # The stack from these images starts as docs/deploy-ubuntu.md §3 starts it: migrations,
       # volume:init, app · worker · nginx; the rendered Nginx config passes `nginx -t` and
       # /api/health says "ok" through Nginx.

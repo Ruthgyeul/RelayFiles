@@ -12,6 +12,8 @@ import { checkVolume } from "../storage/volume";
 import { lastCleanup, workerAlive } from "./history";
 import { ffmpegVersion } from "../media/ffmpeg-version";
 import { ffmpegStatusText } from "@/domain/heic";
+import { encoderLabel } from "@/domain/video-encoder";
+import { videoEncoder } from "../media/hwaccel";
 
 /** The last backup verification (deploy/scripts/verify-backup.sh), or a hint to set it up. */
 export async function backupRow(now: Date): Promise<ServiceRow> {
@@ -50,6 +52,8 @@ export async function serviceRows(now: Date): Promise<ServiceRow[]> {
   const offline = states.filter((state) => state.state !== "online").length;
   const [alive, cleanup, backup, scrub, ffmpeg] = await Promise.all([workerAlive(), lastCleanup(), backupRow(now), scrubRow(now), ffmpegVersion().catch(() => null)]);
   const media = ffmpegStatusText(ffmpeg);
+  // Asked only with ffmpeg present: the check runs it.
+  const encoder = ffmpeg ? await videoEncoder() : null;
   const jobs = getEnv("jobs");
 
   const cleanupDetail = [cronLabel(jobs.CLEANUP_CRON)];
@@ -69,7 +73,7 @@ export async function serviceRows(now: Date): Promise<ServiceRow[]> {
     },
     { name: "Cleanup job", detail: cleanupDetail.join(" · "), status: !alive ? "stopped" : cleanupFailed.length > 0 ? "failing" : "scheduled" },
     // The app's ffmpeg; the worker runs the same binary (FFMPEG_PATH) on the same host or image.
-    { name: "Media tools", detail: media.detail, status: !ffmpeg ? "failing" : media.heic ? "healthy" : "unknown" },
+    { name: "Media tools", detail: encoder ? `${media.detail} · ${encoderLabel(encoder)}` : media.detail, status: !ffmpeg ? "failing" : media.heic ? "healthy" : "unknown" },
     backup,
     scrub,
   ];

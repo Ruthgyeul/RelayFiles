@@ -9,6 +9,8 @@ import { IMMUTABLE_CACHE, TRANSCODE } from "@/config/policy";
 import { segmentName, segmentPlan } from "@/domain/hls";
 import { ApiError } from "../http/api-error";
 import { logger } from "../logger";
+import { retryOnCpu, type VideoEncoder } from "@/domain/video-encoder";
+import { fallBackToSoftware, videoEncoder } from "./hwaccel";
 import { acquireConversion, hlsArgs, type ConversionSlots } from "./transcode";
 
 /**
@@ -70,9 +72,14 @@ async function endSession(session: Session): Promise<void> {
   await rm(session.dir, { recursive: true, force: true }).catch((error: unknown) => logger.warn("HLS segments not removed", { error }));
 }
 
-/** Starts ffmpeg for `session` at segment `start`, holding conversion slots while it runs (429 when there are none). */
-async function startRun(session: Session, start: number, slots: ConversionSlots): Promise<void> {
-  const child = spawn(getEnv("jobs").FFMPEG_PATH, hlsArgs(session.path, session.dir, start), { stdio: ["ignore", "ignore", "pipe"], shell: false });
+/**
+ * Starts ffmpeg for `session` at segment `start`, holding conversion slots while it runs (429
+ * when there are none). A GPU run that fails before writing its first segment is started again
+ * on the CPU with the same slots.
+ */
+async function startRun(session: Session, start: number, slots: ConversionSlots, encoder?: VideoEncoder): Promise<void> {
+  const using = encoder ?? (await videoEncoder());
+  const child = spawn(getEnv("jobs").FFMPEG_PATH, hlsArgs(session.path, session.dir, start, using), { stdio: ["ignore", "ignore", "pipe"], shell: false });
   let stderr = "";
   child.stderr?.on("data", (chunk: Buffer) => {
     if (stderr.length < TRANSCODE.hlsErrorLogBytes) stderr += chunk.toString().slice(0, TRANSCODE.hlsErrorLogBytes - stderr.length);
@@ -92,6 +99,16 @@ async function startRun(session: Session, start: number, slots: ConversionSlots)
       child.once("close", (code, signal) => {
         run.running = false;
         for (const abort of slots.signals) abort.removeEventListener("abort", lost);
+        // Still this session's run (not stopped for a seek or the end) and nothing written yet.
+        if (session.run === run && retryOnCpu(using, { code, signal }, existsSync(join(session.dir, segmentName(start))))) {
+          fallBackToSoftware(using);
+          startRun(session, start, slots, "software").then(resolve, (error: unknown) => {
+            slots.release();
+            logger.warn("HLS conversion could not start on the CPU", { error });
+            resolve();
+          });
+          return;
+        }
         slots.release();
         if (code !== 0 && signal !== "SIGKILL") logger.warn("HLS conversion failed", { code, signal, detail: stderr.trim() });
         resolve();
