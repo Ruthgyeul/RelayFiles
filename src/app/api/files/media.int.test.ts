@@ -449,3 +449,53 @@ describe("media processing", () => {
     }
   }, 60_000);
 });
+
+describe("GPU encoding", () => {
+  /** This process's encoder (hwaccel.ts keeps it on globalThis), as if the GPU had passed its check. */
+  const encoderState = () => (globalThis as unknown as { relayVideoEncoder?: { found: Promise<string> | null } }).relayVideoEncoder;
+  const assumeGpu = () => {
+    // A device that cannot open, so the GPU run fails before writing anything, even on a host with a GPU.
+    (getEnv("jobs") as { VAAPI_DEVICE: string }).VAAPI_DEVICE = "/nonexistent/renderD128";
+    const state = encoderState();
+    if (state) state.found = Promise.resolve("vaapi");
+    else (globalThis as unknown as { relayVideoEncoder: { found: Promise<string> } }).relayVideoEncoder = { found: Promise.resolve("vaapi") };
+  };
+  const fallbacks = async () => Number((await redis().get("metrics:counter:transcodes_hw_fallback")) ?? 0);
+
+  it("converts on the CPU when no GPU encodes", async () => {
+    const { videoEncoder } = await import("@/server/media/hwaccel");
+    const state = encoderState();
+    if (state) state.found = null;
+    (getEnv("jobs") as { VAAPI_DEVICE: string }).VAAPI_DEVICE = "/nonexistent/renderD128";
+    expect(await videoEncoder()).toBe("software");
+  });
+
+  it("runs a failed GPU conversion again on the CPU, live and stored", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "relay-media-"));
+    try {
+      const clip = join(dir, "clip.avi");
+      await run(getEnv("jobs").FFMPEG_PATH, ["-loglevel", "error", "-f", "lavfi", "-i", "testsrc=duration=2:size=320x180:rate=10", "-c:v", "mpeg4", clip]);
+      const m = await member();
+      const id = await addFile(m, m.rootId, [], "clip.avi", await readFile(clip), "video/vnd.avi", "VIDEO");
+      const { videoEncoder } = await import("@/server/media/hwaccel");
+
+      assumeGpu();
+      const before = await fallbacks();
+      const res = await get(stream, m, id, {}, "?transcode=1");
+      expect(res.status).toBe(200);
+      const mp4 = Buffer.from(await res.arrayBuffer());
+      for (const box of ["ftyp", "moov", "moof", "mdat"]) expect(mp4.includes(Buffer.from(box)), box).toBe(true);
+      expect(await fallbacks()).toBe(before + 1);
+      // The process stays on the CPU afterwards.
+      expect(await videoEncoder()).toBe("software");
+      await expect.poll(runningTranscodes).toBe(0);
+
+      assumeGpu();
+      expect(await storeTranscode(id)).toBe(true);
+      expect((await readFile(assetFile("transcoded", m.id, id))).includes(Buffer.from("moov"))).toBe(true);
+      expect(await fallbacks()).toBe(before + 2);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
+});
