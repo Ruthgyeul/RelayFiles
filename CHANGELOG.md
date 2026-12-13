@@ -50,6 +50,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Changed
 
+- The database itself now refuses an item outside a folder of its own account, a second root folder, upload links, folder rules or collection items pointing at another account's items, and negative sizes or counts; the upgrade stops with a message if existing rows break a rule
 - `npm run test:integration` also refuses a PostgreSQL or Redis on another machine (only loopback addresses), a storage root that reaches a real disk through a symlink, and registered volumes outside the checkout or a temporary directory
 - File Manager dialogs (Move, Tags, Settings, Activity, File requests and the folder tools) load when first opened, view settings stay in sync across tabs, status polling pauses while the tab is hidden, and skeletons respect reduced motion
 - `.env.example` lists every key that has a default commented out with that default (`# KEY=value`), so a new `.env` follows later default changes; `npm run env:check` names the keys an existing `.env` only repeats at their default, which can be deleted
@@ -153,6 +154,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 ### Security
 
 - API token secrets are checked against a budget before hashing: 30 checks per network and 100 per token in 10 minutes, then 429 without running argon2, so guessing a known token id cannot keep the server's CPU busy
+- Signed cookies name their purpose with separators in what they sign, so a value signed for one cookie can never pass as another; cookies signed before stay valid, and nobody is signed out. Stored account tokens are bound to their account (AES-GCM authenticated data); older values are rewritten at the next sign-in or by `npm run keys:rotate`
 - Dependencies updated to their latest patch and minor releases (BullMQ, ioredis, sharp, DOMPurify, ESLint, Vitest, Playwright and others); `npm audit` reports nothing, including the minimatch advisories reached through ESLint and the zip library
 - DOMPurify 3.5.1 (sanitizes SVG and Word previews in the viewer) fixes GHSA-hrxw-jjj6-2g2j
 - Nginx accepts large request bodies only where files are uploaded (tus, `POST /api/v1/files`, WebDAV, the share sheet), caps the rest at `NGINX_REQUEST_BODY_MB` (2 MB), limits open connections per address (`NGINX_CONN_PER_ADDRESS`) and the container's memory (`NGINX_MEMORY_MAX`), and serves stored files with a sandboxing Content-Security-Policy, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`
