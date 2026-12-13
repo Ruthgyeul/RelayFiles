@@ -70,6 +70,15 @@ export const API = {
   /** Tokens one process remembers as checked; the oldest is dropped first. */
   verifyCacheMax: 1_000,
   /**
+   * Secret checks (argon2) are counted before they run, per window: from one network (IPv4
+   * /24, IPv6 /48) and for one token id from anywhere. Past either limit the request gets 429
+   * without hashing, so guessing secrets cannot keep the CPU busy. A correct secret gives its
+   * check back.
+   */
+  secretCheckWindowSec: 10 * 60,
+  secretChecksPerNetwork: 30,
+  secretChecksPerToken: 100,
+  /**
    * The profile flags tokens nobody uses: never used this many days after creation, or not used
    * for staleAfterDays. A forgotten token is a standing way into the account; revoking it costs nothing.
    */

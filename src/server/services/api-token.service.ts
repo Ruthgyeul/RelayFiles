@@ -7,6 +7,7 @@ import { ADMIN_ONLY_SCOPES, API_SCOPES, type ApiScope, type ApiTokenDto, type Cr
 import { isExpired } from "@/domain/account";
 import { apiTokenIdOf, bearerToken, hasScope, tokenExpired } from "@/domain/api-token";
 import { newApiToken, newApiTokenId } from "@/domain/ids";
+import { beginSecretCheck, refundSecretCheck } from "../auth/api-token-limiter";
 import { clientInfo } from "../auth/client-info";
 import { db } from "../db/client";
 import { retryOnUniqueViolation } from "../db/errors";
@@ -45,9 +46,13 @@ function rememberVerified(id: string, token: string, now: number): void {
   verified.set(id, { token: Buffer.from(token), until: now + API.verifyCacheSec * MS.second });
 }
 
-async function tokenMatches(id: string, token: string, secretHash: string, now: number): Promise<boolean> {
+async function tokenMatches(id: string, token: string, secretHash: string, network: string, now: number): Promise<boolean> {
   if (verifiedRecently(id, token, now)) return true;
+  if (!(await beginSecretCheck(id, network))) {
+    throw new ApiError("RATE_LIMITED", "Too many API token checks. Try again later.", { retryAfter: API.secretCheckWindowSec });
+  }
   if (!(await verify(secretHash, token).catch(() => false))) return false;
+  await refundSecretCheck(id, network);
   rememberVerified(id, token, now);
   return true;
 }
@@ -124,9 +129,10 @@ export async function requireApiCaller(headers: Headers, scope: ApiScope | null,
   const refused = () => new ApiError("UNAUTHORIZED", "Missing, unknown or expired API token.");
   if (!token || !row) throw refused();
   // The token id names an existing token, so its owner sees the refusal in their security log.
-  const problem = !(await tokenMatches(row.id, token, row.secretHash, now.getTime())) ? "wrong secret" : tokenExpired(row.expiresAt?.getTime() ?? null, now.getTime()) ? "expired" : null;
+  const client = clientInfo(headers);
+  const problem = !(await tokenMatches(row.id, token, row.secretHash, client.networkKey, now.getTime())) ? "wrong secret" : tokenExpired(row.expiresAt?.getTime() ?? null, now.getTime()) ? "expired" : null;
   if (problem) {
-    await logRejectedApiToken(row.account.id, row.id, clientInfo(headers), `${row.name}: ${problem}`);
+    await logRejectedApiToken(row.account.id, row.id, client, `${row.name}: ${problem}`);
     throw refused();
   }
   if (isExpired(row.account, getEnv("policy").ACCOUNT_TTL_DAYS, now)) throw refused();
