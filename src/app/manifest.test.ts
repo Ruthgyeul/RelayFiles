@@ -16,7 +16,12 @@ describe("web app manifest", () => {
     expect(app.icons?.map((icon) => `${icon.sizes} ${icon.purpose}`)).toEqual(["192x192 any", "512x512 any", "512x512 maskable"]);
   });
 
-  it("takes shared files of any type as a multipart post", () => {
-    expect(app.share_target).toEqual({ action: SHARE_TARGET.action, method: "POST", enctype: "multipart/form-data", params: { files: [{ name: "files", accept: ["*/*"] }] } });
+  it("takes shared files of any type, and shared links, as a multipart post", () => {
+    expect(app.share_target).toEqual({
+      action: SHARE_TARGET.action,
+      method: "POST",
+      enctype: "multipart/form-data",
+      params: { title: "title", text: "text", url: "url", files: [{ name: "files", accept: ["*/*"] }] },
+    });
   });
 });

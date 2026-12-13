@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMenu, FAVORITE_MENU, NODE_MENU, SELECTION_TOOLBAR, toolbarButtons, type ActionHandlers, type ActionId, type ActionItem } from "./item-actions";
+import { buildMenu, FAVORITE_MENU, NODE_MENU, SELECTION_TOOLBAR, selectionMenu, toolbarButtons, type ActionHandlers, type ActionId, type ActionItem } from "./item-actions";
 
 const settings = { visibility: "inherit", expiry: "Never", expAt: null, burn: false, downloadLimit: null, dailyCapGb: null, hasPassword: false, access: "both", note: "", dlPaused: false } as const;
 const noop = () => undefined;
@@ -104,6 +104,16 @@ describe("SELECTION_TOOLBAR", () => {
 
   it("refuses an action without a toolbar look", () => {
     expect(() => toolbarButtons(["properties"])).toThrow();
+  });
+
+  it("lists the selection's actions as a right-click menu under the item menu's labels", () => {
+    const ran: string[] = [];
+    const handlers = Object.fromEntries(SELECTION_TOOLBAR.map((id) => [id, () => void ran.push(id)])) as Record<(typeof SELECTION_TOOLBAR)[number], () => void>;
+    const entries = selectionMenu(SELECTION_TOOLBAR, handlers);
+    expect(entries.map((entry) => entry.label)).toEqual(["Download", "Download as zip", "Tags", "Add to favorites", "Share as collection", "Copy", "Move", "Rename", "Delete"]);
+    expect(entries.filter((entry) => entry.separator).map((entry) => entry.label)).toEqual(["Delete"]);
+    entries.at(-1)?.onSelect();
+    expect(ran).toEqual(["delete"]);
   });
 });
 
