@@ -13,7 +13,7 @@ import { FileList } from "@/features/files/FileList";
 import { ListChrome } from "@/features/files/ListChrome";
 import type { ItemProps } from "@/features/files/item-props";
 import { PathBar } from "@/features/file-list/PathBar";
-import { PropertiesDialog } from "@/features/files/PropertiesDialog";
+import { LazyPropertiesDialog as PropertiesDialog } from "@/features/files/LazyPropertiesDialog";
 import { ToolButton, Toolbar, type SortOptions } from "@/features/file-list/Toolbar";
 import { useFileSearch } from "@/features/files/useFileSearch";
 import { useFileShortcuts } from "@/features/files/useFileShortcuts";

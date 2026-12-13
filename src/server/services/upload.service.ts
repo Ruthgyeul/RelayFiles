@@ -8,6 +8,7 @@ import { randomString, ID_ALPHABET, newLinkId, newNodeId } from "@/domain/ids";
 import { nameError, uniqName } from "@/domain/names";
 import { folderCount, homeUploadPlan, mimeFromName, uploadFallbackName } from "@/domain/upload";
 import { db } from "../db/client";
+import { recordActivity } from "./file-activity.service";
 import { retryOnUniqueViolation } from "../db/errors";
 import { ApiError } from "../http/api-error";
 import { addReceived } from "../repositories/file-request.repo";
@@ -251,6 +252,7 @@ async function placeUpload(owner: Owner, driver: StorageDriver, batch: UploadBat
       await aside.recordFor(tx, placed.id);
       await handOver(tx, replace, placed.id);
     }
+    await recordActivity(tx, owner.id, replace ? "REPLACE" : "UPLOAD", [{ nodeId: placed.id, folderId, name }], batch.requestId ? "LINK" : undefined);
     // A file sent through an upload-only link counts against the link with the file itself: a
     // count recorded after the commit could fail, and the visitor's retry would then place the
     // file a second time as "name (2)".

@@ -17,6 +17,7 @@ import { relistFavorites } from "./favorites.service";
 import { assertItemRoom } from "./item-limit.service";
 import { lockedLocationOf } from "./node/location";
 import type { NodeOwner } from "./node/access";
+import { recordActivity } from "./file-activity.service";
 import { driverForAccount, withAccountWrite } from "./volume.service";
 import { trashRetentionHours } from "../storage/trash-retention";
 import { kindOf } from "./node/dto";
@@ -113,6 +114,7 @@ export async function restoreDeletedItem(owner: NodeOwner, id: string): Promise<
           linkId: taken.has(row.linkId) ? newLinkId() : row.linkId,
         })),
       );
+      await recordActivity(tx, owner.id, "RESTORE", [{ nodeId: top.id, folderId: target.id, name }]);
       await relistFavorites(tx, owner.id, favoritesOfSnapshot(item.nodes));
       await relistCollectionItems(tx, owner.id, collectionsOfSnapshot(item.nodes));
       if (item.trashedBytesId) await removeTrashedBytes(tx, owner.id, item.trashedBytesId);

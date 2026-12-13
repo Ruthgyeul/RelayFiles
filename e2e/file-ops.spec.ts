@@ -213,3 +213,16 @@ test("opens an item's menu with a right-click, and the selection's on a selected
   await page.getByRole("menuitem", { name: "Delete" }).click();
   await expect(page.getByRole("dialog", { name: "Delete 2 items?" })).toBeVisible();
 });
+
+test("shows what happened to an item in its Properties history", async ({ page }) => {
+  await openFiles(page);
+  await newFolder(page, "Draft");
+  await itemMenu(page, "Draft", "Rename");
+  const rename = page.getByRole("dialog", { name: "Rename folder" });
+  await rename.getByRole("textbox").fill("Final");
+  await rename.getByRole("button", { name: "Rename" }).click();
+  await expect.poll(() => names(page)).toEqual(["Final"]);
+  await itemMenu(page, "Final", "Properties");
+  const history = page.getByRole("dialog", { name: "Properties of Final" }).getByRole("region", { name: "History" });
+  await expect(history.getByText("Renamed from Draft")).toBeVisible();
+});

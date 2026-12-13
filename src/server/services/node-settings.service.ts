@@ -13,6 +13,7 @@ import { addLinkEvent, listLinkEventsBelow } from "../repositories/link-event.re
 import { findNodes, setTagsEach, updateNode } from "../repositories/node.repo";
 import { inheritVisibilityBelow } from "../repositories/node-tree.repo";
 import { requireNode, type NodeOwner } from "./node/access";
+import { recordActivity } from "./file-activity.service";
 import { toNodeItem, VISIBILITY_TO_DB } from "./node/dto";
 
 /** Adds and removes tags on one or many items (the tags dialog edits common tags in bulk). */
@@ -28,6 +29,9 @@ export async function updateTags(owner: NodeOwner, ids: string[], add: string[],
   return { updated: rows.length };
 }
 
+
+/** How the history names a visibility. */
+const VISIBILITY_LABEL = { PUBLIC: "Public", PRIVATE: "Private", INHERIT: "Inherited" } as const;
 
 /**
  * Saves share settings. Only admins change expiry and
@@ -54,6 +58,9 @@ export async function updateSettings(owner: NodeOwner, nodeId: string, input: Se
 
   const updated = await db().$transaction(async (tx) => {
     const result = await updateNode(tx, row.id, data);
+    if (result.visibility !== row.visibility || (input.applyDown && row.type === "FOLDER")) {
+      await recordActivity(tx, owner.id, "VISIBILITY", [{ nodeId: row.id, folderId: row.parentId, name: row.name, detail: VISIBILITY_LABEL[result.visibility] }]);
+    }
     if (input.applyDown && row.type === "FOLDER") await inheritVisibilityBelow(tx, row.id);
     return result;
   });
@@ -66,6 +73,7 @@ export async function regenerateLink(owner: NodeOwner, nodeId: string): Promise<
   const updated = await db().$transaction(async (tx) => {
     const result = await updateNode(tx, row.id, { linkId: newLinkId() });
     await addLinkEvent(tx, { nodeId: row.id, kind: "RESET", fileName: row.name });
+    await recordActivity(tx, owner.id, "LINK_RESET", [{ nodeId: row.id, folderId: row.parentId, name: row.name }]);
     return result;
   });
   return toNodeItem(updated);

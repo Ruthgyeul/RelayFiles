@@ -19,6 +19,7 @@ import { assertItemRoom } from "./item-limit.service";
 import { lockedChainOf, lockedLocationOf, lockedLocationsForChange } from "./node/location";
 import { topLevel, topLocation } from "./node-ops.service";
 import { requireFolder, type NodeOwner } from "./node/access";
+import { recordActivity } from "./file-activity.service";
 import { releaseSpace, reserveSpace } from "./space.service";
 import { driverForAccount, requireVolume, withAccountWrite } from "./volume.service";
 
@@ -89,6 +90,13 @@ export async function moveNodes(owner: NodeOwner, ids: string[], targetRef: stri
       // Every row in one statement; an item deleted meanwhile leaves the count short.
       const moved = await moveIntoFolder(tx, owner.id, target.id, plan);
       if (moved !== plan.length) throw new ApiError("CONFLICT", MOVE_CHANGED_MESSAGE);
+      // Each item's folder before the move: the history of the folder it left shows it too.
+      await recordActivity(
+        tx,
+        owner.id,
+        "MOVE",
+        plan.map(({ id, name }, index) => ({ nodeId: id, folderId: items[index]!.row.parentId, name, detail: target.name })),
+      );
       for (const { id, name } of plan) {
         const from = sources.get(id)!;
         const to = { accountId: owner.id, segments: [...into.segments, name] };
@@ -213,12 +221,18 @@ export async function copyNodes(owner: NodeOwner, ids: string[], targetRef: stri
             updatedAt: now,
           } satisfies Prisma.NodeCreateManyInput;
         });
-        return { rows, to: { accountId: owner.id, segments: [...into.segments, name] } };
+        return { rows, topId: newIds.get(row.id)!, name, source: row.name, to: { accountId: owner.id, segments: [...into.segments, name] } };
       });
       // The rows of every copy in one statement, then each copy into place on disk.
       await insertNodes(
         tx,
         placed.flatMap(({ rows }) => rows),
+      );
+      await recordActivity(
+        tx,
+        owner.id,
+        "COPY",
+        placed.map(({ topId, name, source }) => ({ nodeId: topId, folderId: target.id, name, detail: source })),
       );
       for (const [index, { rows, to }] of placed.entries()) {
         await driver.moveIntoPlace(staged[index]!, to);

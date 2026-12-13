@@ -17,7 +17,7 @@ import { FileList } from "./FileList";
 import { ListChrome } from "./ListChrome";
 import { PathBar } from "@/features/file-list/PathBar";
 import { folderHref, sharePageHref } from "@/shared/lib/routes";
-import { PropertiesDialog } from "./PropertiesDialog";
+import { LazyPropertiesDialog as PropertiesDialog } from "./LazyPropertiesDialog";
 import { FILE_SORT_OPTIONS, Toolbar } from "@/features/file-list/Toolbar";
 import { toolbarActions } from "./ToolbarActions";
 import { useFolderDrop } from "./useFolderDrop";

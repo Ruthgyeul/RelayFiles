@@ -82,6 +82,7 @@ model Account {
   favorites            Favorite[]
   favoriteFolders      FavoriteFolder[]
   events               AccountEvent[]
+  fileActivity         FileActivity[]
   versions             FileVersion[]
   savedSearches        SavedSearch[]
   folderRules          FolderRule[]
@@ -625,6 +626,51 @@ model AccountEvent {
   at        DateTime @default(now())
 
   @@index([accountId, at])
+  @@index([at])
+}
+
+enum FileActivityAction {
+  UPLOAD
+  REPLACE
+  RENAME
+  MOVE
+  COPY
+  DELETE
+  RESTORE
+  VERSION_RESTORE
+  VISIBILITY
+  LINK_RESET
+}
+
+enum FileActivityActor {
+  OWNER
+  TOKEN
+  DAV
+  LINK
+  SYSTEM
+}
+
+/// What happened to the account's files and folders (Properties "History"). Not tied to Node
+/// by a foreign key: a deleted item keeps its entries (its "Deleted" one too) until they age out
+/// (FILE_ACTIVITY.retentionDays). No address, device or token is stored.
+model FileActivity {
+  id        BigInt             @id @default(autoincrement())
+  accountId String
+  account   Account            @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  nodeId    String
+  /// The folder the item was in when it happened: an item deleted or moved away still shows in that folder's history.
+  folderId  String?
+  /// The item's name when it happened.
+  name      String
+  action    FileActivityAction
+  actor     FileActivityActor
+  /// Short detail: the earlier name, the destination folder, the new visibility.
+  detail    String?
+  at        DateTime           @default(now())
+
+  @@index([nodeId, id])
+  @@index([folderId, id])
+  @@index([accountId, id])
   @@index([at])
 }
 

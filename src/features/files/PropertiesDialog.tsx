@@ -11,12 +11,13 @@ import { IconButton } from "@/shared/ui/IconButton";
 import { Modal } from "@/shared/ui/Modal";
 import { filesApi } from "@/shared/lib/files-api";
 import { kindOf } from "@/shared/ui/node-kind";
+import { FileHistory } from "./FileHistory";
 import { LinkField } from "./LinkField";
 import { THEME_COLOR } from "@/shared/styles/palette";
 
 const TYPE_LABEL = { video: "Video", audio: "Audio", image: "Image", other: "File" } as const;
 
-interface PropertiesDialogProps {
+export interface PropertiesDialogProps {
   nodeId: string | null;
   onClose: () => void;
   linkOf: (linkId: string) => string;
@@ -101,6 +102,7 @@ export function PropertiesDialog({ nodeId, onClose, linkOf, onCopyLink, onEditTa
               </div>
             </div>
             <LinkField key={url} url={url} visibility={props.effectiveVisibility} onCopy={() => onCopyLink(url, props.effectiveVisibility)} />
+            <FileHistory nodeId={props.item.id} />
           </>
         )}
       </div>

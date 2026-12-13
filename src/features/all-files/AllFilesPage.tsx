@@ -14,7 +14,7 @@ import { ListChrome } from "@/features/files/ListChrome";
 import { ALL_FILES_MENU, ALL_FILES_TOOLBAR, buildMenu, selectionMenu, toolbarButtons } from "@/features/files/item-actions";
 import type { ItemProps } from "@/features/files/item-props";
 import { PathBar } from "@/features/file-list/PathBar";
-import { PropertiesDialog } from "@/features/files/PropertiesDialog";
+import { LazyPropertiesDialog as PropertiesDialog } from "@/features/files/LazyPropertiesDialog";
 import { ToolButton, Toolbar, type SortOptions } from "@/features/file-list/Toolbar";
 import { useFileSearch } from "@/features/files/useFileSearch";
 import { useFileShortcuts } from "@/features/files/useFileShortcuts";
