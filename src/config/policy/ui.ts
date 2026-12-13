@@ -18,3 +18,17 @@ export const QR = { sizePx: 176 } as const;
 
 /** The move/copy folder picker: destinations remembered on this device, newest first. */
 export const MOVE_PICKER = { recentFolders: 5 } as const;
+
+/** Touch gestures (phones and tablets). */
+export const GESTURE = {
+  /** Holding an item this long selects it (or takes it out of the selection). */
+  longPressMs: 500,
+  /** A finger that moves farther than this while holding is scrolling, not pressing. */
+  pressMovePx: 10,
+  /** A swipe in the viewer travels at least this far... */
+  swipeMinPx: 60,
+  /** ...within this long... */
+  swipeMaxMs: 600,
+  /** ...and this many times farther along its direction than across it. */
+  swipeAxisRatio: 1.5,
+} as const;

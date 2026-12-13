@@ -39,3 +39,19 @@ function copyWithSelection(text: string): boolean {
     focused?.focus();
   }
 }
+
+/** Phones and tablets with a share sheet: a link goes there (messages, mail, nearby devices) instead of the clipboard. */
+export function canShareLink(url: string): boolean {
+  if (typeof navigator.share !== "function" || !window.matchMedia("(pointer: coarse)").matches) return false;
+  return navigator.canShare?.({ url }) ?? true;
+}
+
+/** Opens the share sheet for a link: "cancelled" when the user closed it, "failed" when the browser refused. */
+export async function shareLink(url: string): Promise<"shared" | "cancelled" | "failed"> {
+  try {
+    await navigator.share({ url });
+    return "shared";
+  } catch (caught) {
+    return caught instanceof DOMException && caught.name === "AbortError" ? "cancelled" : "failed";
+  }
+}
