@@ -120,7 +120,8 @@ export const config = {
   // protect there. The share sheet's post (/share-target/receive, normally answered by the service
   // worker) is skipped for the same reason: its route never reads the body and stores nothing.
   // Everything else (pages and API) goes through the proxy.
-  // Static file names are skipped only outside /api: an API path ending in ".png" must still get
-  // the CSRF and admin-range checks.
-  matcher: ["/((?!_next/static|_next/image|api/uploads/tus|api/v1/files$|share-target/receive$|favicon.ico|icon.svg|(?!api/).*\\.(?:woff2?|png|jpe?g|webp|svg|ico)$).*)"],
+  // Static files are skipped by name, never by extension: a page or API path that happens to end
+  // in ".png" (an admin page, a link id, a file name) must still get the admin-range and CSRF
+  // checks, the request id and the security headers.
+  matcher: ["/((?!_next/static/|_next/image$|api/uploads/tus|api/v1/files$|share-target/receive$|favicon\\.ico$|icon\\.svg$|apple-icon\\.png$|icons/).*)"],
 };

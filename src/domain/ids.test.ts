@@ -6,6 +6,7 @@ import {
   isAccountId,
   newAccountId,
   newAccountToken,
+  newFileRequestId,
   newAnonName,
   newDeletedItemId,
   newInviteCode,
@@ -59,6 +60,13 @@ describe("id generators", () => {
     expect("abcdefghjk").toMatch(ID_PATTERN.link);
     expect("abcdefghjkmnpqrs").toMatch(ID_PATTERN.link);
     for (const other of ["abcdefghjkm", "abcdefghjkmnpqr", "abcdefghjkmnpqrst", "ABCDEFGHJK"]) expect(other).not.toMatch(ID_PATTERN.link);
+  });
+
+  it("makes 16-character upload links and still accepts the 12-character ones made before", () => {
+    expect(newFileRequestId()).toHaveLength(ID_LENGTH.fileRequest);
+    expect(newFileRequestId()).toMatch(ID_PATTERN.fileRequest);
+    expect("abcdefghjkmn").toMatch(ID_PATTERN.fileRequest);
+    for (const other of ["abcdefghjkm", "abcdefghjkmnp", "abcdefghjkmnpqrst", "ABCDEFGHJKMN", "abcdefghjkm0"]) expect(other).not.toMatch(ID_PATTERN.fileRequest);
   });
 });
 

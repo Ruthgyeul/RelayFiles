@@ -11,7 +11,7 @@ const TOKEN_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz2345678
 /** Upper-case invite code alphabet. */
 const INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-export const ID_LENGTH = { account: 12, node: 12, link: 16, legacyLink: 10, token: 40, session: 32, anonSuffix: 6, inviteGroup: 4, apiToken: 43, apiTokenId: 12, fileRequest: 12, deletedItem: 12, fileVersion: 16, savedSearch: 12, collection: 12 } as const;
+export const ID_LENGTH = { account: 12, node: 12, link: 16, legacyLink: 10, token: 40, session: 32, anonSuffix: 6, inviteGroup: 4, apiToken: 43, apiTokenId: 12, fileRequest: 16, legacyFileRequest: 12, deletedItem: 12, fileVersion: 16, savedSearch: 12, collection: 12 } as const;
 
 /**
  * Personal API tokens are `rfp_<token id>_<43 random characters>`: the prefix tells them apart
@@ -51,7 +51,11 @@ export const ID_PATTERN = {
   session: pattern(ID_LENGTH.session, ID_ALPHABET),
   apiToken: new RegExp(`^${API_TOKEN_PREFIX}([${ID_ALPHABET}]{${ID_LENGTH.apiTokenId}})_[${TOKEN_ALPHABET}]{${ID_LENGTH.apiToken}}$`),
   apiTokenId: pattern(ID_LENGTH.apiTokenId, ID_ALPHABET),
-  fileRequest: pattern(ID_LENGTH.fileRequest, ID_ALPHABET),
+  /**
+   * Upload links (`/r/<id>`): 16 characters like share links, since anyone who guesses one can
+   * upload into the owner's folder. Links made before keep their 12 characters and keep working.
+   */
+  fileRequest: new RegExp(`^(?:[${ID_ALPHABET}]{${ID_LENGTH.fileRequest}}|[${ID_ALPHABET}]{${ID_LENGTH.legacyFileRequest}})$`),
   deletedItem: pattern(ID_LENGTH.deletedItem, ID_ALPHABET),
   fileVersion: pattern(ID_LENGTH.fileVersion, ID_ALPHABET),
   savedSearch: pattern(ID_LENGTH.savedSearch, ID_ALPHABET),
