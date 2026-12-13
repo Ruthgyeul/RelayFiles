@@ -1,4 +1,5 @@
 import "server-only";
+import { setActor } from "../activity/actor";
 import { timingSafeEqual } from "node:crypto";
 import { hash, verify } from "@node-rs/argon2";
 import { getEnv } from "@/config/env";
@@ -113,6 +114,8 @@ export async function revokeApiToken(accountId: string, id: string): Promise<{ n
 export interface RequestBudget {
   key: string;
   perMinute: number;
+  /** How the file history names what the token does (the WebDAV server is DAV). */
+  actor?: "TOKEN" | "DAV";
 }
 
 const API_BUDGET: RequestBudget = { key: "api", perMinute: API.requestsPerMinute };
@@ -141,5 +144,6 @@ export async function requireApiCaller(headers: Headers, scope: ApiScope | null,
     throw new ApiError("RATE_LIMITED", "Too many requests with this token. Try again in a minute.", { retryAfter: RATE_WINDOW_SEC });
   }
   await touchApiToken(db(), row.id, now, new Date(now.getTime() - API.touchIntervalSec * MS.second));
+  setActor(budget.actor ?? "TOKEN");
   return { account: row.account, tokenId: row.id, scopes: row.scopes.filter(isScope) };
 }

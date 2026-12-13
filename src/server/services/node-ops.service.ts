@@ -23,6 +23,7 @@ import { itemsChanging } from "./node/changing";
 import { requireNode, type NodeOwner } from "./node/access";
 import { toNodeItem } from "./node/dto";
 import { driverForAccount, withAccountWrite } from "./volume.service";
+import { recordActivity } from "./file-activity.service";
 
 
 /** Renames in the database and on disk; a taken name is refused with a suggestion (design wording). */
@@ -41,7 +42,14 @@ export async function renameNode(owner: NodeOwner, nodeId: string, requested: st
   if (row.parentId && (await listSiblingNames(db(), row.parentId)).includes(name)) throw await conflict();
 
   // The root's folder on disk is named after the account id, so only its display name changes.
-  if (!row.parentId) return toNodeItem(await updateNode(db(), row.id, { name }));
+  if (!row.parentId) {
+    const renamed = await db().$transaction(async (tx) => {
+      const result = await updateNode(tx, row.id, { name });
+      await recordActivity(tx, owner.id, "RENAME", [{ nodeId: row.id, folderId: null, name, detail: row.name }]);
+      return result;
+    });
+    return toNodeItem(renamed);
+  }
   const driver = await driverForAccount(owner, "write");
   try {
     const updated = await withAccountWrite(owner, driver, async (tx, undo) => {
@@ -51,6 +59,7 @@ export async function renameNode(owner: NodeOwner, nodeId: string, requested: st
       if (!from) throw new ApiError("NOT_FOUND");
       const to = { ...from, segments: [...from.segments.slice(0, -1), name] };
       const result = await updateNode(tx, row.id, { name });
+      await recordActivity(tx, owner.id, "RENAME", [{ nodeId: row.id, folderId: result.parentId, name, detail: from.segments.at(-1) ?? row.name }]);
       // Never over something that is on the disk only (DB and disk out of step): 409, nothing lost.
       await driver.renameNoReplace(from, to);
       undo.push("undo rename", () => driver.renameNoReplace(to, from));
@@ -141,6 +150,16 @@ export async function deleteItems(
     const collections = recoverable ? await collectionPlacesOf(tx, rows.map((row) => row.id)) : new Map<string, CollectionPlace[]>();
     const links = retireLinksAt ? await linkIdsUnder(tx, itemIds) : [];
     await deleteNodes(tx, itemIds);
+    // Where each item was and what it was called when it went (read under the locks above).
+    await recordActivity(
+      tx,
+      owner.id,
+      "DELETE",
+      items.map(({ row }) => {
+        const chain = chains.get(row.id);
+        return { nodeId: row.id, folderId: chain?.at(-2)?.id ?? row.parentId, name: chain?.at(-1)?.name ?? row.name };
+      }),
+    );
     if (retireLinksAt) await retireLinkIds(tx, links, retireLinksAt);
     const trashed: string[] = [];
     for (const location of locations) {

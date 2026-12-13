@@ -6,6 +6,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Added
 
+- File history: Properties shows what happened to a file or folder (uploads, replacements, renames, moves, copies, deletes, restores, restored versions, visibility changes and link resets), newest first with who did it when it was not you through the app (API token, WebDAV, upload link, automatic cleanup); a folder's history includes what is inside it and what was moved or deleted from it. Kept 90 days (`GET /api/nodes/:id/history`)
 - Move and Copy dialog: search folders by name, open and close folders (arrow keys too), jump to the destinations you used last on this device, and make a new folder in place; the tree opens down to the items' own folder
 - GPU video encoding: conversions of videos browsers cannot play use the Intel/AMD GPU through VAAPI when it works (`VIDEO_HWACCEL=auto`, `VAAPI_DEVICE`), with the low-power encoder of N95-class GPUs, and fall back to the CPU on their own; the Server page's "Media tools" row shows which encoder runs. Compose passes the GPU to the app and worker when the device exists (`deploy/docker-compose.vaapi.yml`)
 - File Manager, All Files and Favorites keep the search, type filter and sort in the page URL (`?q=`, `?type=`, `?sort=`), so a reload, a shared link or the back button finds the list as it was; the back button (or a phone's back gesture) closes the media viewer instead of leaving the folder

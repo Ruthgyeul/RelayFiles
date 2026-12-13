@@ -200,3 +200,11 @@ export const SHARE_TARGET = {
   /** The page stops waiting for the service worker's answer after this long. */
   claimTimeoutMs: 5_000,
 } as const;
+
+/** Properties "History": what happened to an item (and, for a folder, to what is inside it). */
+export const FILE_ACTIVITY = {
+  /** Entries are kept this long; the daily cleanup removes older ones (deleted items' entries too). */
+  retentionDays: 90,
+  /** Entries one page shows. */
+  pageSize: 30,
+} as const;

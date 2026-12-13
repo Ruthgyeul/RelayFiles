@@ -286,6 +286,33 @@ export interface LinkEventDto {
   at: string;
 }
 
+export const FILE_ACTIVITY_ACTIONS = ["upload", "replace", "rename", "move", "copy", "delete", "restore", "version-restore", "visibility", "link-reset"] as const;
+export type FileActivityAction = (typeof FILE_ACTIVITY_ACTIONS)[number];
+export const FILE_ACTIVITY_ACTORS = ["owner", "token", "dav", "link", "system"] as const;
+export type FileActivityActor = (typeof FILE_ACTIVITY_ACTORS)[number];
+
+/** One entry of an item's history (Properties; GET /api/nodes/:id/history). */
+export interface FileActivityDto {
+  id: string;
+  action: FileActivityAction;
+  actor: FileActivityActor;
+  /** The item's name when it happened (for a folder's history, often an item inside it). */
+  name: string;
+  /** Whether the entry is about the item itself, not something inside it. */
+  self: boolean;
+  detail: string | null;
+  at: string;
+}
+
+export interface FileActivityPage {
+  entries: FileActivityDto[];
+  /** Pass as `?before=` for older entries; null when there are none. */
+  nextCursor: string | null;
+}
+
+/** GET /api/nodes/:id/history query. */
+export const fileActivityQuerySchema = z.object({ before: z.string().regex(/^[1-9][0-9]{0,18}$/).optional() });
+
 /** An earlier version of a file (Version history; GET /api/nodes/:id/versions). */
 export interface FileVersionDto {
   id: string;

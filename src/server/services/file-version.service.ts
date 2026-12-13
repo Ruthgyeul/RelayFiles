@@ -20,6 +20,8 @@ import { findVolume } from "../repositories/volume.repo";
 import { locationOf } from "./node/location";
 import { driverForAccount, withAccountWrite } from "./volume.service";
 import type { NodeOwner } from "./node/access";
+import { moveFileActivity } from "../repositories/file-activity.repo";
+import { recordActivity } from "./file-activity.service";
 import { isProcessedKind } from "@/domain/media";
 import { dbKindOfMime } from "./node/dto";
 
@@ -67,6 +69,7 @@ export async function setAside(tx: DbClient, driver: StorageDriver, undo: UndoSt
  */
 export async function handOver(tx: DbClient, from: NodeRow, toNodeId: string): Promise<void> {
   await moveLinkEvents(tx, from.id, toNodeId);
+  await moveFileActivity(tx, from.id, toNodeId);
   await moveFavoriteToNode(tx, from.id, toNodeId);
   await moveVersionsToNode(tx, from.id, toNodeId);
   await deleteNodes(tx, [from.id]);
@@ -93,6 +96,7 @@ export async function moveOverFile(owner: NodeOwner, source: NodeRow, target: No
     undo.push("undo move", () => driver.renameNoReplace(to, from));
     await aside.recordFor(tx, source.id);
     await handOver(tx, target, source.id);
+    await recordActivity(tx, owner.id, "REPLACE", [{ nodeId: source.id, folderId: parentId, name: target.name }]);
   });
   await driver.removeAssets(owner.id, [target.id]).catch((error: unknown) => logger.warn("old media assets not removed", { error }));
 }
@@ -174,6 +178,7 @@ export async function restoreFileVersion(owner: NodeOwner, nodeId: string, versi
       });
       await createFileVersion(tx, { id: current.versionId, nodeId: created.id, accountId: owner.id, size: now.size, sha256: now.sha256, mime: now.mime, modifiedAt: now.modifiedAt ?? now.createdAt });
       await handOver(tx, now, created.id);
+      await recordActivity(tx, owner.id, "VERSION_RESTORE", [{ nodeId: created.id, folderId: now.parentId, name: now.name }]);
       return created;
     });
     await driver.removeAssets(owner.id, [row.id]).catch((error: unknown) => logger.warn("old media assets not removed", { error }));

@@ -7,6 +7,7 @@ import { ERRORS, type ErrorCode } from "@/contracts/errors";
 import { validRequestId } from "@/domain/ids";
 import { deviceOf } from "../auth/current";
 import { requireActive, requireAdmin, type DeviceAccount } from "../auth/device-session";
+import { withActor } from "../activity/actor";
 import { publishAccountChange } from "../events/account-events";
 import { logger } from "../logger";
 import { StorageTargetExistsError } from "../storage/driver";
@@ -102,7 +103,8 @@ export function apiHandler<T, P>(first: HandlerOptions | Handler<P, T>, second?:
           noteAccountWrite(ctx.req, result, active.account.id);
           return result;
         };
-  return async (req, context) => {
+  // The file history names the account as the actor unless the request turns out to be an API token's.
+  return (req, context) => withActor("OWNER", async () => {
     const requestId = validRequestId(req.headers.get(REQUEST_ID_HEADER)) ?? randomUUID();
     try {
       const params = (await context?.params) ?? ({} as P);
@@ -113,5 +115,5 @@ export function apiHandler<T, P>(first: HandlerOptions | Handler<P, T>, second?:
     } catch (error) {
       return toFailure(error, requestId);
     }
-  };
+  });
 }

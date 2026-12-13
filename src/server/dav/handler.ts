@@ -2,6 +2,7 @@ import "server-only";
 import { DAV } from "@/config/policy";
 import type { ApiScope } from "@/contracts/api-tokens";
 import { davSegments } from "@/domain/dav";
+import { withActor } from "../activity/actor";
 import { publishAccountChange } from "../events/account-events";
 import { ApiError, DISK_IN_THE_WAY_MESSAGE } from "../http/api-error";
 import { StorageTargetExistsError } from "../storage/driver";
@@ -36,7 +37,7 @@ async function callerOf(req: Request, scope: ApiScope): Promise<ApiCaller> {
   if (!token) throw new ApiError("UNAUTHORIZED");
   const headers = new Headers(req.headers);
   headers.set("authorization", `Bearer ${token}`);
-  return requireApiCaller(headers, scope, new Date(), { key: "dav", perMinute: DAV.requestsPerMinute });
+  return requireApiCaller(headers, scope, new Date(), { key: "dav", perMinute: DAV.requestsPerMinute, actor: "DAV" });
 }
 
 async function read(req: Request, caller: ApiCaller, segments: string[]): Promise<Response> {
@@ -75,7 +76,11 @@ function write(req: Request, caller: ApiCaller, segments: string[]): Promise<Res
  * token's own root. Changes go through the same services as the web app (quota, item limit,
  * versions of replaced files, "Recently deleted").
  */
-export async function davHandler(req: Request): Promise<Response> {
+export function davHandler(req: Request): Promise<Response> {
+  return withActor("DAV", () => handleDav(req));
+}
+
+async function handleDav(req: Request): Promise<Response> {
   try {
     if (req.method === "OPTIONS") return new Response(null, { status: 200, headers: { DAV: "1, 2", Allow: ALLOW, "MS-Author-Via": "DAV" } });
     const reading = READS.has(req.method);

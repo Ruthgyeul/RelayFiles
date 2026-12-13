@@ -15,6 +15,7 @@ import { runCleanup } from "../services/admin.service";
 import { runAutoClean } from "../services/auto-clean.service";
 import { runScrub } from "../services/scrub.service";
 import { purgeOldAuditEvents } from "../services/audit.service";
+import { purgeOldFileActivity } from "../services/file-activity.service";
 import { purgeExpiredVersions } from "../services/file-version.service";
 import { purgeOldAccountEvents } from "../services/security-log.service";
 import { driverFor } from "../storage/registry";
@@ -91,6 +92,7 @@ export async function runMaintenance(now: Date) {
   await steps.run("deleted items", () => forgetDeletedBefore(db(), trashBefore, emptied));
   await steps.run("audit log", () => purgeOldAuditEvents(now));
   await steps.run("security log", () => purgeOldAccountEvents(now));
+  await steps.run("file history", () => purgeOldFileActivity(now));
   await steps.run("file versions", () => purgeExpiredVersions(now));
   await recordCleanup({ at: now.toISOString(), accounts: cleanup.accounts, items: cleanup.items, failed: steps.failed }).catch((error: unknown) => logger.warn("cleanup result not stored", { error }));
   return { ...cleanup, failed: steps.failed, autoCleaned: autoClean.files, rescanned: swept.scans, requeuedMedia: swept.media, trash, uploads };
