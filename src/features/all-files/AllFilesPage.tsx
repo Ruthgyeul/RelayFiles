@@ -4,12 +4,13 @@ import type { AllFilesPage as AllFilesData } from "@/contracts/all-files";
 import { ALL_FILES_SORT_KEYS, ALL_FILES_SORT_OPTION_LABEL, ALL_FILES_SORT_SHORT_LABEL, type AllFilesSort } from "@/domain/all-files";
 import { plural } from "@/domain/format";
 import { parseTags } from "@/domain/tags";
+import { itemsLabel } from "@/domain/trash";
 import { emptyTitle } from "@/domain/tree";
 import { ActionMenu } from "@/shared/ui/ActionMenu";
 import { useItemMenu } from "@/features/file-list/useItemMenu";
 import { FileList } from "@/features/files/FileList";
 import { ListChrome } from "@/features/files/ListChrome";
-import { ALL_FILES_MENU, ALL_FILES_TOOLBAR, buildMenu, toolbarButtons } from "@/features/files/item-actions";
+import { ALL_FILES_MENU, ALL_FILES_TOOLBAR, buildMenu, selectionMenu, toolbarButtons } from "@/features/files/item-actions";
 import type { ItemProps } from "@/features/files/item-props";
 import { PathBar } from "@/features/file-list/PathBar";
 import { PropertiesDialog } from "@/features/files/PropertiesDialog";
@@ -81,6 +82,7 @@ export function AllFilesPage({ initial, isAdmin, initialView }: Props) {
       onPrimary: () => media.preview(item),
       onPreview: () => media.preview(item),
       onMenu: (anchor) => menu.toggle(item.id, anchor),
+      onMenuAt: (point) => menu.openAt(item.id, point, selection.has(item.id) && selected.length > 1),
       onTag: changed(search.searchTag),
       menuOpen: menu.isOpenFor(item.id),
     };
@@ -148,7 +150,12 @@ export function AllFilesPage({ initial, isAdmin, initialView }: Props) {
         </Button>
       )}
       {menu.menu && menuItem && (
-        <ActionMenu anchor={menu.menu.anchor} label={`Actions for ${menuItem.name}`} entries={buildMenu(ALL_FILES_MENU, menuItem, { isRoot: false, isAdmin }, actionsFor(menuItem))} onClose={menu.close} />
+        <ActionMenu
+          anchor={menu.menu.anchor}
+          label={menu.menu.bulk ? `Actions for ${itemsLabel(selected)}` : `Actions for ${menuItem.name}`}
+          entries={menu.menu.bulk ? selectionMenu(ALL_FILES_TOOLBAR, onSelection) : buildMenu(ALL_FILES_MENU, menuItem, { isRoot: false, isAdmin }, actionsFor(menuItem))}
+          onClose={menu.close}
+        />
       )}
       <PropertiesDialog
         nodeId={propertiesFor}
