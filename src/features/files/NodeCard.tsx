@@ -1,5 +1,6 @@
 "use client";
 
+import { openAtPointer } from "@/features/file-list/context-menu";
 import { useItemTouch } from "@/features/file-list/useItemTouch";
 import { memo, type ReactNode } from "react";
 import { cn } from "@/shared/lib/cn";
@@ -15,7 +16,7 @@ import { itemMeta, NAME_BUTTON, type CardProps } from "./item-props";
 import { NAV_ITEM_ATTR } from "@/features/file-list/useListKeyboard";
 
 /** Grid card: 4:3 preview area with the type icon (a folder: the cover of a photo or video inside, if any), corner checkbox, name, meta and menu (memoized like NodeRow). */
-export const NodeCard = memo(function NodeCard({ item, parentPath, selected, selecting, onToggle, onPrimary, onPreview, onMenu, menuOpen, drag, drop, dropOver, lazy }: CardProps) {
+export const NodeCard = memo(function NodeCard({ item, parentPath, selected, selecting, onToggle, onPrimary, onPreview, onMenu, onMenuAt, menuOpen, drag, drop, dropOver, lazy }: CardProps) {
   const kind = kindOf(item);
   const touchSelect = useItemTouch(selecting === true, () => onToggle(false));
   const media = item.kind === "video" || item.kind === "image";
@@ -25,6 +26,10 @@ export const NodeCard = memo(function NodeCard({ item, parentPath, selected, sel
       {...drag}
       {...drop}
       {...touchSelect}
+      onContextMenu={(event) => {
+        touchSelect.onContextMenu(event);
+        if (!event.defaultPrevented && onMenuAt) openAtPointer(event, onMenuAt);
+      }}
       data-item={item.name}
       className={cn(
         "relative flex flex-col overflow-hidden rounded-xl border [-webkit-touch-callout:none]",

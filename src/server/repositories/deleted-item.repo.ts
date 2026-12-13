@@ -10,7 +10,7 @@ import { Access, CoverMode, FileKind, NodeType, ScanState, Visibility } from "..
 /**
  * One Node row as a deleted item keeps it: every column needed to insert it again with the same
  * id, link and share settings. Not kept: the account (the DeletedItem's), generated-file flags
- * (hasThumb, hasDerived, stripFailed: the files are removed on delete and made again after a
+ * (hasThumb, hasDerived, stripFailed, thumbFailedAt: the files are removed on delete and made again after a
  * restore) and updatedAt (the restore time). A column added to Node later is missing from older
  * snapshots and takes its default on restore.
  */

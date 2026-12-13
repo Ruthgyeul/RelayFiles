@@ -1,5 +1,6 @@
 "use client";
 
+import { openAtPointer } from "@/features/file-list/context-menu";
 import { useItemTouch } from "@/features/file-list/useItemTouch";
 import { memo } from "react";
 import { CLOCK_TICK_MS, FILES } from "@/config/policy";
@@ -79,7 +80,7 @@ interface RowActions {
  * FileList passes props that keep their identity while the item and its state are the same
  * (`useStableRowProps`), so selecting one row does not render the others again.
  */
-export const NodeRow = memo(function NodeRow({ item, parentPath, parentVisibility, selected, selecting, onToggle, onPrimary, onPreview, onMenu, onTag, menuOpen, drag, drop, dropOver, lazy, onOpen, onDownload }: ItemProps & RowActions) {
+export const NodeRow = memo(function NodeRow({ item, parentPath, parentVisibility, selected, selecting, onToggle, onPrimary, onPreview, onMenu, onMenuAt, onTag, menuOpen, drag, drop, dropOver, lazy, onOpen, onDownload }: ItemProps & RowActions) {
   const kind = kindOf(item);
   const touchSelect = useItemTouch(selecting === true, () => onToggle(false));
   const folder = item.type === "folder";
@@ -89,6 +90,10 @@ export const NodeRow = memo(function NodeRow({ item, parentPath, parentVisibilit
       {...drag}
       {...drop}
       {...touchSelect}
+      onContextMenu={(event) => {
+        touchSelect.onContextMenu(event);
+        if (!event.defaultPrevented && onMenuAt) openAtPointer(event, onMenuAt);
+      }}
       data-item={item.name}
       className={cn(
         "relative flex flex-col gap-2.5 px-4 py-3 -outline-offset-2 [-webkit-touch-callout:none]",
