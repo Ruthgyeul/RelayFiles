@@ -20,6 +20,7 @@ import { useFileSearch } from "@/features/files/useFileSearch";
 import { useFileShortcuts } from "@/features/files/useFileShortcuts";
 import { useFolderTools } from "@/features/files/useFolderTools";
 import { useListPage } from "@/features/files/useListPage";
+import { useOptimisticList } from "@/features/files/useOptimisticList";
 import { useListSort } from "@/features/file-list/useListSort";
 import { useViewPrefs, type ViewPrefs } from "@/features/file-list/usePrefs";
 import { allFilesHref, folderHref } from "@/shared/lib/routes";
@@ -51,9 +52,11 @@ export function AllFilesPage({ initial, isAdmin, initialView, listQuery }: Props
   const [sort, setSort] = useListSort(prefs.sort, (next) => setPrefs({ sort: next }), sortOf(listQuery?.sort ?? null, ALL_FILES_SORT_KEYS));
   const search = useFileSearch(listQuery);
   const kind = search.filter === "folder" ? "all" : search.filter;
-  const list = useAllFiles(initial, { sort, kind, q: search.query });
-  const items = list.items;
-  const { router, selection, linkOf, media, files, copyLink, copyText, propertiesFor, setPropertiesFor, refresh } = useListPage({ items, title: "All Files", isAdmin, initialView });
+  const list = useAllFiles(initial, { sort: sort, kind, q: search.query });
+  // The list is built on every render: changes settle when the first page shown changes.
+  const shown = useOptimisticList(list.items, { moveRemoves: false }, list.page);
+  const items = shown.items;
+  const { router, selection, linkOf, media, files, copyLink, copyText, propertiesFor, setPropertiesFor, refresh } = useListPage({ items, title: "All Files", isAdmin, initialView, optimistic: shown.apply });
   const folderTools = useFolderTools(selection.clear);
   const byId = new Map(items.map((item) => [item.id, item]));
   const menu = useItemMenu((id) => byId.get(id));
