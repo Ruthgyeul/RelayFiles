@@ -145,3 +145,45 @@ test("drags only the selected items a search shows", async ({ page }) => {
   await page.getByRole("textbox", { name: "Search in this folder" }).fill("");
   await expect.poll(() => names(page)).toEqual(["Stay put", "Target box"]);
 });
+
+test("selects by holding an item on a touch screen, then by tapping", async ({ page }) => {
+  await openFiles(page);
+  await newFolder(page, "Alpha");
+  await newFolder(page, "Beta");
+  const touch = { pointerType: "touch", isPrimary: true, bubbles: true };
+
+  const alpha = page.locator('[data-item="Alpha"]');
+  await alpha.dispatchEvent("pointerdown", touch);
+  await expect(page.getByRole("checkbox", { name: "Select Alpha" })).toHaveAttribute("aria-checked", "true");
+  await alpha.dispatchEvent("pointerup", touch);
+  // The click after the hold does not open the folder.
+  await alpha.dispatchEvent("click");
+  await expect(page.getByRole("heading", { level: 1, name: "root" })).toBeVisible();
+
+  // While something is selected, a tap selects instead of opening.
+  const beta = page.locator('[data-item="Beta"]');
+  await beta.dispatchEvent("pointerdown", touch);
+  await beta.dispatchEvent("pointerup", touch);
+  await beta.dispatchEvent("click");
+  await expect(page.getByRole("checkbox", { name: "Select Beta" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("heading", { level: 1, name: "root" })).toBeVisible();
+});
+
+test("opens an item's menu with a right-click, and the selection's on a selected item", async ({ page }) => {
+  await openFiles(page);
+  await newFolder(page, "Alpha");
+  await newFolder(page, "Beta");
+
+  await page.locator('[data-item="Alpha"]').click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Rename" }).click();
+  const dialog = page.getByRole("dialog", { name: "Rename folder" });
+  await dialog.getByRole("textbox").fill("Gamma");
+  await dialog.getByRole("button", { name: "Rename" }).click();
+  await expect.poll(() => names(page)).toEqual(["Beta", "Gamma"]);
+
+  await page.getByRole("checkbox", { name: "Select all" }).click();
+  await page.locator('[data-item="Beta"]').click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Download as zip" })).toBeVisible();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await expect(page.getByRole("dialog", { name: "Delete 2 items?" })).toBeVisible();
+});
