@@ -21,7 +21,7 @@ async function inboxLink(page: Page, password = ""): Promise<string> {
   await dialog.getByLabel("At most files").fill("3");
   await dialog.getByRole("button", { name: "Create link" }).click();
   await expect(page.getByText("Upload link created and copied")).toBeVisible();
-  const url = (await dialog.getByText(/\/r\/[a-z0-9]{12}$/).textContent())!;
+  const url = (await dialog.getByText(/\/r\/[a-z0-9]{16}$/).textContent())!;
   await dialog.getByRole("button", { name: "Close" }).click();
   return new URL(url).pathname;
 }
