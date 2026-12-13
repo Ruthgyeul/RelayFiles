@@ -26,16 +26,16 @@ export async function rotateAccountKeys(db: DbClient, keys: TokenKeys, onBatch?:
       result.checked += 1;
       let token: string;
       try {
-        token = decryptToken(row.tokenEnc, keys);
+        token = decryptToken(row.tokenEnc, keys, row.id);
       } catch {
         result.unreadable.push(row.id);
         continue;
       }
       const lookup = tokenLookups(token, keys)[0]!;
-      if (row.tokenLookup !== lookup || needsReencryption(row.tokenEnc, keys)) {
+      if (row.tokenLookup !== lookup || needsReencryption(row.tokenEnc, keys, row.id)) {
         // Only while the account still has this token: one replaced meanwhile is already
         // stored with the current keys and must not be overwritten with the old token.
-        if (await restoreAccountTokenIf(db, row.id, row.tokenLookup, { tokenLookup: lookup, tokenEnc: new Uint8Array(encryptToken(token, keys)) })) result.updated += 1;
+        if (await restoreAccountTokenIf(db, row.id, row.tokenLookup, { tokenLookup: lookup, tokenEnc: new Uint8Array(encryptToken(token, keys, row.id)) })) result.updated += 1;
       }
     }
     cursor = rows.at(-1)!.id;

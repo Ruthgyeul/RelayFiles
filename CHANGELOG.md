@@ -153,6 +153,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Security
 
+- Signed cookies name their purpose with separators in what they sign, so a value signed for one cookie can never pass as another; cookies signed before stay valid, and nobody is signed out. Stored account tokens are bound to their account (AES-GCM authenticated data); older values are rewritten at the next sign-in or by `npm run keys:rotate`
 - Dependencies updated to their latest patch and minor releases (BullMQ, ioredis, sharp, DOMPurify, ESLint, Vitest, Playwright and others); `npm audit` reports nothing, including the minimatch advisories reached through ESLint and the zip library
 - DOMPurify 3.5.1 (sanitizes SVG and Word previews in the viewer) fixes GHSA-hrxw-jjj6-2g2j
 - Nginx accepts large request bodies only where files are uploaded (tus, `POST /api/v1/files`, WebDAV, the share sheet), caps the rest at `NGINX_REQUEST_BODY_MB` (2 MB), limits open connections per address (`NGINX_CONN_PER_ADDRESS`) and the container's memory (`NGINX_MEMORY_MAX`), and serves stored files with a sandboxing Content-Security-Policy, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`
