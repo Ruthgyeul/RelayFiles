@@ -122,6 +122,9 @@ export const VIEWER = {
  * Videos in containers browsers cannot play (AVI, WMV, MPEG-TS, ...) are converted while they
  * play: ffmpeg writes fragmented MP4 (H.264/AAC) that starts before the conversion ends.
  */
+/** VIDEO_HWACCEL values: GPU encoding when it works, GPU expected, CPU only. */
+export const VIDEO_HWACCEL_MODES = ["auto", "vaapi", "off"] as const;
+
 export const TRANSCODE = {
   /** Default for VIDEO_TRANSCODE_MAX: conversions running at once (CPU-heavy). */
   maxConcurrent: 2,
@@ -130,6 +133,11 @@ export const TRANSCODE = {
   /** x264 speed/size trade-off and quality (lower CRF = better and larger). */
   preset: "veryfast",
   crf: 23,
+  /**
+   * Quality of the hardware (VAAPI) encoder, which takes a fixed quantizer instead of a CRF:
+   * about the size and look of CRF 23 at 720p.
+   */
+  vaapiQp: 24,
   audioBitrate: "128k",
   /** One conversion stops after this much output (bounds a single request). */
   maxOutputBytes: 4 * 1024 * 1024 * 1024,
@@ -194,6 +202,10 @@ export const TRANSCODE = {
   hlsProbeTimeoutMs: 30_000,
   /** Video lengths (read from the file once) are kept this long, by content hash. */
   hlsDurationCacheSec: 7 * 24 * 60 * 60,
+  /** The test encode that finds out whether the GPU encoder works (one tiny frame). */
+  hwProbeTimeoutMs: 15_000,
+  /** Frame size of that test encode (the encoders refuse frames below their minimum size). */
+  hwProbeSize: "256x256",
 } as const;
 
 /** Child processes (ffmpeg) started through runCommand. */

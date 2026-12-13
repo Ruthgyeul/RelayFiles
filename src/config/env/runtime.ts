@@ -1,6 +1,6 @@
 /** Environment group schemas: account policy, background jobs and logs. Assembled in src/config/env.ts. */
 import { z } from "zod";
-import { ACCOUNT, AUTH, DUPLICATES, JOBS, LOGIN, MEDIA, RENUMBER, SCAN, SCRUB, TRANSCODE, WORKER_ROLES } from "../policy";
+import { ACCOUNT, AUTH, DUPLICATES, JOBS, LOGIN, MEDIA, RENUMBER, SCAN, SCRUB, TRANSCODE, VIDEO_HWACCEL_MODES, WORKER_ROLES } from "../policy";
 import { port, positiveInt, secondsList, wordList } from "./fields";
 
 export const policyEnv = z.object({
@@ -36,6 +36,14 @@ export const jobsEnv = z.object({
    */
   WORKER_ROLES: wordList(WORKER_ROLES).default([...WORKER_ROLES]),
   FFMPEG_PATH: z.string().min(1).default("ffmpeg"),
+  /**
+   * GPU video encoding for conversions: auto = VAAPI when the device encodes (tried once per
+   * process), else the CPU; vaapi = the same, but a device that does not encode is logged as a
+   * warning; off = always the CPU (libx264).
+   */
+  VIDEO_HWACCEL: z.enum(VIDEO_HWACCEL_MODES).default("auto"),
+  /** The VAAPI render device (Intel and AMD GPUs; docs/deploy-ubuntu.md "하드웨어 인코딩"). */
+  VAAPI_DEVICE: z.string().startsWith("/").default("/dev/dri/renderD128"),
   /** Video conversions for unplayable containers running at once in the app (0 = off). */
   VIDEO_TRANSCODE_MAX: z.coerce.number().int().min(0).max(MEDIA.maxConcurrency).default(TRANSCODE.maxConcurrent),
   /**

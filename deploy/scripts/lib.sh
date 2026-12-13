@@ -20,6 +20,14 @@ COMPOSE=(docker compose --env-file "$ENV_FILE" -f "$ROOT/deploy/docker-compose.y
 if [ -f "$ROOT/deploy/docker-compose.volumes.yml" ]; then
   COMPOSE+=(-f "$ROOT/deploy/docker-compose.volumes.yml")
 fi
+# GPU video encoding (docs/deploy-ubuntu.md "하드웨어 인코딩"): the render device and its group for
+# the app and worker, when VIDEO_HWACCEL is not off and the device exists on this host.
+VAAPI_DEVICE="$(env_value VAAPI_DEVICE /dev/dri/renderD128)"
+if [ "$(env_value VIDEO_HWACCEL auto)" != off ] && [ -c "$VAAPI_DEVICE" ]; then
+  RENDER_GID="$(stat -c %g "$VAAPI_DEVICE")"
+  export RENDER_GID
+  COMPOSE+=(-f "$ROOT/deploy/docker-compose.vaapi.yml")
+fi
 
 # with_lock NAME → holds DATA_DIR/locks/NAME.lock (flock) until the script ends; a second run of a
 # script that takes the same lock stops at once instead of running alongside (two releases, a

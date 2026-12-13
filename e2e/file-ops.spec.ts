@@ -182,6 +182,32 @@ test("finds a folder in the move dialog, makes a new one and remembers it", asyn
   await expect(page.getByText("Moved 1 item to 2026")).toBeVisible();
 });
 
+test("shows a delete and a favorite at once, and undoes a favorite the server refuses", async ({ page }) => {
+  await openFiles(page);
+  await newFolder(page, "Keep");
+  await newFolder(page, "Gone");
+
+  // The server answers late: the list does not wait for it.
+  let release: () => void = () => undefined;
+  const answered = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/nodes/delete", async (route) => {
+    await answered;
+    await route.continue();
+  });
+  await itemMenu(page, "Gone", "Delete");
+  await page.getByRole("dialog", { name: 'Delete "Gone"?' }).getByRole("button", { name: "Delete" }).click();
+  await expect.poll(() => names(page)).toEqual(["Keep"]);
+  release();
+  await expect(page.getByText("Deleted", { exact: true })).toBeVisible();
+  await expect.poll(() => names(page)).toEqual(["Keep"]);
+
+  // A refused favorite shows, then goes back with the error.
+  await page.route("**/api/favorites", (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ success: false, error: "Favorites are unavailable", code: "INTERNAL" }) }));
+  await itemMenu(page, "Keep", "Add to favorites");
+  await expect(page.getByText("Favorites are unavailable")).toBeVisible();
+  await expect(page.locator('[data-item="Keep"]').getByLabel("In Favorites")).toHaveCount(0);
+});
+
 test("selects by holding an item on a touch screen, then by tapping", async ({ page }) => {
   await openFiles(page);
   await newFolder(page, "Alpha");

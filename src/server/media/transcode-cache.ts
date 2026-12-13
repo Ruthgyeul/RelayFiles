@@ -1,8 +1,9 @@
 import "server-only";
-import { rm } from "node:fs/promises";
+import { rm, stat } from "node:fs/promises";
 import { getEnv } from "@/config/env";
 import { MS, TRANSCODE } from "@/config/policy";
 import { CONVERSION, type ConversionKind } from "@/contracts/api";
+import { retryOnCpu, type VideoEncoder } from "@/domain/video-encoder";
 import { db } from "../db/client";
 import { sendFile } from "../http/send-file";
 import { enqueueTranscode } from "../jobs/queue";
@@ -17,6 +18,7 @@ import type { StorageDriver } from "../storage/driver";
 import { availableAboveReserve } from "../storage/registry";
 import { locationOf } from "../services/node/location";
 import { driverForAccount } from "../services/volume.service";
+import { fallBackToSoftware, videoEncoder } from "./hwaccel";
 import { sharedSlot, storedTranscodeArgs } from "./transcode";
 
 /**
@@ -61,16 +63,32 @@ export async function notePlay(nodeId: string): Promise<void> {
 
 /**
  * Runs the stored conversion through runCommand: stopped (SIGTERM, then SIGKILL) after
- * TRANSCODE.storeTimeoutSec, or as soon as `signal` aborts. Resolves false on a timeout.
+ * TRANSCODE.storeTimeoutSec, or as soon as `signal` aborts. Resolves false on a timeout. A GPU
+ * conversion that fails before writing anything is run again on the CPU.
  */
-async function convert(path: string, output: string, signal: AbortSignal): Promise<boolean> {
+async function convert(path: string, output: string, signal: AbortSignal, encoder?: VideoEncoder): Promise<boolean> {
+  const using = encoder ?? (await videoEncoder());
   try {
-    await runCommand(getEnv("jobs").FFMPEG_PATH, storedTranscodeArgs(path, output), { timeoutMs: TRANSCODE.storeTimeoutSec * MS.second, signal });
+    await runCommand(getEnv("jobs").FFMPEG_PATH, storedTranscodeArgs(path, output, using), { timeoutMs: TRANSCODE.storeTimeoutSec * MS.second, signal });
     return true;
   } catch (error) {
     if (error instanceof CommandError && error.reason === "timeout") return false;
+    if (error instanceof CommandError && error.reason === "exit" && retryOnCpu(using, error.result, await hasOutput(output))) {
+      fallBackToSoftware(using);
+      // An empty file left by the failed run would stop ffmpeg ("already exists").
+      await rm(output, { force: true });
+      return convert(path, output, signal, "software");
+    }
     throw error;
   }
+}
+
+/** Whether ffmpeg wrote anything to `path` yet. */
+async function hasOutput(path: string): Promise<boolean> {
+  return stat(path).then(
+    (info) => info.size > 0,
+    () => false,
+  );
 }
 
 /**
