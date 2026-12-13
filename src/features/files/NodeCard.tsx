@@ -1,5 +1,6 @@
 "use client";
 
+import { openAtPointer } from "@/features/file-list/context-menu";
 import { memo, type ReactNode } from "react";
 import { cn } from "@/shared/lib/cn";
 import { fileUrls } from "@/shared/lib/files-api";
@@ -14,7 +15,7 @@ import { itemMeta, NAME_BUTTON, type CardProps } from "./item-props";
 import { NAV_ITEM_ATTR } from "@/features/file-list/useListKeyboard";
 
 /** Grid card: 4:3 preview area with the type icon (a folder: the cover of a photo or video inside, if any), corner checkbox, name, meta and menu (memoized like NodeRow). */
-export const NodeCard = memo(function NodeCard({ item, parentPath, selected, onToggle, onPrimary, onPreview, onMenu, menuOpen, drag, drop, dropOver, lazy }: CardProps) {
+export const NodeCard = memo(function NodeCard({ item, parentPath, selected, onToggle, onPrimary, onPreview, onMenu, onMenuAt, menuOpen, drag, drop, dropOver, lazy }: CardProps) {
   const kind = kindOf(item);
   const media = item.kind === "video" || item.kind === "image";
   const icon = <Icon name={kind.icon} weight={item.type === "folder" ? "fill" : "regular"} size={48} style={{ color: kind.color }} />;
@@ -22,6 +23,7 @@ export const NodeCard = memo(function NodeCard({ item, parentPath, selected, onT
     <div
       {...drag}
       {...drop}
+      onContextMenu={onMenuAt && ((event) => openAtPointer(event, onMenuAt))}
       data-item={item.name}
       className={cn(
         "relative flex flex-col overflow-hidden rounded-xl border",
