@@ -6,6 +6,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Added
 
+- Move and Copy dialog: search folders by name, open and close folders (arrow keys too), jump to the destinations you used last on this device, and make a new folder in place; the tree opens down to the items' own folder
 - GPU video encoding: conversions of videos browsers cannot play use the Intel/AMD GPU through VAAPI when it works (`VIDEO_HWACCEL=auto`, `VAAPI_DEVICE`), with the low-power encoder of N95-class GPUs, and fall back to the CPU on their own; the Server page's "Media tools" row shows which encoder runs. Compose passes the GPU to the app and worker when the device exists (`deploy/docker-compose.vaapi.yml`)
 - File Manager, All Files and Favorites keep the search, type filter and sort in the page URL (`?q=`, `?type=`, `?sort=`), so a reload, a shared link or the back button finds the list as it was; the back button (or a phone's back gesture) closes the media viewer instead of leaving the folder
 - Phones and tablets: hold a file or folder to select it (then taps select too), swipe in the photo viewer for the next or previous picture or down to close, share links through the system share sheet, and links shared to the installed app are saved as `.url` files
