@@ -35,3 +35,36 @@ export const SHARE_PROBLEM_TEXT: Record<ShareProblem, { title: string; body: str
 export function sharedTotals(files: readonly { size: number }[]): { count: number; bytes: number } {
   return { count: files.length, bytes: files.reduce((sum, file) => sum + file.size, 0) };
 }
+
+/** The text fields a share sheet sends for a link (a browser's Share on a page). */
+export interface SharedLinkFields {
+  title: string;
+  text: string;
+  url: string;
+}
+
+/** Characters a file name cannot hold on common systems, and control characters. */
+const NAME_UNSAFE = /[\\/:*?"<>|\u0000-\u001f\u007f]+/g;
+const WEB_URL = /https?:\/\/[^\s<>"]+/i;
+
+function webUrl(value: string): URL | null {
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "http:" || url.protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A shared link as an Internet Shortcut file (`.url`, opened by browsers and file managers):
+ * the URL from the url field, or the first web address in the text (apps that send the link
+ * there), named after the page title or else the host. Null when no web address was shared.
+ */
+export function sharedLinkFile(fields: SharedLinkFields, nameChars: number): { name: string; content: string } | null {
+  const url = webUrl(fields.url) ?? webUrl(WEB_URL.exec(fields.text)?.[0] ?? "");
+  if (!url) return null;
+  const title = fields.title.replace(NAME_UNSAFE, " ").replace(/\s+/g, " ").trim().slice(0, nameChars).trim();
+  const base = title.replace(/^\.+/, "") || url.hostname;
+  return { name: `${base}.url`, content: `[InternetShortcut]\r\nURL=${url.href}\r\n` };
+}

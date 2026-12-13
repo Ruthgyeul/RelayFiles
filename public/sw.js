@@ -15,9 +15,12 @@
 const SHARE_ACTION = "/share-target/receive";
 const SHARE_PAGE = "/share-target";
 const FILES_FIELD = "files";
+const TITLE_FIELD = "title";
+const TEXT_FIELD = "text";
+const URL_FIELD = "url";
 const HOLD_MS = 180000;
 
-/** Shared files waiting for their page: id -> { files, release }. Memory only, never stored. */
+/** Shared files (and a shared link's fields) waiting for their page: id -> { files, link, release }. Memory only, never stored. */
 const pending = new Map();
 
 self.addEventListener("install", () => {
@@ -51,7 +54,13 @@ self.addEventListener("fetch", (event) => {
       try {
         const form = await event.request.formData();
         const files = form.getAll(FILES_FIELD).filter((value) => value instanceof File);
-        pending.set(id, { files, release });
+        // A link shared from a browser arrives as text fields; the page saves it as a .url file.
+        const text = (name) => {
+          const value = form.get(name);
+          return typeof value === "string" ? value : "";
+        };
+        const link = { title: text(TITLE_FIELD), text: text(TEXT_FIELD), url: text(URL_FIELD) };
+        pending.set(id, { files, link, release });
         return Response.redirect(`${SHARE_PAGE}?share=${id}`, 303);
       } catch {
         release();
@@ -68,6 +77,6 @@ self.addEventListener("message", (event) => {
   const entry = pending.get(data.id);
   // Handed out once: a second page (or a reload) gets nothing.
   pending.delete(data.id);
-  port.postMessage({ files: entry ? entry.files : null });
+  port.postMessage(entry ? { files: entry.files, link: entry.link } : { files: null });
   if (entry) entry.release();
 });
