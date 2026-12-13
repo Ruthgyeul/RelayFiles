@@ -4,6 +4,7 @@ import type { AllFilesPage as AllFilesData } from "@/contracts/all-files";
 import { ALL_FILES_SORT_KEYS, ALL_FILES_SORT_OPTION_LABEL, ALL_FILES_SORT_SHORT_LABEL, type AllFilesSort } from "@/domain/all-files";
 import { plural } from "@/domain/format";
 import { parseTags } from "@/domain/tags";
+import { sortOf, type ListQuery } from "@/domain/list-query";
 import { itemsLabel } from "@/domain/trash";
 import { emptyTitle } from "@/domain/tree";
 import { ActionMenu } from "@/shared/ui/ActionMenu";
@@ -20,6 +21,7 @@ import { useFileShortcuts } from "@/features/files/useFileShortcuts";
 import { useFolderTools } from "@/features/files/useFolderTools";
 import { useListPage } from "@/features/files/useListPage";
 import { useOptimisticList } from "@/features/files/useOptimisticList";
+import { useListSort } from "@/features/file-list/useListSort";
 import { useViewPrefs, type ViewPrefs } from "@/features/file-list/usePrefs";
 import { allFilesHref, folderHref } from "@/shared/lib/routes";
 import { Button } from "@/shared/ui/Button";
@@ -36,6 +38,8 @@ interface Props {
   initial: AllFilesData;
   isAdmin: boolean;
   initialView?: string;
+  /** Search, type filter and sort from the page's URL. */
+  listQuery?: ListQuery;
 }
 
 /**
@@ -43,11 +47,12 @@ interface Props {
  * is in. Sort, type filter and search run on the server (the list is read page by page), and
  * every action works on the file where it is, as in Favorites.
  */
-export function AllFilesPage({ initial, isAdmin, initialView }: Props) {
+export function AllFilesPage({ initial, isAdmin, initialView, listQuery }: Props) {
   const [prefs, setPrefs] = useViewPrefs(PREFS_KEY, ALL_FILES_SORT_KEYS, DEFAULT_PREFS);
-  const search = useFileSearch();
+  const [sort, setSort] = useListSort(prefs.sort, (next) => setPrefs({ sort: next }), sortOf(listQuery?.sort ?? null, ALL_FILES_SORT_KEYS));
+  const search = useFileSearch(listQuery);
   const kind = search.filter === "folder" ? "all" : search.filter;
-  const list = useAllFiles(initial, { sort: prefs.sort, kind, q: search.query });
+  const list = useAllFiles(initial, { sort: sort, kind, q: search.query });
   // The list is built on every render: changes settle when the first page shown changes.
   const shown = useOptimisticList(list.items, { moveRemoves: false }, list.page);
   const items = shown.items;
@@ -114,9 +119,9 @@ export function AllFilesPage({ initial, isAdmin, initialView }: Props) {
         onToggleView={toggleView}
         onToggleSearch={search.toggleSearch}
         searchLabel="Search all files"
-        sort={prefs.sort}
+        sort={sort}
         sortOptions={SORT_OPTIONS}
-        onSort={changed((sort: AllFilesSort) => setPrefs({ sort }))}
+        onSort={changed((next: AllFilesSort) => setSort(next))}
         links={false}
         onRefresh={refresh}
       />

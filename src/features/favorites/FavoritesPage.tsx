@@ -6,6 +6,7 @@ import type { TaggedItem } from "@/contracts/nodes";
 import { FAVORITE_SORT_KEYS, FAVORITE_SORT_OPTION_LABEL, FAVORITE_SORT_SHORT_LABEL, type FavoriteSortKey } from "@/domain/favorites";
 import { pointRect } from "@/domain/menu";
 import { itemsLabel } from "@/domain/trash";
+import { sortOf, type ListQuery } from "@/domain/list-query";
 import { emptyTitle, itemCount } from "@/domain/tree";
 import { ActionMenu, anchorOf, type AnchorRect, type MenuEntry } from "@/shared/ui/ActionMenu";
 import { FileList } from "@/features/files/FileList";
@@ -18,6 +19,7 @@ import { useFileSearch } from "@/features/files/useFileSearch";
 import { useFileShortcuts } from "@/features/files/useFileShortcuts";
 import { useListPage } from "@/features/files/useListPage";
 import { useOptimisticList, type ApplyChange } from "@/features/files/useOptimisticList";
+import { useListSort } from "@/features/file-list/useListSort";
 import { useViewPrefs, type ViewPrefs } from "@/features/file-list/usePrefs";
 import { favoriteFolderHref, favoritesHref, folderHref, sharePageHref } from "@/shared/lib/routes";
 import { favoriteFolderMenu, favoriteItemMenu } from "./favorite-menu";
@@ -35,6 +37,8 @@ interface Props {
   view: FavoritesView;
   isAdmin: boolean;
   initialView?: string;
+  /** Search, type filter and sort from the page's URL. */
+  listQuery?: ListQuery;
 }
 
 /** An item's menu, an organizing folder's, or the selection's (right-click on one of several selected items). */
@@ -45,16 +49,17 @@ type Menu = { kind: "item" | "folder" | "selection"; id: string; anchor: AnchorR
  * itself), and organizing folders that exist only here. Search, tag search, type filters,
  * sort and grid or list work as in the File Manager; tag search covers every organizing folder.
  */
-export function FavoritesPage({ view, isAdmin, initialView }: Props) {
+export function FavoritesPage({ view, isAdmin, initialView, listQuery }: Props) {
   const [prefs, setPrefs] = useViewPrefs(PREFS_KEY, FAVORITE_SORT_KEYS, DEFAULT_PREFS);
-  const search = useFileSearch();
+  const [sort, setSort] = useListSort(prefs.sort, (next) => setPrefs({ sort: next }), sortOf(listQuery?.sort ?? null, FAVORITE_SORT_KEYS));
+  const search = useFileSearch(listQuery);
   const [menu, setMenu] = useState<Menu | null>(null);
   const title = view.folder?.name ?? "Favorites";
 
   const shown = useOptimisticList(view.items, { moveRemoves: false }, view);
   // Taken out of Favorites: the item leaves this list.
   const optimistic: ApplyChange = (change) => shown.apply(change.type === "favorite" && !change.favorite ? { type: "remove", ids: change.ids } : change);
-  const { items, folders, counts, tagMode, wanted, q, searchError } = useFavoriteItems(view, search.filter, search.query, prefs.sort, shown.items);
+  const { items, folders, counts, tagMode, wanted, q, searchError } = useFavoriteItems(view, search.filter, search.query, sort, shown.items);
   const { router, selection, linkOf, media, files, copyText, copyLink, propertiesFor, setPropertiesFor, refresh } = useListPage({ items, title, isAdmin, initialView, optimistic });
   const favorites = useFavoriteDialogs({ view, onChanged: selection.clear });
   const byId = new Map(items.map((item) => [item.id, item]));
@@ -146,9 +151,9 @@ export function FavoritesPage({ view, isAdmin, initialView }: Props) {
         onToggleView={toggleView}
         onToggleSearch={search.toggleSearch}
         searchLabel="Search in Favorites"
-        sort={prefs.sort}
+        sort={sort}
         sortOptions={SORT_OPTIONS}
-        onSort={changed((sort: FavoriteSortKey) => setPrefs({ sort }))}
+        onSort={changed((next: FavoriteSortKey) => setSort(next))}
         links={false}
         onRefresh={refresh}
       />
