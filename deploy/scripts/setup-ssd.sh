@@ -67,3 +67,4 @@ run chown "$UID_:$GID_" "$MOUNT"
 run chmod 0700 "$MOUNT"
 
 log "Done. Next: volume:init (docs/deploy-ubuntu.md §5)"
+log "Optional: unlock with the TPM2 instead of the key file: sudo deploy/scripts/ssd-tpm2.sh check (§2 TPM2 자동 해제)"

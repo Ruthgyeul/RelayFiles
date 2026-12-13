@@ -12,7 +12,7 @@ C="docker compose --env-file .env -f deploy/docker-compose.yml"
 
 무엇이 망가졌는지에 따라 아래 절로 간다. 각 절이 자세한 명령을 갖고 있다.
 
-**미리 서버 밖에 둘 것**(없으면 아래 절차 대부분이 불가능하다): `.env` 사본, `/etc/relayfiles/ssd.key`, `RESTIC_PASSWORD`(오프사이트 백업을 쓰면), 지금 운영 중인 릴리스 태그(`docker inspect --format '{{.Config.Image}}' $($C ps -q app)`의 `:` 뒤. 롤백한 뒤에는 `releases.log`의 마지막 줄과 다르다). `ssd.key`를 잃으면 SSD의 파일은 되살릴 수 없고 백업에서만 복원된다.
+**미리 서버 밖에 둘 것**(없으면 아래 절차 대부분이 불가능하다): `.env` 사본, `/etc/relayfiles/ssd.key`(TPM2 자동 해제로 지웠으면 SSD 패스프레이즈와 복구 키), `RESTIC_PASSWORD`(오프사이트 백업을 쓰면), 지금 운영 중인 릴리스 태그(`docker inspect --format '{{.Config.Image}}' $($C ps -q app)`의 `:` 뒤. 롤백한 뒤에는 `releases.log`의 마지막 줄과 다르다). `ssd.key`(또는 패스프레이즈와 복구 키)를 잃으면 SSD의 파일은 되살릴 수 없고 백업에서만 복원된다.
 
 | 상황 | 먼저 확인 | 절차 | 잃는 것 |
 |---|---|---|---|
@@ -22,7 +22,7 @@ C="docker compose --env-file .env -f deploy/docker-compose.yml"
 | DB 손상·실수로 지운 데이터 | 최근 덤프(`ls -t /srv/relayfiles/backups \| head`) | ["DB 복구"](#db-복구) → ["DB와 디스크 대조"](#db와-디스크-대조-storagefsck) | 마지막 덤프 뒤의 목록 변경 |
 | 파일 손상(DAMAGED, "Integrity check" failing) | `smartctl -a`, `dmesg`의 I/O 오류 | ["손상된 파일"](#손상된-파일) | 좋은 사본이 백업에 없는 파일 |
 | SSD 고장 | 백업 디스크 또는 오프사이트 스냅숏이 있는지. `DATA_DIR`(DB·덤프)도 그 디스크에 있었는지(deploy-ubuntu.md 방법 A) | 새 SSD를 ["SSD 추가"](#ssd-추가)처럼 준비 → 백업 디스크에서 `rsync -aHAX` 또는 ["오프사이트 백업"](#오프사이트-백업)의 복원 → `DATA_DIR`도 잃었으면 ["DB 복구"](#db-복구)(덤프는 오프사이트나 백업 디스크의 것) → `storage:fsck` → `npm run media:backfill` | 마지막 파일 백업 뒤의 파일(DB도 잃었으면 마지막 덤프 뒤의 목록 변경) |
-| 서버 고장(SSD는 멀쩡) | — | ["서버 이전"](#서버-이전-n95--새-서버) (SSD와 `ssd.key`를 옮긴다) | 마지막 덤프 뒤의 목록 변경(옛 서버 DB를 못 꺼내면) |
+| 서버 고장(SSD는 멀쩡) | — | ["서버 이전"](#서버-이전-n95--새-서버) (SSD와 `ssd.key`를 옮긴다. TPM2 해제면 복구 키로 연다) | 마지막 덤프 뒤의 목록 변경(옛 서버 DB를 못 꺼내면) |
 | 서버·SSD 모두 잃음(화재·도난) | 오프사이트 저장소에 접근되는지(`restic snapshots`) | 새 서버를 [deploy-ubuntu.md](deploy-ubuntu.md)로 준비(`.env` 사본 사용) → ["오프사이트 백업"](#오프사이트-백업)의 복원 → ["DB 복구"](#db-복구) → `storage:fsck` → `media:backfill` | 마지막 오프사이트 백업 뒤의 모든 변경 |
 | 침입이 의심됨 | 감사 로그(["감사 로그 보기"](#감사-로그-보기)), 낯선 API 토큰 | 서버를 네트워크에서 떼고, 깨끗한 서버에 침입 전 스냅숏으로 복원 → ["비밀값 교체"](#비밀값-교체) 전부 → 계정 토큰 재발급 | 침입 전 스냅숏 뒤의 변경 |
 
@@ -292,7 +292,8 @@ IMAGE_KEEP=5 BUILD_CACHE_MAX_AGE=6h deploy/scripts/autoclean.sh
 
 ```bash
 lsblk; sudo cryptsetup status relayfilesDB
-sudo cryptsetup open --key-file /etc/relayfiles/ssd.key /dev/sdX relayfilesDB   # 해제가 안 돼 있으면
+sudo cryptsetup open --key-file /etc/relayfiles/ssd.key /dev/sdX relayfilesDB   # 해제가 안 돼 있으면 (키 파일 방식)
+sudo systemctl restart systemd-cryptsetup@relayfilesDB                           # TPM2 방식: TPM으로 다시 열기
 sudo mount /mnt/relayfilesDB
 $C restart app worker nginx
 ```
@@ -300,6 +301,19 @@ $C restart app worker nginx
 컨테이너를 재시작하면 앱이 SSD의 `.relayfiles-volume` 표시 파일을 다시 확인하고(Status 페이지 Storage가 정상으로 돌아온다) 정상으로 동작한다. 빈 마운트 지점(내장 디스크)에는 쓰지 않는다.
 
 워커는 `VOLUME_WATCH_INTERVAL_SEC`(기본 30초)마다 ACTIVE 볼륨의 표시 파일을 확인한다(`probes` 큐: 매일 정리가 도는 중에도 멈추지 않는다). 없거나 다른 볼륨이면 그 볼륨을 `OFFLINE`으로 바꾸고 `storage volume went offline` 에러 로그를 남긴다. 다시 마운트되면 다음 확인에서 `ACTIVE`로 돌아온다(`READONLY`·`DRAINING`은 건드리지 않는다). 알림을 켜 두었으면(["알림 설정"](#알림-설정)) 두 경우 모두 웹훅으로 알린다.
+
+### TPM이 SSD를 열지 않을 때
+
+증상: 부팅 뒤 SSD가 마운트되지 않고, `journalctl -b -u systemd-cryptsetup@relayfilesDB`에 TPM2 토큰 실패가 보인다. 펌웨어(BIOS) 업데이트, Secure Boot 키 변경, BIOS 초기화 뒤에 생긴다. 파일은 그대로다.
+
+```bash
+sudo cryptsetup open /dev/disk/by-uuid/<LUKS UUID> relayfilesDB   # 패스프레이즈 또는 복구 키 입력
+sudo mount /mnt/relayfilesDB
+$C restart app worker nginx
+sudo deploy/scripts/ssd-tpm2.sh reenroll                          # 지금 PCR로 다시 등록
+```
+
+UUID는 `/etc/crypttab`의 `relayfilesDB` 줄에 있다. 펌웨어를 올릴 계획이면 미리 패스프레이즈나 복구 키를 손에 두고, 업데이트 뒤 위 순서로 열고 `reenroll`한다.
 
 ## DB와 디스크 대조 (storage:fsck)
 
@@ -559,7 +573,7 @@ $C run --rm -T tools npm run -s storage:import -- --account <accountId> --to "Re
    ```
    중단 없이 옮겨야 하면 PostgreSQL logical replication(publication/subscription)으로 맞춘 뒤 전환한다.
 4. **Redis**: 옮기지 않는다. 캐시·잠금 카운터·큐는 다시 만들어지고, 기기 쿠키는 DB 세션으로 다시 인증된다. 반복 작업은 워커가 시작할 때 다시 등록한다.
-5. **SSD**: 옛 서버에서 `sudo umount /mnt/relayfilesDB && sudo cryptsetup close relayfilesDB` → SSD와 키 파일(`/etc/relayfiles/ssd.key`)을 옮기고 `crypttab`·`fstab` 줄을 그대로 추가 → `sudo mount /mnt/relayfilesDB`. 경로가 같으면 다시 등록할 필요가 없다. 경로가 다르면 `.env`의 `STORAGE_ROOT`를 바꾸고 `volume:init`을 실행한다(같은 volumeId로 경로만 갱신). 네트워크로 복사해야 하면 새 서버에 빈 SSD를 볼륨으로 추가한 뒤 위 "SSD 교체"로 옮기거나, `rsync -aHAX --numeric-ids`로 복사하고 `sha256sum`을 대조한다.
+5. **SSD**: 옛 서버에서 `sudo umount /mnt/relayfilesDB && sudo cryptsetup close relayfilesDB` → SSD와 키 파일(`/etc/relayfiles/ssd.key`)을 옮기고 `crypttab`·`fstab` 줄을 그대로 추가 → `sudo mount /mnt/relayfilesDB`. TPM2 자동 해제를 쓰면 새 서버의 TPM은 키를 모르므로 `crypttab`·`fstab` 줄을 추가한 뒤 패스프레이즈나 복구 키로 열고(`sudo cryptsetup open /dev/disk/by-uuid/<UUID> relayfilesDB`) `sudo deploy/scripts/ssd-tpm2.sh reenroll`을 실행한다. 경로가 같으면 다시 등록할 필요가 없다. 경로가 다르면 `.env`의 `STORAGE_ROOT`를 바꾸고 `volume:init`을 실행한다(같은 volumeId로 경로만 갱신). 네트워크로 복사해야 하면 새 서버에 빈 SSD를 볼륨으로 추가한 뒤 위 "SSD 교체"로 옮기거나, `rsync -aHAX --numeric-ids`로 복사하고 `sha256sum`을 대조한다.
 6. **시작·확인**: `$C up -d app worker nginx`, `/api/health`, `volume:list`, 아무 파일이나 다운로드해 해시 비교.
 7. **전환**: Cloudflare Tunnel은 새 서버에서 같은 토큰으로 `cloudflared`를 올리고 옛 서버의 `cloudflared`를 멈춘다. LAN 주소를 쓰면 DNS·공유기 설정을 바꾼다. `PUBLIC_URL`이 같으면 공유 링크는 그대로다.
 8. **롤백 대비**: 옛 서버는 점검 모드인 채로 1주일 둔다. 되돌릴 때는 새 서버를 멈추고 SSD를 다시 옮긴 뒤(또는 그대로) 옛 서버에서 `rm deploy/maintenance/on`, `$C start app worker`. 새 서버에서 생긴 변경은 새 서버의 덤프로 다시 옮긴다.
