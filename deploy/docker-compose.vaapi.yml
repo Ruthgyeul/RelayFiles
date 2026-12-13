@@ -1,0 +1,16 @@
+# GPU video encoding (VIDEO_HWACCEL, docs/deploy-ubuntu.md "하드웨어 인코딩"): gives the app and
+# the worker the VAAPI render device and its group. deploy/scripts/lib.sh adds this file when
+# VIDEO_HWACCEL is not "off" and VAAPI_DEVICE exists on the host, and reads RENDER_GID from the
+# device itself; by hand:
+#   RENDER_GID=$(stat -c %g /dev/dri/renderD128) docker compose --env-file .env \
+#     -f deploy/docker-compose.yml -f deploy/docker-compose.vaapi.yml up -d
+# Without this file the containers see no GPU and convert on the CPU.
+x-gpu: &gpu
+  devices:
+    - ${VAAPI_DEVICE:-/dev/dri/renderD128}:${VAAPI_DEVICE:-/dev/dri/renderD128}
+  group_add:
+    - "${RENDER_GID:?RENDER_GID: the group id of VAAPI_DEVICE (stat -c %g /dev/dri/renderD128)}"
+
+services:
+  app: *gpu
+  worker: *gpu

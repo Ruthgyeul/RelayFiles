@@ -22,7 +22,7 @@ import type { CreatedFolder, FolderView, NodeItem, TaggedItem } from "@/contract
 import { runCleanup } from "@/server/services/admin.service";
 import { SESSION_COOKIE } from "@/server/auth/session-cookie";
 import { callRoute } from "../../../../test/route-call";
-import { fileFixtures, type FixtureMember } from "../../../../test/file-fixtures";
+import { fileFixtures, randomTestIp, type FixtureMember } from "../../../../test/file-fixtures";
 
 const { prisma, member, addFile, cleanup } = fileFixtures();
 
@@ -127,6 +127,19 @@ describe("personal API tokens", () => {
     const forged = `${token.slice(0, -1)}${token.endsWith("a") ? "b" : "a"}`;
     expect((await v1(me, { token: forged })).status).toBe(401);
     expect((await v1(me, { token })).status).toBe(200);
+  });
+
+  it("counts secret checks before hashing: a guessing network gets 429, other networks still get in", async () => {
+    const m = await member();
+    const { token } = await tokenFor(m, ["files:read"]);
+    const wrong = `${token.slice(0, -1)}${token.endsWith("x") ? "y" : "x"}`;
+    const guesser = { "x-real-ip": randomTestIp() };
+    for (let i = 0; i < API.secretChecksPerNetwork; i++) expect((await v1(me, { token: wrong, headers: guesser })).status).toBe(401);
+    const limited = await v1(me, { token: wrong, headers: guesser });
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("retry-after")).toBe(String(API.secretCheckWindowSec));
+    // The right secret from elsewhere is checked, and gives its check back.
+    expect((await v1(me, { token, headers: { "x-real-ip": randomTestIp() } })).status).toBe(200);
   });
 
   it("limits requests per token per minute", async () => {

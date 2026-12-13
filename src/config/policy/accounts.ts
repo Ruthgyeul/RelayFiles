@@ -18,6 +18,17 @@ export const LOGIN = {
   lockSeconds: [30, 120, 600],
 } as const;
 
+/** Signed cookies (src/server/auth/signed-cookie.ts). */
+export const COOKIES = {
+  /**
+   * Also accept signatures made before cookie purposes were domain-separated. Session cookies
+   * last AUTH.sessionCookieMaxAgeSec, so this can be turned off one cookie lifetime after the
+   * release that started writing the separated form (CHANGELOG), signing out only devices that
+   * have not signed in or switched accounts since.
+   */
+  acceptLegacySignatures: true,
+} as const;
+
 export const AUTH = {
   /** Failed sign-ins are forgotten after this long without another failure. */
   failureWindowSec: 24 * 60 * 60,
@@ -69,6 +80,15 @@ export const API = {
   verifyCacheSec: 5 * 60,
   /** Tokens one process remembers as checked; the oldest is dropped first. */
   verifyCacheMax: 1_000,
+  /**
+   * Secret checks (argon2) are counted before they run, per window: from one network (IPv4
+   * /24, IPv6 /48) and for one token id from anywhere. Past either limit the request gets 429
+   * without hashing, so guessing secrets cannot keep the CPU busy. A correct secret gives its
+   * check back.
+   */
+  secretCheckWindowSec: 10 * 60,
+  secretChecksPerNetwork: 30,
+  secretChecksPerToken: 100,
   /**
    * The profile flags tokens nobody uses: never used this many days after creation, or not used
    * for staleAfterDays. A forgotten token is a standing way into the account; revoking it costs nothing.

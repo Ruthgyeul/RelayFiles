@@ -74,7 +74,7 @@ async function provisionAccount({ isAdmin, inviteCode, client }: ProvisionOption
         id,
         name,
         tokenLookup: tokenLookups(token, keys)[0]!,
-        tokenEnc: bytes(encryptToken(token, keys)),
+        tokenEnc: bytes(encryptToken(token, keys, id)),
         color: accountColor(id),
         isAdmin,
         neverExpire: isAdmin,
@@ -160,8 +160,8 @@ export async function signInWithToken(token: string, client: ClientInfo, signedI
     // new token" elsewhere), the old token must not sign in, nor be written back below.
     if (!(await touchAccountLoginIf(tx, found.id, found.tokenLookup, now))) throw failedTokenEntry(token, attempt);
     // Values written with a rotated-out key are upgraded on the next sign-in.
-    if (needsReencryption(found.tokenEnc, keys) || found.tokenLookup !== tokenLookups(token, keys)[0]) {
-      await updateAccountToken(tx, found.id, { tokenLookup: tokenLookups(token, keys)[0]!, tokenEnc: bytes(encryptToken(token, keys)) });
+    if (needsReencryption(found.tokenEnc, keys, found.id) || found.tokenLookup !== tokenLookups(token, keys)[0]) {
+      await updateAccountToken(tx, found.id, { tokenLookup: tokenLookups(token, keys)[0]!, tokenEnc: bytes(encryptToken(token, keys, found.id)) });
     }
     await createSession(tx, { id: sessionId, accountId: found.id, ...sessionFields(client) });
   });
@@ -198,7 +198,7 @@ export async function revealToken(accountId: string): Promise<string> {
   const row = await findAccountToken(db(), accountId);
   if (!row) throw new ApiError("NOT_FOUND");
   try {
-    return decryptToken(row.tokenEnc, tokenKeys());
+    return decryptToken(row.tokenEnc, tokenKeys(), accountId);
   } catch (error) {
     logger.error("token decryption failed", { accountId, error });
     throw new ApiError("INTERNAL");
@@ -217,7 +217,7 @@ export async function regenerateToken(accountId: string, keepSessionId: string):
   return retryOnUniqueViolation(async () => {
     const token = newAccountToken();
     const revokedApiTokens = await db().$transaction(async (tx) => {
-      await updateAccountToken(tx, accountId, { tokenLookup: tokenLookups(token, keys)[0]!, tokenEnc: bytes(encryptToken(token, keys)) });
+      await updateAccountToken(tx, accountId, { tokenLookup: tokenLookups(token, keys)[0]!, tokenEnc: bytes(encryptToken(token, keys, accountId)) });
       await revokeOtherSessions(tx, accountId, keepSessionId, new Date());
       return deleteApiTokensOf(tx, accountId);
     });

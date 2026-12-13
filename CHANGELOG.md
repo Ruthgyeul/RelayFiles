@@ -7,6 +7,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 ### Added
 
 - `deploy/scripts/ssd-tpm2.sh`: the SSD unlocks with the server's TPM2 (bound to the Secure Boot state, PCR 7) instead of the key file on the system disk; it adds a recovery key, checks the TPM before and after a reboot, then removes the key file slot. `reenroll` after a firmware update, `disable` to go back
+- GPU video encoding: conversions of videos browsers cannot play use the Intel/AMD GPU through VAAPI when it works (`VIDEO_HWACCEL=auto`, `VAAPI_DEVICE`), with the low-power encoder of N95-class GPUs, and fall back to the CPU on their own; the Server page's "Media tools" row shows which encoder runs. Compose passes the GPU to the app and worker when the device exists (`deploy/docker-compose.vaapi.yml`)
 - File Manager, All Files and Favorites keep the search, type filter and sort in the page URL (`?q=`, `?type=`, `?sort=`), so a reload, a shared link or the back button finds the list as it was; the back button (or a phone's back gesture) closes the media viewer instead of leaving the folder
 - Phones and tablets: hold a file or folder to select it (then taps select too), swipe in the photo viewer for the next or previous picture or down to close, share links through the system share sheet, and links shared to the installed app are saved as `.url` files
 - Paste to upload: Ctrl/Cmd+V with files or a screenshot on the clipboard uploads them into the open folder (on Home, into a new linked folder); a screenshot is named "Pasted image <date time>". F2 renames the selected item and Esc clears the selection
@@ -51,6 +52,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Changed
 
+- The database itself now refuses an item outside a folder of its own account, a second root folder, upload links, folder rules or collection items pointing at another account's items, and negative sizes or counts; the upgrade stops with a message if existing rows break a rule
 - `npm run test:integration` also refuses a PostgreSQL or Redis on another machine (only loopback addresses), a storage root that reaches a real disk through a symlink, and registered volumes outside the checkout or a temporary directory
 - File Manager dialogs (Move, Tags, Settings, Activity, File requests and the folder tools) load when first opened, view settings stay in sync across tabs, status polling pauses while the tab is hidden, and skeletons respect reduced motion
 - `.env.example` lists every key that has a default commented out with that default (`# KEY=value`), so a new `.env` follows later default changes; `npm run env:check` names the keys an existing `.env` only repeats at their default, which can be deleted
@@ -153,6 +155,8 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Security
 
+- API token secrets are checked against a budget before hashing: 30 checks per network and 100 per token in 10 minutes, then 429 without running argon2, so guessing a known token id cannot keep the server's CPU busy
+- Signed cookies name their purpose with separators in what they sign, so a value signed for one cookie can never pass as another; cookies signed before stay valid, and nobody is signed out. Stored account tokens are bound to their account (AES-GCM authenticated data); older values are rewritten at the next sign-in or by `npm run keys:rotate`
 - Dependencies updated to their latest patch and minor releases (BullMQ, ioredis, sharp, DOMPurify, ESLint, Vitest, Playwright and others); `npm audit` reports nothing, including the minimatch advisories reached through ESLint and the zip library
 - DOMPurify 3.5.1 (sanitizes SVG and Word previews in the viewer) fixes GHSA-hrxw-jjj6-2g2j
 - Nginx accepts large request bodies only where files are uploaded (tus, `POST /api/v1/files`, WebDAV, the share sheet), caps the rest at `NGINX_REQUEST_BODY_MB` (2 MB), limits open connections per address (`NGINX_CONN_PER_ADDRESS`) and the container's memory (`NGINX_MEMORY_MAX`), and serves stored files with a sandboxing Content-Security-Policy, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`
@@ -173,6 +177,10 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 - API tokens are revoked together with the account token; token races are closed
 - CSP reports, password guesses, live conversions and zip checks are bounded
 - Deployment: the databases are isolated, the app trusts only its proxy, host secrets stay out of the app, and maintenance mode stays on after a failed release
+
+### Changed
+
+- Deleting, moving, renaming and adding to or removing from Favorites show in the File Manager, All Files and Favorites at once instead of after the page reloads its list; a delete, move or favorite the server refuses comes back with the error
 
 ## [1.5.0] - 2026-10-31
 

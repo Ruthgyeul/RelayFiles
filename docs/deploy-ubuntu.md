@@ -584,6 +584,27 @@ docker compose --env-file .env -f deploy/docker-compose.yml --profile dav up -d 
 
 My Profile에서 API 토큰을 만들고(읽기만: `files:read`, 쓰기까지: `files:read` + `files:write`), `https://<도메인>/dav/`에 사용자 이름 아무거나 + 토큰(비밀번호)으로 연결한다. **https에서만 쓴다**(Basic 인증은 토큰을 매 요청 보낸다). Cloudflare Tunnel을 거치면 100MB가 넘는 파일은 Cloudflare가 거절하므로, 큰 파일은 Tailscale이나 내부망 주소로 연결한다.
 
+### 하드웨어 인코딩 (VAAPI, 선택)
+
+브라우저가 못 여는 영상의 변환(`?transcode=1`, HLS, 저장 변환본)을 CPU(libx264) 대신 GPU로 인코딩한다. N95(Alder Lake-N)의 내장 GPU는 저전력(VDEnc) 인코더만 있을 수 있어, 앱은 일반 VAAPI 인코더를 먼저 시험하고 안 되면 `-low_power 1`로 다시 시험한다. 디코딩과 오디오는 그대로 CPU가 한다.
+
+1. 장치와 그룹을 확인한다.
+   ```bash
+   ls -l /dev/dri                 # renderD128 (crw-rw---- root render)
+   getent group render            # render:x:<GID>:
+   ```
+2. `.env`는 기본값(`VIDEO_HWACCEL=auto`, `VAAPI_DEVICE=/dev/dri/renderD128`) 그대로 둔다. 장치 경로가 다르면 `VAAPI_DEVICE`만 바꾼다.
+3. `deploy/scripts/release.sh`를 실행한다. `lib.sh`가 장치가 있으면 `deploy/docker-compose.vaapi.yml`을 더해 app·worker에 장치와 그 그룹(`RENDER_GID`, 장치에서 읽음)을 붙인다. 손으로 compose를 쓸 때는 그 파일의 주석대로 `-f deploy/docker-compose.vaapi.yml`을 더한다.
+4. 확인
+   ```bash
+   $C exec app vainfo --display drm --device /dev/dri/renderD128   # VAEntrypointEncSlice(LP) 줄이 보여야 한다
+   ```
+   Server 페이지 "Media tools" 행이 `GPU encoding (VAAPI)` 또는 `GPU encoding (VAAPI, low power)`이면 쓰는 중이다. `CPU encoding (libx264)`이면 app 로그의 `GPU video encoding unavailable` 줄에 이유가 있다.
+5. `?transcode=1`로 재생하면서 `top`의 ffmpeg CPU 사용률을 전과 비교한다.
+
+- 이미지는 amd64에서만 `intel-media-va-driver`(Debian main, 무료 빌드)와 `vainfo`를 설치한다. AMD GPU는 `mesa-va-drivers`가 필요하다(`docker build --build-arg VAAPI_PACKAGES="mesa-va-drivers vainfo"`).
+- GPU 변환이 첫 출력 전에 실패하면 같은 요청을 CPU로 다시 하고, 그 프로세스는 재시작 전까지 CPU만 쓴다(`relayfiles_transcodes_hw_fallback_total`). `VIDEO_HWACCEL=off`면 장치를 붙이지 않고 시험도 하지 않는다.
+
 ## 8. 확인 목록 (실서버)
 
 | 항목 | 확인 방법 |
@@ -674,6 +695,7 @@ crontab -e      # docker 그룹에 속한 배포 사용자로
 | 모든 사용자가 동시에 로그인 잠금(429) | 앞단 프록시 주소가 모두의 주소로 보인다 | §6 "호스트 Nginx 뒤"의 `X-Real-IP`·`TRUSTED_PROXY_IP` |
 | `/admin`이 집에서도 403 | Tunnel 주소로 들어와 공인 IP로 보인다 | §3 `ADMIN_ALLOWED_CIDRS` 주의: LAN 주소나 VPN으로 접속 |
 | 로그인 후 바로 로그아웃됨 (http) | `PUBLIC_URL`이 `https`인데 http로 접속해 `Secure` 쿠키가 저장되지 않았다 | `PUBLIC_URL`과 실제로 여는 주소의 scheme을 맞춘다 |
+| Server 페이지 "Media tools"가 `CPU encoding`인데 GPU가 있다 | 장치가 컨테이너에 없거나(`VIDEO_HWACCEL=off`, 장치 경로가 다름) 드라이버가 인코딩을 못 한다 | §7 "하드웨어 인코딩" 4번 `vainfo`, app 로그의 `GPU video encoding unavailable` |
 | 썸네일이 안 생긴다 | worker가 멈췄거나 Redis 장애 | `$C ps worker`, `$C logs worker` → `$C run --rm tools npm run media:backfill` |
 | 디스크가 가득 참 | 옛 이미지·빌드 캐시 | `deploy/scripts/autoclean.sh --dry-run` → `autoclean.sh`, `docker system df` |
 | 빌드 중 `Killed` / exit 137 | 메모리 부족 | 다른 서비스를 잠시 멈추고 빌드하거나 스왑을 늘린다 |
