@@ -1,14 +1,23 @@
 "use client";
 
 import { useState } from "react";
+import { LIST_PARAMS, type ListQuery } from "@/domain/list-query";
 import { withTagQuery } from "@/domain/tags";
 import type { FilterKey } from "@/domain/tree";
+import { useUrlParams } from "@/shared/hooks/useUrlParams";
 
-/** The File Manager's type filter and in-folder search (text or "#tag" query). */
-export function useFileSearch() {
-  const [filter, setFilter] = useState<FilterKey>("all");
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [query, setQuery] = useState("");
+const NO_QUERY: Pick<ListQuery, "q" | "type"> = { q: "", type: "all" };
+
+/**
+ * The File Manager's type filter and in-folder search (text or "#tag" query), kept in the URL
+ * (`?q=`, `?type=`) so a reload or the back button finds them again. `initial`: what the page's
+ * URL asked for.
+ */
+export function useFileSearch(initial: Pick<ListQuery, "q" | "type"> = NO_QUERY) {
+  const [filter, setFilter] = useState<FilterKey>(initial.type);
+  const [searchOpen, setSearchOpen] = useState(initial.q !== "");
+  const [query, setQuery] = useState(initial.q);
+  useUrlParams({ [LIST_PARAMS.query]: query.trim() === "" ? null : query, [LIST_PARAMS.type]: filter === "all" ? null : filter });
   return {
     filter,
     setFilter,
