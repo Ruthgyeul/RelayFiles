@@ -18,6 +18,17 @@ export const LOGIN = {
   lockSeconds: [30, 120, 600],
 } as const;
 
+/** Signed cookies (src/server/auth/signed-cookie.ts). */
+export const COOKIES = {
+  /**
+   * Also accept signatures made before cookie purposes were domain-separated. Session cookies
+   * last AUTH.sessionCookieMaxAgeSec, so this can be turned off one cookie lifetime after the
+   * release that started writing the separated form (CHANGELOG), signing out only devices that
+   * have not signed in or switched accounts since.
+   */
+  acceptLegacySignatures: true,
+} as const;
+
 export const AUTH = {
   /** Failed sign-ins are forgotten after this long without another failure. */
   failureWindowSec: 24 * 60 * 60,
