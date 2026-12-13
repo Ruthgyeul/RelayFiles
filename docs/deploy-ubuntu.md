@@ -148,7 +148,7 @@ sudo ls -la /mnt/relayfilesDB                  # users/ system/ — drwx------ 1
 sudo reboot                                    # 재부팅 후 같은 명령으로 자동 마운트 확인
 ```
 
-**키 보관.** 키 파일과 패스프레이즈를 둘 다 잃으면 파일을 복구할 수 없다. 서버 밖에 보관한다.
+**키 보관.** 키 파일과 패스프레이즈를 둘 다 잃으면 파일을 복구할 수 없다. 서버 밖에 보관한다. 아래 "TPM2 자동 해제"로 키 파일을 없앤 뒤에는 패스프레이즈와 복구 키를 서버 밖에 둔다.
 
 ```bash
 sudo cp /etc/relayfiles/ssd.key /media/<USB>/relayfiles-ssd.key            # 오프라인 USB 등
@@ -156,6 +156,32 @@ sudo cryptsetup luksHeaderBackup /dev/sdX --header-backup-file /media/<USB>/rela
 ```
 
 LUKS 헤더가 손상되면 키가 있어도 열 수 없으므로 헤더 백업도 같이 둔다. 헤더 백업은 그 시점의 키로 열리므로 키를 바꾼 뒤에는 다시 만든다.
+
+### TPM2 자동 해제 (권장)
+
+기본 설정은 시스템 디스크의 키 파일(`/etc/relayfiles/ssd.key`)로 SSD를 연다. 그래서 서버를 통째로 가져가면 SSD도 열린다. `ssd-tpm2.sh`는 키 파일 대신 메인보드의 TPM2가 키를 내주게 한다. TPM은 PCR 7(Secure Boot 상태와 키)이 등록할 때와 같을 때만 키를 준다. 패스프레이즈는 그대로 두고, 복구 키를 하나 더 만든다.
+
+N95는 BIOS에서 Intel PTT(펌웨어 TPM)를 켜고, Secure Boot도 켠다. Secure Boot가 꺼져 있으면 PCR 7은 "꺼짐"만 기록하므로, 이 서버에서 USB로 부팅한 다른 OS도 키를 받는다.
+
+```bash
+sudo apt install tpm2-tools mokutil              # tpm2-tss 라이브러리, Secure Boot 확인
+sudo deploy/scripts/ssd-tpm2.sh check            # TPM2, Secure Boot, 키 슬롯
+sudo deploy/scripts/ssd-tpm2.sh enroll           # TPM2와 복구 키 등록, crypttab을 tpm2-device=auto로
+sudo deploy/scripts/ssd-tpm2.sh verify           # TPM으로 열리는지 시험 (마운트는 그대로)
+sudo reboot                                      # 아무것도 입력하지 않고 SSD가 마운트돼야 한다
+sudo deploy/scripts/ssd-tpm2.sh verify
+sudo deploy/scripts/ssd-tpm2.sh remove-keyfile   # 키 파일 슬롯 제거, 키 파일 shred
+```
+
+| 단계 | 하는 일 |
+|---|---|
+| `enroll` | 키 파일로 인증해 TPM2(PCR 7)와 복구 키를 등록한다. 복구 키는 한 번만 출력되므로 비밀번호 관리자나 종이에 적어 서버 밖에 둔다. `/etc/crypttab`의 키 칸을 `none`, 옵션에 `tpm2-device=auto`를 넣는다(원본은 `/etc/crypttab.relayfiles-<시각>`). 키 파일은 아직 지우지 않는다 |
+| `verify` | 볼륨을 닫지 않고 TPM 토큰만으로 열리는지 시험한다(`cryptsetup open --test-passphrase --token-only`) |
+| `remove-keyfile` | 등록 뒤 한 번 재부팅했고, SSD가 마운트돼 있고, TPM이 열고, 복구 키가 있을 때만 진행한다. 키 파일 슬롯을 지우고 파일을 `shred`한다 |
+| `reenroll` | 펌웨어 업데이트, Secure Boot 키 변경 뒤 TPM이 거부할 때 다시 등록한다(키 파일이 없으면 패스프레이즈나 복구 키를 묻는다) |
+| `disable` | 키 파일이 남아 있을 때 crypttab을 키 파일 방식으로 되돌린다 |
+
+`--pcrs 0+7`처럼 PCR을 더 묶을 수 있다. 다만 PCR 0은 펌웨어 업데이트마다 바뀐다. 키 파일을 지운 뒤에는 SSD를 여는 방법이 TPM2, 패스프레이즈, 복구 키 셋이다. 패스프레이즈와 복구 키를 둘 다 잃은 상태에서 TPM이 거부하면(메인보드 고장, BIOS 초기화) 파일은 백업에서만 복원된다. 키 파일을 지운 뒤에는 LUKS 헤더 백업도 다시 만든다.
 
 USB SSD는 절전으로 끊기지 않게 한다.
 

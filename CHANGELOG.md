@@ -6,6 +6,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Added
 
+- `deploy/scripts/ssd-tpm2.sh`: the SSD unlocks with the server's TPM2 (bound to the Secure Boot state, PCR 7) instead of the key file on the system disk; it adds a recovery key, checks the TPM before and after a reboot, then removes the key file slot. `reenroll` after a firmware update, `disable` to go back
 - Paste to upload: Ctrl/Cmd+V with files or a screenshot on the clipboard uploads them into the open folder (on Home, into a new linked folder); a screenshot is named "Pasted image <date time>". F2 renames the selected item and Esc clears the selection
 - Integrity check: the worker reads stored files again every night (`SCRUB_CRON`, a slice at a time, least recently checked first) and compares them with the checksum recorded at upload. Damaged files get a DAMAGED badge, the Server page and `/metrics` count them, and owners with notifications on are alerted; `npm run storage:scrub` runs it by hand. Stored bytes and checksums are never changed
 - Right-click a file or folder for its menu at the pointer; right-clicking one of several selected items offers the selection's actions (File Manager, All Files, Favorites). Shift+right-click keeps the browser's menu
