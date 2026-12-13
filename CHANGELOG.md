@@ -154,6 +154,7 @@ What changed in each release, newest first. The format follows [Keep a Changelog
 
 ### Security
 
+- API token secrets are checked against a budget before hashing: 30 checks per network and 100 per token in 10 minutes, then 429 without running argon2, so guessing a known token id cannot keep the server's CPU busy
 - Signed cookies name their purpose with separators in what they sign, so a value signed for one cookie can never pass as another; cookies signed before stay valid, and nobody is signed out. Stored account tokens are bound to their account (AES-GCM authenticated data); older values are rewritten at the next sign-in or by `npm run keys:rotate`
 - Dependencies updated to their latest patch and minor releases (BullMQ, ioredis, sharp, DOMPurify, ESLint, Vitest, Playwright and others); `npm audit` reports nothing, including the minimatch advisories reached through ESLint and the zip library
 - DOMPurify 3.5.1 (sanitizes SVG and Word previews in the viewer) fixes GHSA-hrxw-jjj6-2g2j
