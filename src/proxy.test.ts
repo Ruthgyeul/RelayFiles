@@ -104,6 +104,8 @@ describe("proxy", () => {
     const { config } = await import("./proxy");
     const matches = (url: string) => unstable_doesMiddlewareMatch({ config, url });
     for (const url of ["/", "/files", "/admin/accounts", "/api/admin/accounts", "/api/admin/x.png", "/api/nodes/abc.svg", "/d/abc", "/share-target", "/manifest.webmanifest", "/sw.js"]) expect(matches(url), url).toBe(true);
-    for (const url of ["/_next/static/chunks/a.js", "/icon.svg", "/fonts/a.woff2", "/logo.png", "/icons/icon-192.png", "/api/uploads/tus/vol/123", "/share-target/receive"]) expect(matches(url), url).toBe(false);
+    // Paths that only end like a picture are pages: skipping them would skip the admin range.
+    for (const url of ["/admin/accounts.png", "/admin/x/icon.svg", "/d/abc.jpg", "/files/photo.webp", "/logo.png", "/fonts/a.woff2", "/icon.svg.html", "/icons"]) expect(matches(url), url).toBe(true);
+    for (const url of ["/_next/static/chunks/a.js", "/_next/image", "/icon.svg", "/apple-icon.png", "/favicon.ico", "/icons/icon-192.png", "/api/uploads/tus/vol/123", "/share-target/receive"]) expect(matches(url), url).toBe(false);
   });
 });

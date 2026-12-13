@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { FILE_REQUEST } from "@/config/policy";
+import { ID_PATTERN } from "@/domain/ids";
 import { MAX_NAME_BYTES } from "@/domain/names";
 import { MAX_SHARE_PASSWORD_LENGTH, MIN_SHARE_PASSWORD_LENGTH } from "@/domain/share";
 import type { FileRequestStatus } from "@/domain/file-request";
 import { folderRefSchema } from "./nodes";
 
-export const fileRequestIdSchema = z.string().regex(/^[a-z0-9]{12}$/);
+export const fileRequestIdSchema = z.string().regex(ID_PATTERN.fileRequest);
 
 /** POST /api/file-requests: an upload-only link to one of the account's folders. */
 export const createFileRequestSchema = z.object({

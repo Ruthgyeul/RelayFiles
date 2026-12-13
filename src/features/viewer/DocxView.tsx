@@ -9,18 +9,20 @@ import { useFileBytes } from "./useFileBytes";
 /**
  * Word HTML made safe to insert: DOMPurify drops scripts, event handlers and dangerous URLs
  * (pictures stay as embedded data URLs, so nothing is fetched); links open in a new tab.
+ * The cleaned nodes are inserted as they are: turning them back into HTML and parsing it again
+ * could build different elements than the ones DOMPurify checked (mutation XSS).
  */
-async function safeHtml(html: string): Promise<string> {
+async function safeFragment(html: string): Promise<DocumentFragment> {
   const { default: DOMPurify } = await import("dompurify");
-  // A template's content is inert: nothing in it loads or runs while the links are adjusted.
-  const body = document.createElement("template");
-  body.innerHTML = DOMPurify.sanitize(html, { USE_PROFILES: { html: true }, FORBID_TAGS: ["style", "form", "input"] });
-  for (const link of body.content.querySelectorAll("a[href]")) {
+  const body = DOMPurify.sanitize(html, { USE_PROFILES: { html: true }, FORBID_TAGS: ["style", "form", "input"], RETURN_DOM_FRAGMENT: true });
+  // Typed as nullable: DOMPurify gives null only when the browser lacks a DOM, shown as a failed preview.
+  if (!body) throw new Error("The document could not be cleaned.");
+  for (const link of body.querySelectorAll("a[href]")) {
     if (link.getAttribute("href")?.startsWith("#")) continue;
     link.setAttribute("target", "_blank");
     link.setAttribute("rel", "noopener noreferrer");
   }
-  return body.innerHTML;
+  return body;
 }
 
 /** Word's title styles, which mammoth leaves as plain paragraphs by default. */
@@ -32,15 +34,15 @@ const STYLE_MAP = ["p[style-name='Title'] => h1.title:fresh", "p[style-name='Sub
  */
 export default function DocxView({ src, tooLarge }: { src: string; tooLarge: ReactNode }) {
   const file = useFileBytes(src);
-  const [state, setState] = useState<{ status: "loading" } | { status: "error" } | { status: "ready"; html: string }>({ status: "loading" });
+  const [state, setState] = useState<{ status: "loading" } | { status: "error" } | { status: "ready"; fragment: DocumentFragment }>({ status: "loading" });
   useEffect(() => {
     if (file.status !== "ready") return;
     let live = true;
     import("mammoth")
       .then((module) => (module.default ?? module).convertToHtml({ arrayBuffer: file.bytes.buffer }, { styleMap: STYLE_MAP, externalFileAccess: false }))
-      .then((result) => safeHtml(result.value))
-      .then((html) => {
-        if (live) setState({ status: "ready", html });
+      .then((result) => safeFragment(result.value))
+      .then((fragment) => {
+        if (live) setState({ status: "ready", fragment });
       })
       .catch(() => {
         if (live) setState({ status: "error" });
@@ -57,8 +59,8 @@ export default function DocxView({ src, tooLarge }: { src: string; tooLarge: Rea
     <div className="flex size-full min-h-0 flex-col self-stretch">
       <DocumentBar details={["Word document", formatSize(file.bytes.length), "Text and layout only"]} />
       <div tabIndex={0} aria-label="File contents" className="min-h-0 flex-1 overflow-auto bg-black">
-        {/* Sanitized above; the HTML comes from the document's own text, never from a server. */}
-        <article className="markdown-body mx-auto max-w-[760px] px-5 py-4 text-[14px] leading-[1.65] text-t2" dangerouslySetInnerHTML={{ __html: state.html }} />
+        {/* Sanitized nodes from the document's own text, never from a server; a copy, so a re-render can insert them again. */}
+        <article ref={(article) => article?.replaceChildren(state.fragment.cloneNode(true))} className="markdown-body mx-auto max-w-[760px] px-5 py-4 text-[14px] leading-[1.65] text-t2" />
       </div>
     </div>
   );
